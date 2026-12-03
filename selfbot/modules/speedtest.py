@@ -8,6 +8,7 @@ from pyrogram import filters
 from pyrogram.types import Message
 
 from selfbot.listener import handler, reply
+from selfbot import fancy
 from selfbot.module import Module
 
 pattern = re.compile(r"^speed(?:test)?$")
@@ -41,7 +42,7 @@ class Speedtest(Module):
                 ("Download", f"{results.get('download', 0) / 1_000_000:.2f} Mbps"),
                 ("Upload", f"{results.get('upload', 0) / 1_000_000:.2f} Mbps"),
             ]
-            await self.send_rich(event, " Speedtest Results", rich_rows,
+            await self.send_rich(event, fancy.sans_bold("Speedtest Results"), rich_rows,
                                  query_prefix="speedtest")
         except Exception as e:
             error_msg = str(e)

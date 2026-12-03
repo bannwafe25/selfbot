@@ -43,6 +43,7 @@ from pyrogram.enums import ButtonStyle
 
 from selfbot import __version__
 from selfbot.listener import handler, reply
+from selfbot import fancy
 from selfbot.module import Module
 from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 
@@ -256,7 +257,7 @@ class Help(Module):
 
         blocks = [
             rp.table([
-                [rp.table_cell("Menu Bantuan Selfbot", is_header=True, colspan=2, align="center")],
+                [rp.table_cell(fancy.sans_bold("Menu Bantuan Selfbot"), is_header=True, colspan=2, align="center")],
             ], bordered=False, compact=False),
             rp.para(
                 rp.italic(
@@ -270,8 +271,8 @@ class Help(Module):
         # TABEL ringkasan kategori (ala Eyang Subur): Kategori | Jumlah
         trows = [
             [
-                rp.table_cell("Kategori", is_header=True, align="left"),
-                rp.table_cell("Jumlah", is_header=True, align="center"),
+                rp.table_cell(fancy.sans_bold("Kategori"), is_header=True, align="left"),
+                rp.table_cell(fancy.sans_bold("Jumlah"), is_header=True, align="center"),
             ]
         ]
         for cname, (icon, mods) in chunk:
@@ -344,7 +345,7 @@ class Help(Module):
 
         blocks = [
             rp.table([
-                [rp.table_cell(f"{icon} {cname_real}", is_header=True, colspan=2, align="center")],
+                [rp.table_cell(fancy.sans_bold(f"{icon} {cname_real}"), is_header=True, colspan=2, align="center")],
             ], bordered=False, compact=False),
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]

@@ -10,6 +10,7 @@ from pyrogram import filters
 from pyrogram.types import Message
 
 from selfbot.listener import handler
+from selfbot import fancy
 from selfbot.module import Module
 
 async def _music_cb_filter(flt, event):
@@ -109,9 +110,39 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
         raise RuntimeError(f"yt-dlp gagal: {(r.stderr or r.stdout or 'kosong')[-150:]}")
 
 
+def _shruti_download_sync(video_id: str, dest: str, video: bool) -> None:
+    """Download via ShrutiBots API (audio m4a / video mp4)."""
+    import urllib.parse
+    import urllib.request
+
+    api_key = os.environ.get("SHRUTI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("SHRUTI_API_KEY tidak diset")
+    q = urllib.parse.urlencode({
+        "url": f"https://www.youtube.com/watch?v={video_id}",
+        "type": "video" if video else "audio",
+        "api_key": api_key,
+    })
+    req = urllib.request.Request(
+        f"https://api.shrutibots.in/download?{q}",
+        headers={"User-Agent": "Mozilla/5.0"},
+    )
+    with urllib.request.urlopen(req, timeout=300) as r:
+        if r.status != 200:
+            raise RuntimeError(f"shruti HTTP {r.status}")
+        data = r.read()
+    if len(data) < 10000:
+        raise RuntimeError(f"shruti file kecil: {len(data)} bytes")
+    with open(dest, "wb") as f:
+        f.write(data)
+
+
 def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download media (sinkron): yt-dlp pakai cookies."""
-    _ytdlp_download(video_id, dest, video)
+    """Download media (sinkron): Shruti utama, yt-dlp cadangan."""
+    try:
+        _shruti_download_sync(video_id, dest, video)
+    except Exception:
+        _ytdlp_download(video_id, dest, video)
 
 
 class Music(Module):
@@ -379,7 +410,7 @@ class Music(Module):
                 ]
                 blocks = [
                     rp.table([
-                        [rp.table_cell("Masuk Antrian", is_header=True,
+                        [rp.table_cell(fancy.sans_bold("Masuk Antrian"), is_header=True,
                                        colspan=2, align="center")],
                     ], bordered=False, compact=False),
                     rp.table(trows, bordered=True, striped=True),
@@ -502,7 +533,7 @@ class Music(Module):
                 ]
                 blocks = [
                     rp.table([
-                        [rp.table_cell("Now Playing", is_header=True,
+                        [rp.table_cell(fancy.sans_bold("Now Playing"), is_header=True,
                                        colspan=2, align="center")],
                     ], bordered=False, compact=False),
                     rp.table(trows, bordered=True, striped=True, compact=False),
@@ -735,7 +766,7 @@ class Music(Module):
             ]
             blocks = [
                 rp.table([
-                    [rp.table_cell("Now Playing", is_header=True,
+                    [rp.table_cell(fancy.sans_bold("Now Playing"), is_header=True,
                                    colspan=2, align="center")],
                 ], bordered=False, compact=False),
                 rp.table(trows, bordered=True, striped=True, compact=False),

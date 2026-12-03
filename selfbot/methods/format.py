@@ -212,9 +212,11 @@ class Format:
             import richpyro as rp
             from pyrogram.enums import ButtonStyle
 
+            from selfbot import fancy
+
             # Panel card: tabel mini judul + divider + tabel isi + catatan + tombol
-            trows = [[rp.table_cell("Metrik", is_header=True, align="left"),
-                      rp.table_cell("Detail Hasil", is_header=True, align="center")]]
+            trows = [[rp.table_cell(fancy.sans_bold("Metrik"), is_header=True, align="left"),
+                      rp.table_cell(fancy.sans_bold("Detail Hasil"), is_header=True, align="center")]]
             for k, v in rows:
                 trows.append([rp.table_cell(str(k), align="left"),
                               rp.table_cell(str(v), align="center")])

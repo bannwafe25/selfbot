@@ -6,6 +6,7 @@ import re
 from urllib.parse import quote, unquote
 
 from pyrogram import filters
+from pyrogram.errors import RPCError
 from pyrogram.types import (
     CallbackQuery,
     InlineQuery,
@@ -316,22 +317,63 @@ class AnimePic(Module):
                 # Jawab inline query via SetInlineBotResults (bot) — pakai
                 # query_id dari UpdateBotInlineQuery yang asli (event.id),
                 # secepat mungkin setelah render selesai.
-                await bot.invoke(
-                    rawfn.messages.SetInlineBotResults(
-                        query_id=int(event.id),
-                        results=[
-                            InputBotInlineResult(
-                                id=str(event.id),
-                                type="article",
-                                title=f"AnimePic — {tag}",
-                                send_message=InputBotInlineMessageRichMessage(
-                                    rich_message=rich_raw,
+                try:
+                    await bot.invoke(
+                        rawfn.messages.SetInlineBotResults(
+                            query_id=int(event.id),
+                            results=[
+                                InputBotInlineResult(
+                                    id=str(event.id),
+                                    type="article",
+                                    title=f"AnimePic — {tag}",
+                                    send_message=InputBotInlineMessageRichMessage(
+                                        rich_message=rich_raw,
+                                    ),
+                                )
+                            ],
+                            cache_time=0,
+                        ),
+                    )
+                except RPCError as e:
+                    if "QUERY_ID_INVALID" in str(e):
+                        self.logger.info("animepic inline query expired — skipped")
+                        return
+                    if "WEBPAGE_CURL_FAILED" in str(e):
+                        # URL gambar ditolak Telegram → retry 1 gambar (URL pertama)
+                        self.logger.warning(
+                            "animepic slideshow URL gagal — retry single photo"
+                        )
+                        rich2 = InputRichMessage(
+                            blocks=[
+                                InputRichBlockPhoto(
+                                    photo=InputMediaPhoto(result[0])
                                 ),
-                            )
-                        ],
-                        cache_time=0,
-                    ),
-                )
+                                InputRichBlockParagraph(
+                                    text=self.build_caption_rich(
+                                        self.fmtsec(now), *result[1:]
+                                    )
+                                ),
+                            ]
+                        )
+                        rich_raw2 = await rich2.write(client=bot, chat_id=bot.me.id)
+                        await bot.invoke(
+                            rawfn.messages.SetInlineBotResults(
+                                query_id=int(event.id),
+                                results=[
+                                    InputBotInlineResult(
+                                        id=str(event.id),
+                                        type="article",
+                                        title=f"AnimePic — {tag}",
+                                        send_message=InputBotInlineMessageRichMessage(
+                                            rich_message=rich_raw2,
+                                        ),
+                                    )
+                                ],
+                                cache_time=0,
+                            ),
+                        )
+                        return
+                    raise
                 return
             except Exception as rich_err:
                 self.logger.warning(

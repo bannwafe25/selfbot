@@ -69,10 +69,10 @@ async def _shruti_download_async(video_id: str, dest: str) -> None:
     """Download audio via yt-dlp (jalankan di executor biar gak blokir event loop)."""
     import asyncio
 
-    from selfbot.modules.music import _download_media
+    from selfbot.modules.music import _ytdlp_download
 
     loop = asyncio.get_event_loop()
-    await loop.run_in_executor(None, _download_media, video_id, dest, False)
+    await loop.run_in_executor(None, _ytdlp_download, video_id, dest, False)
     if not os.path.exists(dest) or os.path.getsize(dest) < 10000:
         raise RuntimeError("file kecil/kosong")
 

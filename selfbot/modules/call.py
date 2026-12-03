@@ -8,6 +8,7 @@ from pyrogram.errors import RPCError
 from pyrogram.types import Message
 
 from selfbot.listener import handler, reply
+from selfbot import fancy
 from selfbot.module import Module
 
 
@@ -123,8 +124,8 @@ class Call(Module):
         # Tabel hasil call
         _icon = {}
         trows = [
-            [rp.table_cell(" Metrik", is_header=True, align="left"),
-             rp.table_cell(" Detail Hasil", is_header=True, align="center")],
+            [rp.table_cell(fancy.sans_bold(" Metrik"), is_header=True, align="left"),
+             rp.table_cell(fancy.sans_bold(" Detail Hasil"), is_header=True, align="center")],
             [rp.table_cell("Chat", align="left"),
              rp.table_cell(chat_label, align="center")],
         ]
@@ -149,7 +150,7 @@ class Call(Module):
         blocks = [
             rp.table([
                 [rp.table_cell(
-                    "Call Left" if is_leave else " Call Joined",
+                    fancy.sans_bold("Call Left") if is_leave else fancy.sans_bold("Call Joined"),
                     is_header=True, colspan=2, align="center")],
             ], bordered=False, compact=False),
             rp.divider(),

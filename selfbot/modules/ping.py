@@ -13,6 +13,7 @@ from pyrogram.types import (
     Update,
 )
 
+from selfbot import fancy
 from selfbot.listener import handler, reply
 from selfbot.module import Module
 
@@ -80,8 +81,8 @@ class Ping(Module):
                 uptime = self.fmtsec(now, human=True) if hasattr(self, "fmtsec") else "-"
 
                 trows = [
-                    [rp.table_cell("Metrik", is_header=True, align="left"),
-                     rp.table_cell("Detail Hasil", is_header=True, align="center")],
+                    [rp.table_cell(fancy.sans_bold("Metrik"), is_header=True, align="left"),
+                     rp.table_cell(fancy.sans_bold("Detail Hasil"), is_header=True, align="center")],
                     [rp.table_cell("App", align="left"),
                      rp.table_cell(f"{app_ms} ms", align="center")],
                     [rp.table_cell("Bot", align="left"),

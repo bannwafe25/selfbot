@@ -10,6 +10,7 @@ from pyrogram.errors import RPCError, UserIsBlocked
 from pyrogram.types import LinkPreviewOptions, Message, User
 
 from selfbot.listener import handler
+from selfbot import fancy
 from selfbot.module import Module
 from selfbot.apis import YASIR_REGDATE
 
@@ -122,7 +123,7 @@ class Info(Module):
 
             blocks.append(
                 rp.table([
-                    [rp.table_cell("Info User", is_header=True,
+                    [rp.table_cell(fancy.sans_bold("Info User"), is_header=True,
                                    colspan=2, align="center")],
                 ], bordered=False, compact=False),
             )
@@ -134,8 +135,8 @@ class Info(Module):
                 "You Blocked": "🚫", "Flags": "🏷", "Registration Date": "📅",
                 "Last Seen": "🕒", "Bio": "📝", "Profile Photos": "🖼",
             }
-            trows = [[rp.table_cell(" Metrik", is_header=True, align="left"),
-                      rp.table_cell(" Detail Hasil", is_header=True, align="center")]]
+            trows = [[rp.table_cell(fancy.sans_bold(" Metrik"), is_header=True, align="left"),
+                      rp.table_cell(fancy.sans_bold(" Detail Hasil"), is_header=True, align="center")]]
             for k, v in rows:
                 label = k.strip()
                 icon = emoji_map.get(label, "•")
@@ -165,7 +166,7 @@ class Info(Module):
             import richpyro as rp
             blocks = [
                 rp.table([
-                    [rp.table_cell("Info User", is_header=True,
+                    [rp.table_cell(fancy.sans_bold("Info User"), is_header=True,
                                    colspan=2, align="center")],
                 ], bordered=False, compact=False),
                 rp.divider(),
@@ -176,8 +177,8 @@ class Info(Module):
                 "You Blocked": "🚫", "Flags": "🏷", "Registration Date": "📅",
                 "Last Seen": "🕒", "Bio": "📝", "Profile Photos": "🖼",
             }
-            trows = [[rp.table_cell(" Metrik", is_header=True, align="left"),
-                      rp.table_cell(" Detail Hasil", is_header=True, align="center")]]
+            trows = [[rp.table_cell(fancy.sans_bold(" Metrik"), is_header=True, align="left"),
+                      rp.table_cell(fancy.sans_bold(" Detail Hasil"), is_header=True, align="center")]]
             for k, v in rows:
                 label = k.strip()
                 icon = emoji_map.get(label, "•")
