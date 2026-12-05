@@ -246,7 +246,7 @@ class Help(Module):
     def _blocks_category_index(self, quote: str, page: int = 0, user=None) -> list:
         """Halaman utama gaya STARBOT: tabel Detail|Informasi + tombol kategori 3/baris."""
         import richpyro as rp
-        from selfbot.emo_prem import CUSTOM_EMOJI_IDS, emo_prem
+        from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 
         def ce(key, fallback):
             cid = CUSTOM_EMOJI_IDS.get(key)
