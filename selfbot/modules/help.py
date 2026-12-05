@@ -162,6 +162,7 @@ class Help(Module):
 
     @handler(filters.regex(pattern), 2)
     async def on_inline_query(self, event: InlineQuery) -> None:
+        self._ctx_user = event.from_user
         parts = event.query.split("/")
         # help/cat/<nama_kategori> -> daftar modul di kategori itu
         if len(parts) == 3 and parts[1] == "cat":
@@ -242,92 +243,97 @@ class Help(Module):
             groups[cname][1].append(mod)
         return groups
 
-    def _blocks_category_index(self, quote: str, page: int = 0) -> list:
-        """Halaman utama: heading + info + TABEL kategori + grid tombol rich (dipaging)."""
+    def _blocks_category_index(self, quote: str, page: int = 0, user=None) -> list:
+        """Halaman utama gaya STARBOT: tabel Detail|Informasi + tombol kategori 3/baris."""
         import richpyro as rp
+        from selfbot.emo_prem import CUSTOM_EMOJI_IDS, emo_prem
+
+        def ce(key, fallback):
+            cid = CUSTOM_EMOJI_IDS.get(key)
+            return rp.custom_emoji(str(cid), fallback) if cid else fallback
+
+        CAT_EMO = {
+            "Admin Tools": "emo_proses",
+            "Chat": "emo_msg",
+            "Media & Unduhan": "emo_down",
+            "Kreatif": "emo_klip",
+            "Anime": "emo_robot",
+            "Info & Sistem": "emo_up",
+            "Riset & Pencarian": "emo_net",
+            "Qris": "emo_speed",
+            "Sistem": "emo_msg",
+            "Help": "emo_profil",
+            "Lainnya": "emo_msg",
+        }
 
         groups = self._group_by_category()
-        # urut alfabetis biar posisi tombol konsisten (ga loncat-loncat)
         ordered = sorted(groups.items(), key=lambda kv: kv[0].lower())
         total_mods = sum(len(v[1]) for _, v in ordered)
-        per = 5
+
+        user = getattr(self, "_ctx_user", None)
+        per = 6
         pages = max(1, -(-len(ordered) // per))
         page = max(0, min(page, pages - 1))
         chunk = ordered[page * per : (page + 1) * per]
 
-        blocks = [
-            rp.table([
-                [rp.table_cell(fancy.sans_bold("Menu Bantuan Selfbot"), is_header=True, colspan=2, align="center")],
-            ], bordered=False, compact=False),
-            rp.para(
-                rp.italic(
-                    f"Halaman {page + 1}/{pages} — Total {total_mods} modul"
-                    f"· Prefix: (tanpa prefix)"
-                )
-            ),
-            rp.divider(),
-        ]
-
-        # TABEL ringkasan kategori (ala Eyang Subur): Kategori | Jumlah
         trows = [
             [
-                rp.table_cell(fancy.sans_bold("Kategori"), is_header=True, align="left"),
-                rp.table_cell(fancy.sans_bold("Jumlah"), is_header=True, align="center"),
-            ]
+                rp.table_cell([ce("emo_net", "🔍"), " ", rp.bold("Detail")], is_header=True, align="center"),
+                rp.table_cell([ce("emo_warn", "📢"), " ", rp.bold("Informasi")], is_header=True, align="center"),
+            ],
+            [
+                rp.table_cell([ce("emo_profil", "👾"), " ", rp.bold("Pengguna")], align="left"),
+                rp.table_cell(
+                    rp.user_mention(user.first_name, user) if user is not None else "-",
+                    align="center",
+                ),
+            ],
+            [
+                rp.table_cell([ce("emo_sukses", "💎"), " ", rp.bold("Paket")], align="left"),
+                rp.table_cell(rp.bold("Paket Premium"), align="center"),
+            ],
+            [
+                rp.table_cell([ce("emo_gagal", "🖍"), " ", rp.bold("Prefix")], align="left"),
+                rp.table_cell(rp.bold("(tanpa prefix)"), align="center"),
+            ],
+            [
+                rp.table_cell([ce("emo_down", "😎"), " ", rp.bold("Total Plugin")], align="left"),
+                rp.table_cell(str(total_mods), align="center"),
+            ],
+            [
+                rp.table_cell([ce("emo_klip", "📂"), " ", rp.bold("Kategori")], align="left"),
+                rp.table_cell(str(len(ordered)), align="center"),
+            ],
         ]
-        for cname, (icon, mods) in chunk:
-            trows.append(
-                [
-                    rp.table_cell(f"{icon} {cname}", align="left"),
-                    rp.table_cell(str(len(mods)), align="center"),
-                ]
-            )
-        blocks.append(rp.table(trows, bordered=True, striped=True, compact=False))
-        blocks.append(rp.divider())
 
-        # Tombol kategori: 2 per baris, label DIPENDEKIN biar lebar mirip semua
-        SHORT = {
-            "Admin Tools": "Admin",
-            "Media & Unduhan": "Media",
-            "Riset & Pencarian": "Riset",
-            "Info & Sistem": "Info",
-            "Voice Call": "Voice",
-        }
+        blocks = [
+            rp.table(trows, bordered=True, striped=True),
+            rp.para(
+                [rp.bold("Devs By "), rp.bold("@wass4pbruh"), "\n",
+                 ce("emo_robot", "🚀"), " Silakan pilih kategori di bawah ini:"],
+            ),
+        ]
+
         btns = []
         for cname, (icon, mods) in chunk:
             key = cname.lower().replace(" ", "-").replace("&", "")
-            label = SHORT.get(cname, cname)
             btns.append(
                 rp.btn(
-                    f"{icon} {label} ({len(mods)})",
+                    [f"{cname} ", ce(CAT_EMO.get(cname, "emo_msg"), icon), f" {len(mods)}"],
                     callback_data=f"help/cat/{key}".encode(),
                     style=rp.Style.PRIMARY,
                 )
             )
-        # 2 tombol per baris
-        for i in range(0, len(btns), 2):
-            blocks.append(rp.buttons(*btns[i : i + 2], align="center"))
+        for i in range(0, len(btns), 3):
+            blocks.append(rp.buttons(*btns[i : i + 3], align="center"))
 
-        # Nav bawah: Prev / Next / Tutup
         nav = []
         if page > 0:
-            nav.append(rp.btn("Prev", callback_data=f"help/catpage/{page - 1}".encode(), style=rp.Style.SUCCESS))
+            nav.append(rp.btn("◀️", callback_data=f"help/catpage/{page - 1}".encode(), style=rp.Style.SUCCESS))
+        nav.append(rp.btn("❌", callback_data=b"help/close", style=rp.Style.DANGER))
         if page < pages - 1:
-            nav.append(rp.btn("Next", callback_data=f"help/catpage/{page + 1}".encode(), style=rp.Style.SUCCESS))
-        nav.append(rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER))
+            nav.append(rp.btn("▶️", callback_data=f"help/catpage/{page + 1}".encode(), style=rp.Style.SUCCESS))
         blocks.append(rp.buttons(*nav, align="center"))
-        blocks.append(
-            rp.buttons(
-                RichMessageButton(
-                    text="Channel",
-                    style=ButtonStyle.SUCCESS,
-                    url="https://t.me/wass4pbruh",
-                ),
-                align="center",
-            )
-        )
-        if quote:
-            blocks.append(rp.para(rp.spoiler(re.sub(r"<[^>]+>", "", quote))))
         return blocks
 
     def _blocks_by_category(self, quote: str, category: str) -> list:
@@ -380,7 +386,7 @@ class Help(Module):
                     callback_data=b"help/cat/back",
                     style=rp.Style.SUCCESS,
                 ),
-                rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER),
+                rp.btn("Tutup", callback_data=b"help/close", style=rp.Style.DANGER),
                 align="center",
             )
         )
@@ -418,6 +424,26 @@ class Help(Module):
 
     @handler(filters.regex(pattern), 4)
     async def on_inline_callback(self, event: CallbackQuery) -> None:
+        # Close: b"help/close" gak match pattern — tangani di sini
+        raw = event.data.decode() if isinstance(event.data, bytes) else str(event.data)
+        if raw == "help/close":
+            await event.answer()
+            try:
+                from pyrogram.utils import unpack_inline_message_id
+
+                inline_id = unpack_inline_message_id(event.inline_message_id)
+                bot = self.client.bot
+                try:
+                    await bot.delete_messages(inline_id.owner_id, inline_id.id)
+                except Exception:
+                    await self.client.delete_messages(
+                        inline_id.owner_id, inline_id.id
+                    )
+            except Exception as e:
+                with contextlib.suppress(Exception):
+                    await event.answer("❌ Gak bisa hapus, hapus manual ya", True)
+            return
+
         act, val = pattern.match(event.data).groups()
 
         # Rich path: callback dari rich message (inline_message_id, event.message=None)
