@@ -9,6 +9,7 @@ from pyrogram.types import Message, ReplyParameters
 from selfbot.listener import handler
 from selfbot.module import Module
 from selfbot.apis import DELINE_BRAT, DELINE_BRATVID, DELINE_CEWEKBRAT
+from selfbot.apis import FERDEV_APIKEY
 
 pattern = re.compile(r"^brat(?:\s+([\s\S]+))?$", re.IGNORECASE)
 
@@ -51,7 +52,7 @@ class Brat(Module):
 
             resp = await self.client.http.get(
                 api_url,
-                params={"text": text},
+                params={"text": text, "apikey": FERDEV_APIKEY},
                 timeout=60,
             )
             if resp.status_code != 200:

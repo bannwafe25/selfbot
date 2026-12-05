@@ -3,10 +3,12 @@
 # This makes it easy to update endpoints in one place.
 
 # ── Deline APIs ──────────────────────────────────────────────────────
+# DOMAIN MATI (DNS hilang) — brat pindah ke Ferdev
+FERDEV_BASE = "https://api.ferdev.me"
 DELINE_BASE = "https://api.deline.web.id"
-DELINE_BRAT = f"{DELINE_BASE}/maker/brat"
-DELINE_BRATVID = f"{DELINE_BASE}/maker/bratvid"
-DELINE_CEWEKBRAT = f"{DELINE_BASE}/maker/cewekbrat"
+DELINE_BRAT = f"{FERDEV_BASE}/maker/brat"
+DELINE_BRATVID = f"{FERDEV_BASE}/maker/bratvid"
+DELINE_CEWEKBRAT = f"{FERDEV_BASE}/maker/bratv2"
 DELINE_ASUPAN = f"{DELINE_BASE}/random/asupan"
 DELINE_REMOVEBG = f"{DELINE_BASE}/tools/removebg"
 DELINE_YTMP3 = f"{DELINE_BASE}/downloader/ytmp3"
