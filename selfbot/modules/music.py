@@ -510,14 +510,6 @@ class Music(Module):
         rich_done = False
         if isinstance(event, Message):
             try:
-                # thumbnail: pesan foto terpisah via bot (photo block rich
-                # inline gak dirender Telegram), kartu rich tetap di bawahnya
-                with contextlib.suppress(Exception):
-                    await self.client.bot.send_photo(
-                        event.chat.id,
-                        f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
-                    )
-
                 import richpyro as rp
                 from pyrogram.enums import ButtonStyle as _BS
 
@@ -749,15 +741,6 @@ class Music(Module):
         rich_done = False
         try:
             import richpyro as rp
-
-            # thumbnail pesan foto terpisah via bot
-            _np_chat = self.current_chat or (event.chat.id if event else None)
-            if _np_chat:
-                with contextlib.suppress(Exception):
-                    await self.client.bot.send_photo(
-                        _np_chat,
-                        f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
-                    )
 
             from pyrogram.enums import ButtonStyle as _BS
             trows = [
