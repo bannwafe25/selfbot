@@ -140,6 +140,7 @@ class GenAI(Module):
 
             blocks = [
                 rp.heading([ce("emo_robot", "🤖"), " ", rp.bold(title)], size=3),
+                rp.thinking(f"{title} • {len(answer)} chars"),
                 rp.divider(),
                 # jawaban AI berformat markdown → render jadi blok rich asli
                 *md_to_blocks(answer),

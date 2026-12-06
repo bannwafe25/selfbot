@@ -54,8 +54,7 @@ class AnimeQuote(Module):
                 blocks = [
                     rp.heading([ce("emo_msg", "💬"), " ", rp.bold("Anime Quote")], size=2),
                     rp.divider(),
-                    rp.para(rp.italic(f"“{quote_id}”")),
-                    rp.para(f"— {char}"),
+                    rp.pull_quote(rp.italic(f"“{quote_id}”"), rp.bold(f"— {char}")),
                     rp.para(rp.italic(f"{anime}{ep_text}")),
                     rp.buttons(
                         rp.btn(

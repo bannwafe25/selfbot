@@ -189,27 +189,55 @@ class Notes(Module):
         await self.respond(event, "<code>Loading notes...</code>")
         now = datetime.datetime.now(datetime.UTC)
 
-        names_set = set()
+        rows = []
         cursor = self.client.db.notes_items.find(
             {},
-            {"_id": 0, "name": 1, "display_name": 1},
+            {"_id": 0, "name": 1, "display_name": 1, "message_ids": 1},
         )
         async for row in cursor:
             key = str(row.get("name") or "").strip()
             if not key:
                 continue
-            shown = str(row.get("display_name") or key).strip()
-            if shown:
-                names_set.add(shown)
-
-        names = sorted(names_set, key=lambda x: x.casefold())
-        if not names:
+            shown = str(row.get("display_name") or key).strip() or key
+            n_items = len([i for i in (row.get("message_ids") or []) if str(i).lstrip("-").isdigit()])
+            rows.append((shown, key, n_items))
+        rows.sort(key=lambda x: x[0].casefold())
+        if not rows:
             await self.respond(event, "<code>No notes saved yet.</code>")
             return
 
+        # Kartu rich accordion: 1 section per note (fallback list lama)
+        try:
+            import richpyro as rp
+
+            from pyrogram.enums import ButtonStyle as _BS
+
+            blocks = [
+                rp.heading([rp.bold("Available Notes")], size=1),
+                rp.para(rp.italic(f"{len(rows)} note tersimpan — buka pakai .note <nama>")),
+                rp.divider(),
+            ]
+            for shown, key, n_items in rows:
+                blocks.append(
+                    rp.details(
+                        rp.bold(shown),
+                        rp.para(f"📦 {n_items} item", rp.italic(f"  ·  buka: .note {key}")),
+                    )
+                )
+            blocks.append(
+                rp.buttons(
+                    rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
+                )
+            )
+            if await self.send_rich_blocks(event, blocks, query_prefix="notes"):
+                with contextlib.suppress(Exception):
+                    await event.delete()
+                return
+        except Exception:
+            pass
         await self.respond(
             event,
-            self.fmtmsg("Available Notes", names, self.fmtsec(now)),
+            self.fmtmsg("Available Notes", [r[0] for r in rows], self.fmtsec(now)),
         )
 
     async def _cmd_clear(self, event: Message, text: str) -> None:

@@ -94,6 +94,23 @@ def md_to_blocks(md: str, max_len: int = 8000):
             blocks.append(rp.para("• ", *_inline(m.group(1))))
             i += 1
             continue
+        # blok rumus $$ ... $$ (bisa multiline)
+        if line.strip().startswith("$$"):
+            flush()
+            math_lines = [line.strip().replace("$$", "")]
+            i += 1
+            while i < len(lines) and "$$" not in lines[i]:
+                math_lines.append(lines[i]); i += 1
+            if i < len(lines):
+                math_lines.append(lines[i].strip().replace("$$", ""))
+                i += 1
+            expr = " ".join(x for x in math_lines if x).strip()
+            if expr:
+                try:
+                    blocks.append(rp.math_block(expr[:500]))
+                except Exception:
+                    blocks.append(rp.para(expr))
+            continue
         buf.append(line)
         i += 1
     flush()

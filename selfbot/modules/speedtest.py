@@ -7,6 +7,8 @@ from pyrogram import filters
 from pyrogram.types import Message
 
 from selfbot.listener import handler, reply
+from selfbot import fancy
+from selfbot.methods.format import ce
 from selfbot.module import Module
 
 pattern = re.compile(r"^speed(?:test)?$")
@@ -39,8 +41,36 @@ class Speedtest(Module):
                 ("Download", f"{results.get('download', 0) / 1_000_000:.2f} Mbps"),
                 ("Upload", f"{results.get('upload', 0) / 1_000_000:.2f} Mbps"),
             ]
-            await self.send_rich(event, "Speedtest Results", rich_rows,
-                                 query_prefix="speedtest")
+            sent = False
+            try:
+                import richpyro as rp
+
+                from pyrogram.enums import ButtonStyle as _BS
+
+                blocks = [
+                    rp.heading([ce("emo_speed", "⚡"), " ", rp.bold("Speedtest Results")], size=1),
+                    rp.divider(),
+                    rp.table(
+                        [[
+                            rp.table_cell(fancy.sans_bold(" Metrik"), is_header=True, align="left"),
+                            rp.table_cell(fancy.sans_bold(" Detail Hasil"), is_header=True, align="center"),
+                        ]]
+                        + [[rp.table_cell(k, align="left"), rp.table_cell(str(v), align="center")] for k, v in rich_rows],
+                        bordered=True,
+                        striped=True,
+                        compact=False,
+                    ),
+                ]
+                lat, lon = results.get("server_lat"), results.get("server_lon")
+                if lat and lon:
+                    blocks.append(rp.map_block(float(lat), float(lon), zoom=9, cap="Lokasi server"))
+                blocks.append(rp.buttons(rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER)))
+                sent = await self.send_rich_blocks(event, blocks, query_prefix="speedtest")
+            except Exception as _se:
+                self.logger.warning(f"speedtest rich map failed: {_se!r}")
+            if not sent:
+                await self.send_rich(event, "Speedtest Results", rich_rows,
+                                     query_prefix="speedtest")
         except Exception as e:
             error_msg = str(e)
             self.logger.error(f"Speedtest failed: {error_msg}")
@@ -62,6 +92,8 @@ class Speedtest(Module):
                 "isp": st.results.client.get("isp", "N/A"),
                 "server_name": st.results.server.get("name", "N/A"),
                 "server_country": st.results.server.get("country", "N/A"),
+                "server_lat": st.results.server.get("lat"),
+                "server_lon": st.results.server.get("lon"),
                 "ping": st.results.ping,
                 "download": st.results.download,
                 "upload": st.results.upload,
@@ -72,6 +104,8 @@ class Speedtest(Module):
                     "isp": st.results["client"].get("isp", "N/A"),
                     "server_name": st.results["server"].get("name", "N/A"),
                     "server_country": st.results["server"].get("country", "N/A"),
+                    "server_lat": st.results["server"].get("lat"),
+                    "server_lon": st.results["server"].get("lon"),
                     "ping": st.results["ping"],
                     "download": st.results["download"],
                     "upload": st.results["upload"],
