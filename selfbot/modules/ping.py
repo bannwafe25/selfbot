@@ -64,9 +64,6 @@ class Ping(Module):
                 self.ping(self.client.app), self.ping(self.client.bot)
             ),
         )
-        markup = self.ikm(
-            [[("Ping!", "data", b"ping")], [("Tutup", "data", b"0")]]
-        )
         # Rich table via INLINE bot — raw handler dipasang di group -2
         # (dieksekusi sebelum framework handler di group -1)
         if isinstance(event, Message):
@@ -77,8 +74,6 @@ class Ping(Module):
 
                 app_ms = re.sub(r"[^0-9.]", "", str(app)) or app
                 bot_ms = re.sub(r"[^0-9.]", "", str(bot)) or bot
-
-                uptime = self.fmtsec(now, human=True) if hasattr(self, "fmtsec") else "-"
 
                 from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 
@@ -115,8 +110,6 @@ class Ping(Module):
                 )
 
                 rich_raw = await rp.blocks_message(*blocks).write(client=bot)
-                close_raw = None
-
                 from pyrogram.handlers import RawUpdateHandler
 
                 # Pastikan handler BERSAMA + route siap
@@ -175,8 +168,6 @@ class Ping(Module):
                         event.delete(),
                     )
                     return
-                # Markup tanpa tombol — kosongkan
-                markup = None
             except Exception as e:
                 with contextlib.suppress(Exception):
                     self.logger.warning(f"ping rich failed: {e!r}")

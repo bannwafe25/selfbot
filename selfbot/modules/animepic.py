@@ -1,4 +1,3 @@
-import asyncio
 import contextlib
 import datetime
 import html
@@ -140,6 +139,11 @@ class AnimePic(Module):
         tag, moe_tag = self.parse_query(query)
         self.logger.info(f"animepic inline: query={query!r} tag={tag!r}")
         try:
+            from pyrogram.raw.types import (
+                InputBotInlineMessageRichMessage,
+                InputBotInlineResult,
+            )
+
             now = datetime.datetime.now(datetime.UTC)
             result = await self.get_image_url(tag, moe_tag)
             if not result:
@@ -152,14 +156,7 @@ class AnimePic(Module):
             # ── Full rich: foto/GIF + caption + tombol dalam SATU kartu ──
             bot = self.client.bot
             from pyrogram.raw import functions as rawfn
-            from pyrogram.raw.types import (
-                InputBotInlineMessageRichMessage,
-                InputBotInlineResult,
-                UpdateBotInlineQuery as _UBIQ,
-            )
             from pyrogram.types import (
-                InputMediaAnimation,
-                InputMediaPhoto,
                 InputRichBlockAnimation,
                 InputRichBlockButtons,
                 InputRichBlockParagraph,
@@ -168,7 +165,6 @@ class AnimePic(Module):
                 InputRichMessage,
                 RichMessageButton,
                 RichTextBold,
-                RichTextItalic,
             )
             from pyrogram.enums import ButtonStyle
 
@@ -318,13 +314,7 @@ class AnimePic(Module):
             # Jalur rich: rebuild kartu penuh lalu edit inline message
             bot = self.client.bot
             from pyrogram.raw import functions as rawfn
-            from pyrogram.raw.types import (
-                InputBotInlineMessageRichMessage,
-                InputBotInlineResult,
-            )
             from pyrogram.types import (
-                InputMediaAnimation,
-                InputMediaPhoto,
                 InputRichBlockAnimation,
                 InputRichBlockButtons,
                 InputRichBlockParagraph,
@@ -333,7 +323,6 @@ class AnimePic(Module):
                 InputRichMessage,
                 RichMessageButton,
                 RichTextBold,
-                RichTextItalic,
             )
             from pyrogram.enums import ButtonStyle
             from pyrogram.utils import unpack_inline_message_id
@@ -583,7 +572,6 @@ class AnimePic(Module):
     ):
         """Caption sebagai RichText (link & bold asli, bukan HTML mentah)."""
         from pyrogram.types.messages_and_media.rich_text import (
-            RichText as _RT,
             RichTextBold,
             RichTextUrl,
         )

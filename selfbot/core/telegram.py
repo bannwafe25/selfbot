@@ -24,7 +24,6 @@ from pyrogram.raw.types import (
     UpdateBotInlineQuery,
     UpdateBotInlineSend,
     UpdateInlineBotCallbackQuery,
-    UpdateNewChannelMessage,
     UpdateNewMessage,
 )
 from pyrogram.types import (

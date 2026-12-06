@@ -5,7 +5,7 @@ import os
 import re
 
 from pyrogram import filters
-from pyrogram.types import LinkPreviewOptions, Message
+from pyrogram.types import Message
 
 from selfbot.listener import handler
 from selfbot.module import Module

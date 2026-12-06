@@ -33,7 +33,6 @@ class Sysinfo(Module):
     @handler(filters.regex(pattern) & ~reply, 1)
     async def on_message_out(self, event: Message) -> None:
         await self.respond(event, "<code>Gathering information...</code>")
-        now = datetime.datetime.now(datetime.UTC)
         sys_info = await self.get_system_info()
         await self.send_rich(
             event, " System Info", list(sys_info.items()),

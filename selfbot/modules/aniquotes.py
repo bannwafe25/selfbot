@@ -3,7 +3,7 @@ import random
 import re
 
 from pyrogram import filters
-from pyrogram.types import Message, ReplyParameters
+from pyrogram.types import Message
 
 from selfbot.listener import handler
 from selfbot.module import Module

@@ -7,7 +7,6 @@ from pyrogram.types import Message
 
 from selfbot import __version__
 from selfbot.listener import handler
-from selfbot import fancy
 from selfbot.module import Module
 
 pattern = re.compile(r"^alive(?:\s+)?$", re.IGNORECASE)
@@ -30,12 +29,6 @@ class Alive(Module):
         now = datetime.datetime.now(datetime.UTC)
         await self.client.app.invoke(Latency(ping_id=0))
         started_at = getattr(self, "started_at", now)
-
-        text = (
-            f"Status  : Online\n"
-            f"  Version : {__version__}\n"
-            f"  Uptime  : {self.fmtsec(started_at, human=True)}"
-        )
 
         rich_rows = [
             ("Status", "Online"),

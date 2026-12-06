@@ -10,9 +10,9 @@ from selfbot.module import Module
 
 class Sudo(Module):
     name = "Sudo"
-    cmds = "(via session app)"
+    cmds = "(via akun premium)"
     desc = {
-        "Info": "Akun session app (assistant) bisa pake semua command selfbot.",
+        "Info": "Akun premium (client kedua) bisa pake semua command selfbot.",
         "Cara": "Ketik command biasa dari akun premium di chat mana pun.",
     }
 

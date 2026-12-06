@@ -1,4 +1,3 @@
-import asyncio
 import base64
 import html
 import random
@@ -221,8 +220,7 @@ class Quotly(Module):
 
     @handler(filters.regex(PATTERN), 1)
     async def on_message_out(self, event: Message) -> None:
-        import asyncio as _asyncio
-
+    
         m = PATTERN.match(str(event.content or "").strip())
         if not m:
             return

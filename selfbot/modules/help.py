@@ -1,16 +1,13 @@
 import asyncio
-import base64
 import contextlib
 import html
 import random
 import re
-import struct
 import sys
 
 import pyrogram
 from pyrogram import filters
 from pyrogram.raw import functions as rawfn
-from pyrogram.raw import types as rawtypes
 from pyrogram.raw.types import (
     InputBotInlineMessageRichMessage,
     InputBotInlineResult,
@@ -18,26 +15,15 @@ from pyrogram.raw.types import (
 from pyrogram.types import (
     CallbackQuery,
     InlineQuery,
-    InputMediaPhoto,
     InputRichBlockParagraph,
-    InputRichBlockSectionHeading,
     InputRichBlockPreformatted,
     InputRichBlockTable,
     InputRichBlockButtons,
-    InputRichBlockList,
-    InputRichBlockListItem,
-    InputRichBlockDetails,
-    InputRichBlockDivider,
-    InputRichBlockAnchor,
     RichMessageButton,
     InputRichMessage,
     Message,
-    ReplyParameters,
     RichBlockTableCell,
-    RichTextAnchorLink,
     RichTextBold,
-    RichTextCode,
-    RichTextItalic,
 )
 from pyrogram.enums import ButtonStyle
 
@@ -51,7 +37,6 @@ from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 from pyrogram import raw as _praw
 from pyrogram.types.messages_and_media.rich_text import (
     RichText as _RichText,
-    RichTextCode as RichTextFixed,
 )
 
 
@@ -578,11 +563,10 @@ class Help(Module):
         # markup bisa InlineKeyboardMarkup (biasa) atau blok rich — rich TIDAK
         # boleh di-.write(), langsung diteruskan ke rich_message utama
         if isinstance(markup, InputRichBlockButtons):
-            markup_raw, rich_btn_block = None, rich
+            markup_raw = None
             rich.blocks.append(markup)
         else:
             markup_raw = await markup.write(self.client.bot) if markup else None
-            rich_btn_block = None
         await self.client.bot.invoke(
             rawfn.messages.EditInlineBotMessage(
                 id=inline_id,

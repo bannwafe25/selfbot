@@ -202,8 +202,7 @@ class MongoStorage(Storage):
         return res if value is Object else None
 
     async def set_update_state(self, update_state) -> None:
-        from pyrogram.storage.storage import UpdateState
-
+    
         states = (
             update_state
             if isinstance(update_state, (list, tuple))

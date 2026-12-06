@@ -49,7 +49,6 @@ class _RichDispatch:
         """Pasang RAW handler di bot (sekali saja, shared antar module)."""
         if self._handler_ready:
             return
-        import pyrogram
         from pyrogram.handlers import RawUpdateHandler
         from pyrogram.raw import functions as rawfn
         from pyrogram.raw.types import (

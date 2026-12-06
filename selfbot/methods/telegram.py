@@ -12,7 +12,6 @@ from pyrogram.types import (
     InputMedia,
     InputTextMessageContent,
     Message,
-    ReplyParameters,
     Update,
 )
 from pyrogram.utils import (
@@ -143,8 +142,7 @@ class Telegram:
         eta: float,
     ) -> bool:
         """Kartu progress rich via inline bot; fallback HTML progress kalau gagal."""
-        import contextlib
-
+        
         bot = self.client.bot
         # 1) Bot account: kartu rich penuh via inline
         if getattr(bot, "me", None) and bot.me.is_bot:
@@ -235,7 +233,7 @@ class Telegram:
                 if res.results:
                     # edit message "..." jadi hasil inline rich (sekali)
                     if not getattr(event, "prog_inline", None):
-                        sent = await event.reply_inline_bot_result(
+                        await event.reply_inline_bot_result(
                             res.query_id, res.results[0].id
                         )
                         event.prog_inline = True

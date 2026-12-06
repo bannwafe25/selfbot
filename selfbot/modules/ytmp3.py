@@ -4,7 +4,6 @@ import html
 import os
 import re
 import tempfile
-import urllib.parse
 
 from pyrogram import filters
 from pyrogram.types import Message

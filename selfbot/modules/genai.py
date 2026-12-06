@@ -1,12 +1,10 @@
 from selfbot.methods.format import ce
 import asyncio
 import collections
-import datetime
 import html
 import re
 
 from pyrogram import filters
-from pyrogram.enums import ParseMode
 from pyrogram.types import Message, Update
 
 from selfbot.listener import handler
@@ -386,10 +384,6 @@ class GenAI(Module):
             }
         )
 
-        now = datetime.datetime.now(
-            datetime.UTC
-        )
-
         try:
             await self.respond(
                 event,
@@ -399,8 +393,6 @@ class GenAI(Module):
             answer = await self.ask(
                 messages
             )
-
-            elapsed = self.fmtsec(now)
 
             async with self.lock:
                 self.history[chat_id].append(

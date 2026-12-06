@@ -1,10 +1,9 @@
 from selfbot.methods.format import ce
 import asyncio
-import contextlib
 import datetime
 import re
 
-from pyrogram import filters, raw
+from pyrogram import filters
 from pyrogram.errors import RPCError
 from pyrogram.types import Message
 
@@ -21,7 +20,7 @@ load = True
 
 try:
     from pytgcalls import PyTgCalls
-    from pytgcalls.types import GroupCallConfig, MediaStream
+    from pytgcalls.types import GroupCallConfig
 except Exception:
     load = False
 
@@ -124,7 +123,6 @@ class Call(Module):
         is_leave = "left" in head.lower() or "leave" in head.lower()
 
         # Tabel hasil call
-        _icon = {}
         trows = [
             [rp.table_cell([ce("emo_speed", "📊"), fancy.sans_bold(" Metrik")], is_header=True, align="left"),
              rp.table_cell([ce("emo_net", "📢"), fancy.sans_bold(" Detail Hasil")], is_header=True, align="center")],
@@ -165,8 +163,6 @@ class Call(Module):
                 InputBotInlineMessageRichMessage,
                 InputBotInlineResult,
             )
-            from pyrogram.handlers import RawUpdateHandler
-            from pyrogram.raw.types import UpdateBotInlineQuery
 
             rich_raw = await rp.blocks_message(*blocks).write(client=bot)
 
@@ -515,8 +511,6 @@ class Call(Module):
         # ----------------------------------------------------
 
         title = f"{head} {dur:.2f}s"
-        lines = list(extra) or [""]
-
         try:
             chat_label = str(chat_id)
             try:

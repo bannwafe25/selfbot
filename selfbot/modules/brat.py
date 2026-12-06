@@ -1,4 +1,3 @@
-import datetime
 import html
 import re
 from io import BytesIO
@@ -27,7 +26,6 @@ class Brat(Module):
     @handler(filters.regex(pattern), 1)
     async def on_message_out(self, event: Message) -> None:
         await self.respond(event, "<code>Generating...</code>")
-        now = datetime.datetime.now(datetime.UTC)
 
         raw = (pattern.match(str(event.content).strip()).group(1) or "").strip()
         text, mode = self._parse_args(raw)

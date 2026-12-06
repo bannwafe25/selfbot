@@ -1,5 +1,4 @@
 import asyncio
-import datetime
 import html
 import re
 
@@ -65,7 +64,7 @@ class Purge(Module):
                 )
             ]
 
-        res, now = 0, datetime.datetime.now(datetime.UTC)
+        res = 0
         for chunk in (mids[i : i + 100] for i in range(0, len(mids), 100)):
             res += await event._client.delete_messages(event.chat.id, chunk)
             if len(mids) > 100 and res % 100 == 0:

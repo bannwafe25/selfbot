@@ -2,7 +2,6 @@ from selfbot.methods.format import ce
 import contextlib
 import datetime
 import html
-import random
 import re
 
 from pyrogram import filters

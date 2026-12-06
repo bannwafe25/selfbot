@@ -3,8 +3,6 @@ import asyncio
 import contextlib
 import os
 import re
-import json
-import shutil
 import tempfile
 
 from pyrogram import filters
@@ -365,7 +363,7 @@ class Music(Module):
                 await self._status(event, f"<code>{action} @grup &lt;judul&gt;</code>", revoke=2)
                 return
 
-        status = await self._status(event, "<b>sabar ya kntl</b>", revoke=2)
+        await self._status(event, "<b>sabar ya kntl</b>", revoke=2)
 
         # 1. Search
         try:
@@ -394,8 +392,6 @@ class Music(Module):
             return
 
         # 3. Download
-        kind = "video" if is_video else "audio"
-
         # Kalau VC lagi jalan di chat ini → masuk antrian, bukan main langsung
         if self.current_chat == chat_id and self.queue:
             url = f"https://www.youtube.com/watch?v={vid}"
@@ -472,7 +468,6 @@ class Music(Module):
                 pass  # pakai MP4 saja kalau ffmpeg gagal
 
         # 4. Assistant join & play
-        emoji = "" if is_video else ""
         try:
             call = await self._get_call()
             from pytgcalls.types import MediaStream
@@ -660,7 +655,7 @@ class Music(Module):
     async def _do_skip(self, event) -> None:
         if not self.queue:
             return await self._status(event, "<code>Queue kosong.</code>", revoke=2)
-        skipped = self.queue.pop(0)
+        self.queue.pop(0)
         # Batalin watcher lagu lama SEKARANG (token naik), biar gak nge-pop queue dobel
         self.play_token += 1
         if not self.queue:

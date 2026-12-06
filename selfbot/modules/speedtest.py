@@ -1,5 +1,4 @@
 import asyncio
-import datetime
 import html
 import re
 
@@ -8,7 +7,6 @@ from pyrogram import filters
 from pyrogram.types import Message
 
 from selfbot.listener import handler, reply
-from selfbot import fancy
 from selfbot.module import Module
 
 pattern = re.compile(r"^speed(?:test)?$")
@@ -26,7 +24,6 @@ class Speedtest(Module):
     @handler(filters.regex(pattern) & ~reply, 1)
     async def on_message_out(self, event: Message) -> None:
         await self.respond(event, "<code>Running speedtest...</code>")
-        now = datetime.datetime.now(datetime.UTC)
         try:
             results = await asyncio.to_thread(self.run_speed_test)
             if not results:
