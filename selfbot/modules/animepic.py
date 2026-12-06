@@ -38,16 +38,14 @@ class AnimePic(Module):
     yandere_tags = ["yande", "yandere", "blue_archive", "genshin_impact",
                     "honkai_star_rail", "idolmaster", "fate", "kancolle"]
 
-    # NSFW (yande.re — rating:e)
-    yandere_nsfw_tags = [
+    # NSFW (Gelbooru — rating:explicit)
+    nsfw_tags = [
         "nsfw", "sex", "nipples", "pussy", "uncensored", "cum", "nude",
         "huge_breasts", "stockings", "yuri", "nakadashi", "penis",
         "pantsu", "nopan", "breasts", "nipple", "no_bra", "open_shirt",
         "pussy_juice", "anal",
     ]
-    yandere_nsfw_extra = {
-        "nsfw": None,  # rating:e order:random
-    }
+    nsfw_extra = {}
 
 
 
@@ -55,7 +53,7 @@ class AnimePic(Module):
 
 
 
-    tags = sorted(set(yandere_tags + yandere_nsfw_tags))
+    tags = sorted(set(yandere_tags + nsfw_tags))
 
     msg_pattern = re.compile(
         rf"^(?:\.?(?:pic)?tags|({'|'.join(re.escape(t) for t in tags)})|moe\s+(.+))$",
@@ -75,7 +73,7 @@ class AnimePic(Module):
     # ── API routing registry (list_attr, method_name, pass_moe_tag) ───────────
     _API_REGISTRY = (
         ("yandere_tags",      "_get_from_yandere",      False),
-        ("yandere_nsfw_tags", "_get_from_gelbooru_nsfw", False),
+        ("nsfw_tags", "_get_from_gelbooru_nsfw", False),
     )
 
     # ── Handlers ─────────────────────────────────────────────────────────────
