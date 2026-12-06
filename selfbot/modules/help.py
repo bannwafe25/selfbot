@@ -121,6 +121,15 @@ class Help(Module):
     }
 
     @classmethod
+    @staticmethod
+    def _ce(key: str, fallback: str):
+        """Custom emoji premium (via inline) dengan fallback standar."""
+        import richpyro as rp
+        from selfbot.emo_prem import CUSTOM_EMOJI_IDS
+
+        cid = CUSTOM_EMOJI_IDS.get(key)
+        return rp.custom_emoji(str(cid), fallback) if cid else fallback
+
     def _cat(cls, key: str) -> tuple:
         """Balikin (emoji_kategori, nama_kategori) buat modul."""
         icon, cname = cls.CATEGORY.get(key, ("", "Lainnya"))
@@ -256,7 +265,7 @@ class Help(Module):
         chunk = ordered[page * per : (page + 1) * per]
 
         blocks = [
-            rp.heading(rp.bold("Menu Bantuan Selfbot"), size=1),
+            rp.heading([self._ce("emo_robot", "🤖"), " ", rp.bold("Menu Bantuan Selfbot")], size=1),
             rp.para(
                 rp.italic(
                     f"Halaman {page + 1}/{pages} — Total {total_mods} modul"
@@ -269,8 +278,8 @@ class Help(Module):
         # TABEL ringkasan kategori (ala Eyang Subur): Kategori | Jumlah
         trows = [
             [
-                rp.table_cell(fancy.sans_bold("Kategori"), is_header=True, align="left"),
-                rp.table_cell(fancy.sans_bold("Jumlah"), is_header=True, align="center"),
+                rp.table_cell([self._ce("emo_klip", "📂"), " ", fancy.sans_bold("Kategori")], is_header=True, align="left"),
+                rp.table_cell([self._ce("emo_speed", "⚡"), " ", fancy.sans_bold("Jumlah")], is_header=True, align="center"),
             ]
         ]
         for cname, (icon, mods) in chunk:
@@ -342,7 +351,7 @@ class Help(Module):
             target, cname_real = [], category.title()
 
         blocks = [
-            rp.heading(rp.bold(f"{icon} {cname_real}"), size=1),
+            rp.heading([self._ce("emo_klip", icon or "📂"), " ", rp.bold(cname_real)], size=1),
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
 
