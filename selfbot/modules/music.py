@@ -17,10 +17,6 @@ async def _music_cb_filter(flt, event):
     from pyrogram.types import CallbackQuery
     if not isinstance(event, CallbackQuery):
         return False
-    user = getattr(event, "from_user", None)
-    owner = event._client.me.id if getattr(event, "_client", None) else None
-    if owner and (user is None or user.id != owner):
-        return False
     data = event.data if isinstance(event.data, str) else (event.data or b"").decode()
     return bool(re.match(r"^music:(stop|skip|loop|playnow:\d+)$", data))
 
@@ -588,6 +584,11 @@ class Music(Module):
 
         if not isinstance(event, CallbackQuery):
             return
+        user = getattr(event, "from_user", None)
+        if user and user.id != self.client.app.me.id:
+            with contextlib.suppress(Exception):
+                await event.answer("Tombol ini cuma buat owner.", show_alert=True)
+            return
         action = (event.data if isinstance(event.data, str) else event.data.decode()).split(":", 1)[1]
         if action == "stop":
             await self._do_stop(event)
@@ -768,12 +769,11 @@ class Music(Module):
                 ], bordered=False, compact=False),
                 rp.table(trows, bordered=True, striped=True, compact=False),
             ]
-            # Thumbnail / audio di atas tabel (media di-upload bot saat write)
+            # Thumbnail di atas tabel — pakai URL biar Telegram fetch sendiri
             try:
-                thumb_path = self._thumb_path(vid)
-                if not is_video and thumb_path and os.path.exists(thumb_path):
+                if not is_video and vid:
                     blocks.insert(0, rp.photo_block(
-                        InputMediaPhoto(thumb_path),
+                        InputMediaPhoto(f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"),
                         cap=rp.caption(rp.bold("Now Playing")),
                     ))
             except Exception as _me:
