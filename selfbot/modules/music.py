@@ -13,9 +13,13 @@ from selfbot import fancy
 from selfbot.module import Module
 
 async def _music_cb_filter(flt, event):
-    """Filter callback music: handle bytes data."""
+    """Filter callback music: handle bytes data + hanya akun utama."""
     from pyrogram.types import CallbackQuery
     if not isinstance(event, CallbackQuery):
+        return False
+    user = getattr(event, "from_user", None)
+    owner = event._client.me.id if getattr(event, "_client", None) else None
+    if owner and (user is None or user.id != owner):
         return False
     data = event.data if isinstance(event.data, str) else (event.data or b"").decode()
     return bool(re.match(r"^music:(stop|skip|loop|playnow:\d+)$", data))
