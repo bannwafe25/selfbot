@@ -8,7 +8,6 @@ from pyrogram.errors import RPCError
 from pyrogram.types import Message
 
 from selfbot.listener import handler, reply
-from selfbot import fancy
 from selfbot.module import Module
 
 
@@ -123,8 +122,8 @@ class Call(Module):
 
         # Tabel hasil call
         trows = [
-            [rp.table_cell([ce("emo_speed", "📊"), fancy.sans_bold(" Metrik")], is_header=True, align="left"),
-             rp.table_cell([ce("emo_net", "📢"), fancy.sans_bold(" Detail Hasil")], is_header=True, align="center")],
+            [rp.table_cell([ce("emo_speed", "📊"), rp.bold("Metrik")], is_header=True, align="left"),
+             rp.table_cell([ce("emo_net", "📢"), rp.bold("Detail Hasil")], is_header=True, align="center")],
             [rp.table_cell([ce("emo_klip", "💬"), " Chat"], align="left"),
              rp.table_cell(chat_label, align="center")],
         ]

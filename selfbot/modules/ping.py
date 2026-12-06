@@ -13,7 +13,6 @@ from pyrogram.types import (
     Update,
 )
 
-from selfbot import fancy
 from selfbot.listener import handler, reply
 from selfbot.module import Module
 
@@ -82,8 +81,8 @@ class Ping(Module):
                     return rp.custom_emoji(str(cid), fallback) if cid else fallback
 
                 trows = [
-                    [rp.table_cell([ce("emo_net", "🔍"), " ", fancy.sans_bold("Metrik")], is_header=True, align="left"),
-                     rp.table_cell([ce("emo_warn", "📢"), " ", fancy.sans_bold("Detail Hasil")], is_header=True, align="center")],
+                    [rp.table_cell([ce("emo_net", "🔍"), " ", rp.bold("Metrik")], is_header=True, align="left"),
+                     rp.table_cell([ce("emo_warn", "📢"), " ", rp.bold("Detail Hasil")], is_header=True, align="center")],
                     [rp.table_cell([ce("emo_robot", "🤖"), " ", "App"], align="left"),
                      rp.table_cell(f"{app_ms} ms", align="center")],
                     [rp.table_cell([ce("emo_speed", "⚡"), " ", "Bot"], align="left"),

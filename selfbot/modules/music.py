@@ -9,7 +9,6 @@ from pyrogram import filters
 from pyrogram.types import Message
 
 from selfbot.listener import handler
-from selfbot import fancy
 from selfbot.module import Module
 
 async def _music_cb_filter(flt, event):
@@ -764,7 +763,7 @@ class Music(Module):
             ]
             blocks = [
                 rp.table([
-                    [rp.table_cell([ce("emo_speed", "🎶"), fancy.sans_bold("Now Playing")], is_header=True,
+                    [rp.table_cell([ce("emo_speed", "🎶"), rp.bold("Now Playing")], is_header=True,
                                    colspan=2, align="center")],
                 ], bordered=False, compact=False),
                 rp.table(trows, bordered=True, striped=True, compact=False),

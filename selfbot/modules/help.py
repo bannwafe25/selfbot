@@ -28,7 +28,6 @@ from pyrogram.types import (
 
 from selfbot import __version__
 from selfbot.listener import handler, reply
-from selfbot import fancy
 from selfbot.module import Module
 from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 
@@ -251,8 +250,8 @@ class Help(Module):
         me = self.client.app.me
         trows = [
             [
-                rp.table_cell([ce("emo_net", "🔍"), " ", fancy.sans_bold("Detail")], is_header=True, align="center"),
-                rp.table_cell([ce("emo_klip", "📂"), " ", fancy.sans_bold("Informasi")], is_header=True, align="center"),
+                rp.table_cell([ce("emo_net", "🔍"), " ", rp.bold("Detail")], is_header=True, align="center"),
+                rp.table_cell([ce("emo_klip", "📂"), " ", rp.bold("Informasi")], is_header=True, align="center"),
             ],
             [rp.table_cell([ce("emo_profil", "👤"), " Pengguna"], align="left"),
              rp.table_cell(me.first_name or str(me.id), align="center")],
@@ -309,8 +308,6 @@ class Help(Module):
         """Halaman kategori: accordion modul di kategori itu + tombol kembali."""
         import richpyro as rp
 
-        from selfbot import fancy
-
         groups = self._group_by_category()
         target, icon, cname_real = None, "", category.title()
         for cname, (ic, mods) in groups.items():
@@ -330,8 +327,8 @@ class Help(Module):
             if len(name) > 40:
                 name = name[:39] + "…"
             trows = [[
-                rp.table_cell(fancy.sans_bold("Perintah"), is_header=True, align="left"),
-                rp.table_cell(fancy.sans_bold("Keterangan"), is_header=True, align="left"),
+                rp.table_cell(rp.bold("Perintah"), is_header=True, align="left"),
+                rp.table_cell(rp.bold("Keterangan"), is_header=True, align="left"),
             ]]
             desc = getattr(mod, "desc", None)
             cmds_raw = (getattr(mod, "cmds", "") or "").strip()

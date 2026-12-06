@@ -7,7 +7,6 @@ from pyrogram import filters
 from pyrogram.types import Message
 
 from selfbot.listener import handler, reply
-from selfbot import fancy
 from selfbot.methods.format import ce
 from selfbot.module import Module
 

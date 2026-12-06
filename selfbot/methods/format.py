@@ -221,8 +221,6 @@ class Format:
             import richpyro as rp
             from pyrogram.enums import ButtonStyle
 
-            from selfbot import fancy
-
             # Panel card: tabel mini judul + divider + tabel isi + catatan + tombol
             from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 
@@ -230,8 +228,8 @@ class Format:
                 cid = CUSTOM_EMOJI_IDS.get(key)
                 return rp.custom_emoji(str(cid), fallback) if cid else fallback
 
-            trows = [[rp.table_cell([_ce("emo_speed", "📊"), " ", fancy.sans_bold("Metrik")], is_header=True, align="left"),
-                      rp.table_cell([_ce("emo_net", "📢"), " ", fancy.sans_bold("Detail Hasil")], is_header=True, align="center")]]
+            trows = [[rp.table_cell([_ce("emo_speed", "📊"), " ", rp.bold("Metrik")], is_header=True, align="left"),
+                      rp.table_cell([_ce("emo_net", "📢"), " ", rp.bold("Detail Hasil")], is_header=True, align="center")]]
             for k, v in rows:
                 trows.append([rp.table_cell(str(k), align="left"),
                               rp.table_cell(str(v), align="center")])
