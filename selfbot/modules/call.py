@@ -148,11 +148,7 @@ class Call(Module):
             ])
 
         blocks = [
-            rp.table([
-                [rp.table_cell(
-                    fancy.sans_bold("Call Left") if is_leave else fancy.sans_bold("Call Joined"),
-                    is_header=True, colspan=2, align="center")],
-            ], bordered=False, compact=False),
+            rp.heading(rp.bold("Call Left" if is_leave else "Call Joined"), size=1),
             rp.divider(),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.buttons(
