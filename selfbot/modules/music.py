@@ -108,37 +108,46 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
         raise RuntimeError(f"yt-dlp gagal: {(r.stderr or r.stdout or 'kosong')[-150:]}")
 
 
-def _shruti_download_sync(video_id: str, dest: str, video: bool) -> None:
-    """Download via ShrutiBots API (audio m4a / video mp4)."""
+def _gendownload_download_sync(video_id: str, dest: str, video: bool) -> None:
+    """Download via GenDownload API (gratis, tanpa key).
+
+    POST /api/extract -> daftar format, ambil /api/stream utk file langsung.
+    Wajib URL lengkap https://www.youtube.com/watch?v=...
+    """
+    import json as _json
     import urllib.parse
     import urllib.request
 
-    api_key = os.environ.get("SHRUTI_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("SHRUTI_API_KEY tidak diset")
-    q = urllib.parse.urlencode({
-        "url": f"https://www.youtube.com/watch?v={video_id}",
-        "type": "video" if video else "audio",
-        "api_key": api_key,
-    })
+    page = f"https://www.youtube.com/watch?v={video_id}"
+    body = _json.dumps({"url": page}).encode()
     req = urllib.request.Request(
-        f"https://api.shrutibots.in/download?{q}",
-        headers={"User-Agent": "Mozilla/5.0"},
+        "https://gendownload.com/api/extract",
+        data=body,
+        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
     )
-    with urllib.request.urlopen(req, timeout=300) as r:
+    with urllib.request.urlopen(req, timeout=180) as r:
+        data = _json.loads(r.read())
+    fmts = [f for f in data.get("formats", []) if f.get("type") == ("video" if video else "audio")]
+    if not fmts:
+        raise RuntimeError("gendownload: format tidak tersedia")
+    fmt = fmts[-1] if video else fmts[0]
+    req = urllib.request.Request(
+        fmt["url"], headers={"User-Agent": "Mozilla/5.0"}
+    )
+    with urllib.request.urlopen(req, timeout=600) as r:
         if r.status != 200:
-            raise RuntimeError(f"shruti HTTP {r.status}")
-        data = r.read()
-    if len(data) < 10000:
-        raise RuntimeError(f"shruti file kecil: {len(data)} bytes")
+            raise RuntimeError(f"gendownload HTTP {r.status}")
+        raw = r.read()
+    if len(raw) < 10000:
+        raise RuntimeError(f"gendownload file kecil: {len(raw)} bytes")
     with open(dest, "wb") as f:
-        f.write(data)
+        f.write(raw)
 
 
 def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download media (sinkron): Shruti utama, yt-dlp cadangan."""
+    """Download media (sinkron): GenDownload utama, yt-dlp cadangan."""
     try:
-        _shruti_download_sync(video_id, dest, video)
+        _gendownload_download_sync(video_id, dest, video)
     except Exception:
         _ytdlp_download(video_id, dest, video)
 
