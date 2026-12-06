@@ -745,7 +745,9 @@ class Music(Module):
         rich_done = False
         try:
             import richpyro as rp
+
             from pyrogram.enums import ButtonStyle as _BS
+            from pyrogram.types import InputMediaPhoto
 
             trows = [
                 [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
@@ -766,6 +768,16 @@ class Music(Module):
                 ], bordered=False, compact=False),
                 rp.table(trows, bordered=True, striped=True, compact=False),
             ]
+            # Thumbnail / audio di atas tabel (media di-upload bot saat write)
+            try:
+                thumb_path = self._thumb_path(vid)
+                if not is_video and thumb_path and os.path.exists(thumb_path):
+                    blocks.insert(0, rp.photo_block(
+                        InputMediaPhoto(thumb_path),
+                        cap=rp.caption(rp.bold("Now Playing")),
+                    ))
+            except Exception as _me:
+                self.logger.warning(f"np thumb block failed: {_me!r}")
             blocks.append(rp.buttons(
                 rp.btn("Stop", callback_data=b"music:stop", style=_BS.DANGER),
                 rp.btn("Skip", callback_data=b"music:skip", style=_BS.PRIMARY),
