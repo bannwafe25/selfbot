@@ -3,6 +3,7 @@ import datetime
 import html
 import os
 import random
+import json
 import re
 import traceback
 from urllib.parse import quote, unquote
@@ -525,7 +526,13 @@ class AnimePic(Module):
             return None
         # order:random gak didukung gelbooru -> random offset dari total count
         tag_q = "rating:explicit" if tag == "nsfw" else f"rating:explicit {tag}"
-        total = 0
+
+        def _parse_json(text: str):
+            try:
+                return json.loads(text)
+            except Exception:
+                return None
+
         r1 = await self.client.http.get(
             "https://gelbooru.com/index.php",
             params={
@@ -535,20 +542,19 @@ class AnimePic(Module):
             },
             timeout=10,
         )
-        if r1.status_code == 200:
-            total = int(((await r1.json(content_type=None) or {}).get("@attributes") or {}).get("count") or 0)
-            if total == 0:  # tag spesifik kosong -> fallback generic
-                tag_q = "rating:explicit"
-                r1 = await self.client.http.get(
-                    "https://gelbooru.com/index.php",
-                    params={
-                        "page": "dapi", "s": "post", "q": "index", "json": 1,
-                        "limit": 1, "tags": tag_q,
-                        "user_id": uid, "api_key": key,
-                    },
-                    timeout=10,
-                )
-                total = int(((await r1.json(content_type=None) or {}).get("@attributes") or {}).get("count") or 0)
+        total = int((( _parse_json(r1.text) or {}).get("@attributes") or {}).get("count") or 0)
+        if total == 0:  # tag spesifik kosong -> fallback generic
+            tag_q = "rating:explicit"
+            r1 = await self.client.http.get(
+                "https://gelbooru.com/index.php",
+                params={
+                    "page": "dapi", "s": "post", "q": "index", "json": 1,
+                    "limit": 1, "tags": tag_q,
+                    "user_id": uid, "api_key": key,
+                },
+                timeout=10,
+            )
+            total = int((( _parse_json(r1.text) or {}).get("@attributes") or {}).get("count") or 0)
         pid = random.randint(0, max(total - 1, 1)) if total > 1 else 0
         resp = await self.client.http.get(
             "https://gelbooru.com/index.php",
@@ -559,9 +565,7 @@ class AnimePic(Module):
             },
             timeout=10,
         )
-        if resp.status_code != 200:
-            return None
-        posts = ((await resp.json(content_type=None)) or {}).get("post") or []
+        posts = ((_parse_json(resp.text) or {}).get("post")) or []
         if isinstance(posts, dict):
             posts = [posts]
         if not posts:
@@ -573,12 +577,6 @@ class AnimePic(Module):
         source = post.get("source") or None
         artist = (post.get("owner") or "").split(" ")[0] or None
         return url, artist, {}, source
-
-
-
-
-
-
 
     # ── Caption / keyboard builders ───────────────────────────────────────────
 
