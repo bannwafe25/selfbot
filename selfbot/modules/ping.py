@@ -80,20 +80,26 @@ class Ping(Module):
 
                 uptime = self.fmtsec(now, human=True) if hasattr(self, "fmtsec") else "-"
 
+                from selfbot.emo_prem import CUSTOM_EMOJI_IDS
+
+                def ce(key, fallback):
+                    cid = CUSTOM_EMOJI_IDS.get(key)
+                    return rp.custom_emoji(str(cid), fallback) if cid else fallback
+
                 trows = [
-                    [rp.table_cell(fancy.sans_bold("Metrik"), is_header=True, align="left"),
-                     rp.table_cell(fancy.sans_bold("Detail Hasil"), is_header=True, align="center")],
-                    [rp.table_cell("App", align="left"),
+                    [rp.table_cell([ce("emo_net", "🔍"), " ", fancy.sans_bold("Metrik")], is_header=True, align="left"),
+                     rp.table_cell([ce("emo_warn", "📢"), " ", fancy.sans_bold("Detail Hasil")], is_header=True, align="center")],
+                    [rp.table_cell([ce("emo_robot", "🤖"), " ", "App"], align="left"),
                      rp.table_cell(f"{app_ms} ms", align="center")],
-                    [rp.table_cell("Bot", align="left"),
+                    [rp.table_cell([ce("emo_speed", "⚡"), " ", "Bot"], align="left"),
                      rp.table_cell(f"{bot_ms} ms", align="center")],
-                    [rp.table_cell("Waktu Server", align="left"),
+                    [rp.table_cell([ce("emo_uptime", "⏰"), " ", "Waktu Server"], align="left"),
                      rp.table_cell(datetime.datetime.now(datetime.UTC)
                                            .astimezone(datetime.timezone(datetime.timedelta(hours=7)))
                                            .strftime("%H:%M:%S WIB"), align="center")],
                 ]
                 blocks = [
-                    rp.heading(rp.bold("PING"), size=1),
+                    rp.heading([ce("emo_ping", "⚡"), " ", rp.bold("PING")], size=1),
                     rp.divider(),
                     rp.table(trows, bordered=True, striped=True, compact=False),
                     rp.buttons(
