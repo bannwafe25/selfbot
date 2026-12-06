@@ -4,6 +4,7 @@ import html
 import os
 import random
 import re
+import traceback
 from urllib.parse import quote, unquote
 
 from pyrogram import filters
@@ -454,6 +455,10 @@ class AnimePic(Module):
                     if result:
                         return result
                 except Exception:
+                    self.logger.warning(
+                        f"animepic fetcher {func_name} error:\n"
+                        f"{traceback.format_exc()}"
+                    )
                     continue
         return None
 
@@ -531,7 +536,7 @@ class AnimePic(Module):
             timeout=10,
         )
         if r1.status_code == 200:
-            total = int(((r1.json() or {}).get("@attributes") or {}).get("count") or 0)
+            total = int(((await r1.json(content_type=None) or {}).get("@attributes") or {}).get("count") or 0)
             if total == 0:  # tag spesifik kosong -> fallback generic
                 tag_q = "rating:explicit"
                 r1 = await self.client.http.get(
@@ -543,7 +548,7 @@ class AnimePic(Module):
                     },
                     timeout=10,
                 )
-                total = int(((r1.json() or {}).get("@attributes") or {}).get("count") or 0)
+                total = int(((await r1.json(content_type=None) or {}).get("@attributes") or {}).get("count") or 0)
         pid = random.randint(0, max(total - 1, 1)) if total > 1 else 0
         resp = await self.client.http.get(
             "https://gelbooru.com/index.php",
@@ -556,7 +561,7 @@ class AnimePic(Module):
         )
         if resp.status_code != 200:
             return None
-        posts = (resp.json() or {}).get("post") or []
+        posts = ((await resp.json(content_type=None)) or {}).get("post") or []
         if isinstance(posts, dict):
             posts = [posts]
         if not posts:
