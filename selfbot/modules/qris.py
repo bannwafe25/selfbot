@@ -146,9 +146,9 @@ class Qris(Module):
             caption=" <b>QRIS kedai zp</b> — satu QRIS untuk semua",
         )
         rows = [
-            (ce("emo_profil", "👤"), "Tujuan", "kedai zp"),
-            (ce("emo_klip", "💳"), "Metode", "QRIS — semua bank & e-wallet"),
-            (ce("emo_net", "🌐"), "Cara bayar", "Scan → nominal → konfirmasi"),
-            (ce("emo_proses", "⏱"), "Konfirmasi", "Kirim bukti transfer ke owner"),
+            (f"{ce('emo_profil', '👤')} Tujuan", "kedai zp"),
+            (f"{ce('emo_klip', '💳')} Metode", "QRIS — semua bank & e-wallet"),
+            (f"{ce('emo_net', '🌐')} Cara bayar", "Scan → nominal → konfirmasi"),
+            (f"{ce('emo_proses', '⏱')} Konfirmasi", "Kirim bukti transfer ke owner"),
         ]
         await self.send_rich(event, "QRIS Payment", rows, query_prefix="qris")
