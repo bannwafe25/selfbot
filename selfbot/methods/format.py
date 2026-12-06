@@ -110,8 +110,11 @@ class Format:
             ping_mod._rich_route[query_prefix] = (rich_raw, None)
 
             now = _dt.datetime.now(_dt.UTC)
-            # Selalu pakai USERBOT untuk inline (bot kena BOT_METHOD_INVALID)
-            _c = self.client.app
+            # Pakai USERBOT untuk inline (bot kena BOT_METHOD_INVALID);
+            # prioritas: akun yg ngetik -> premium -> utama
+            _c = getattr(event, "_client", None) if event is not None else None
+            if _c is None or getattr(_c, "me", None) is None:
+                _c = self.client.premium or self.client.app
             res = await _c.get_inline_bot_results(
                 bot.me.id, f"{query_prefix}{now.timestamp()}"
             )
@@ -122,7 +125,7 @@ class Format:
                 # auto-next: kirim sebagai pesan baru via userbot ke chat VC
                 if not chat_id:
                     return False
-                msg = await self.client.app.send_inline_bot_result(
+                msg = await _c.send_inline_bot_result(
                     chat_id, res.query_id, res.results[0].id,
                 )
                 try:
@@ -136,7 +139,7 @@ class Format:
             _chat_id = event.chat.id if getattr(event, "chat", None) else chat_id
             if not _chat_id:
                 return False
-            msg = await self.client.app.send_inline_bot_result(
+            msg = await _c.send_inline_bot_result(
                 _chat_id, res.query_id, res.results[0].id,
             )
             try:
