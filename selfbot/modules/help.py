@@ -25,7 +25,6 @@ from pyrogram.types import (
     RichBlockTableCell,
     RichTextBold,
 )
-from pyrogram.enums import ButtonStyle
 
 from selfbot import __version__
 from selfbot.listener import handler, reply
@@ -238,82 +237,65 @@ class Help(Module):
         return groups
 
     def _blocks_category_index(self, quote: str, page: int = 0) -> list:
-        """Halaman utama: heading + info + TABEL kategori + grid tombol rich (dipaging)."""
+        """Halaman utama: tabel info + collapsible + grid tombol kategori (3 per baris)."""
         import richpyro as rp
 
+        from pyrogram.enums import ButtonStyle as _BS
+
+        from selfbot.methods.format import ce
+
         groups = self._group_by_category()
-        # urut alfabetis biar posisi tombol konsisten (ga loncat-loncat)
         ordered = sorted(groups.items(), key=lambda kv: kv[0].lower())
         total_mods = sum(len(v[1]) for _, v in ordered)
-        per = 5
-        pages = max(1, -(-len(ordered) // per))
-        page = max(0, min(page, pages - 1))
-        chunk = ordered[page * per : (page + 1) * per]
 
-        blocks = [
-            rp.heading([self._ce("emo_robot", "🤖"), " ", rp.bold("Menu Bantuan Selfbot")], size=1),
-            rp.para(
-                rp.italic(
-                    f"Halaman {page + 1}/{pages} — Total {total_mods} modul"
-                    f"· Prefix: (tanpa prefix)"
-                )
-            ),
-            rp.divider(),
-        ]
-
-        # TABEL ringkasan kategori (ala Eyang Subur): Kategori | Jumlah
+        me = self.client.app.me
         trows = [
             [
-                rp.table_cell(fancy.sans_bold("Kategori"), is_header=True, align="left"),
-                rp.table_cell(fancy.sans_bold("Jumlah"), is_header=True, align="center"),
-            ]
+                rp.table_cell([ce("emo_net", "🔍"), " ", fancy.sans_bold("Detail")], is_header=True, align="center"),
+                rp.table_cell([ce("emo_klip", "📂"), " ", fancy.sans_bold("Informasi")], is_header=True, align="center"),
+            ],
+            [rp.table_cell([ce("emo_profil", "👤"), " Pengguna"], align="left"),
+             rp.table_cell(me.first_name or str(me.id), align="center")],
+            [rp.table_cell([ce("emo_owner", "💎"), " Paket"], align="left"),
+             rp.table_cell(rp.bold("Selfbot"), align="center")],
+            [rp.table_cell([ce("emo_proses", "✏️"), " Prefix"], align="left"),
+             rp.table_cell("Tanpa prefix", align="center")],
+            [rp.table_cell([ce("emo_speed", "😎"), " Total Plugin"], align="left"),
+             rp.table_cell(str(total_mods), align="center")],
+            [rp.table_cell([ce("emo_uptime", "🗂"), " Kategori"], align="left"),
+             rp.table_cell(str(len(ordered)), align="center")],
         ]
-        for cname, (icon, mods) in chunk:
-            trows.append(
-                [
-                    rp.table_cell(f"{icon} {cname}".strip(), align="left"),
-                    rp.table_cell(str(len(mods)), align="center"),
-                ]
-            )
-        blocks.append(rp.table(trows, bordered=True, striped=True, compact=False))
-        blocks.append(rp.divider())
 
-        # Tombol kategori: 2 per baris, label DIPENDEKIN biar lebar mirip semua
-        SHORT = {
-            "Admin Tools": "Admin",
-            "Media & Unduhan": "Media",
-            "Riset & Pencarian": "Riset",
-            "Info & Sistem": "Info",
-            "Voice Call": "Voice",
-        }
+        blocks = [
+            rp.heading([ce("emo_robot", "🤖"), " ", rp.bold("Menu Bantuan Selfbot")], size=1),
+            rp.divider(),
+            rp.table(trows, bordered=True, striped=True, compact=False),
+            rp.details(
+                [ce("emo_msg", "💬"), " ", rp.bold("Silakan pilih kategori di bawah ini:")],
+                rp.para(rp.italic(f"{len(ordered)} kategori · {total_mods} modul")),
+            ),
+        ]
+
+        # Grid tombol kategori: 3 per baris
         btns = []
-        for cname, (icon, mods) in chunk:
+        for cname, (icon, mods) in ordered:
             key = cname.lower().replace(" ", "-").replace("&", "")
-            label = SHORT.get(cname, cname)
             btns.append(
                 rp.btn(
-                    f"{icon} {label} ({len(mods)})",
+                    f"{cname} {icon}".strip() + f" {len(mods)}",
                     callback_data=f"help/cat/{key}".encode(),
-                    style=rp.Style.PRIMARY,
+                    style=_BS.PRIMARY,
                 )
             )
-        # 2 tombol per baris
-        for i in range(0, len(btns), 2):
-            blocks.append(rp.buttons(*btns[i : i + 2], align="center"))
+        for i in range(0, len(btns), 3):
+            blocks.append(rp.buttons(*btns[i : i + 3], align="center"))
 
-        # Nav bawah: Prev / Next / Tutup
-        nav = []
-        if page > 0:
-            nav.append(rp.btn("Prev", callback_data=f"help/catpage/{page - 1}".encode(), style=rp.Style.SUCCESS))
-        if page < pages - 1:
-            nav.append(rp.btn("Next", callback_data=f"help/catpage/{page + 1}".encode(), style=rp.Style.SUCCESS))
-        nav.append(rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER))
-        blocks.append(rp.buttons(*nav, align="center"))
         blocks.append(
             rp.buttons(
+                rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
                 RichMessageButton(
                     text="Channel",
-                    style=ButtonStyle.SUCCESS,
+                    style=_BS.SUCCESS,
                     url="https://t.me/wass4pbruh",
                 ),
                 align="center",
