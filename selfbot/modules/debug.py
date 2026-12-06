@@ -131,13 +131,21 @@ class Debug(Module):
             return
         with contextlib.suppress(Exception):
             await event.answer("ok")
-        cid, mid = self.ids(event.inline_message_id)
+        try:
+            cid, mid = self.ids(event.inline_message_id)
+        except Exception as e:
+            self.logger.warning(f"tutup: ids failed: {e!r}")
+            return
+        self.logger.info(f"tutup: cid={cid} mid={mid}")
         for cl in (self.client.app, self.client.premium):
             if cl is None:
                 continue
-            with contextlib.suppress(Exception):
+            try:
                 await cl.delete_messages(cid, mid)
+                self.logger.info(f"tutup: deleted via {cl.name}")
                 break
+            except Exception as e:
+                self.logger.warning(f"tutup: delete via {cl.name} failed: {e!r}")
 
     # ── Core ──────────────────────────────────────────────────────────────
     async def app_call(self):

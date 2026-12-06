@@ -329,13 +329,24 @@ class Telegram(abc.ABC):
                 (flt.me & (flt.text | flt.caption)) & ~flt.via_bot,
                 -1,
             )
-        for name, (client, handler, filters, group) in events.items():
+            # Callback tombol di pesan yang dikirim akun prem -> listener
+            # inline_callback yang sama (key lain, dispatch tetap inline_callback)
+            events["callback_premium"] = (
+                self.premium,
+                CallbackQueryHandler,
+                flt_inline,
+                -1,
+                "inline_callback",
+            )
+        for name, ev in events.items():
+            client, handler, filters, group = ev[:4]
+            bound = ev[4] if len(ev) > 4 else name
             if name in self.handlers:
                 client.remove_handler(*self.handlers.pop(name))
 
             if name in self.listeners and self.listeners[name]:
 
-                async def callback(_, event: Update, bound=name) -> None:
+                async def callback(_, event: Update, bound=bound) -> None:
                     asyncio.create_task(self.dispatch(bound, event))
 
                 dispatcher = (handler(callback, filters), group)
