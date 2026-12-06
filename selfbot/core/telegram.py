@@ -285,6 +285,15 @@ class Telegram(abc.ABC):
             "inline_query": (self.bot, InlineQueryHandler, flt_inline, -1),
             "inline_result": (self.bot, ChosenInlineResultHandler, flt_inline, -1),
             "inline_callback": (self.bot, CallbackQueryHandler, flt_inline, -1),
+            # Callback tombol di pesan normal yang dikirim akun utama
+            # (UpdateBotCallbackQuery nyampe ke client utama)
+            "callback_app": (
+                self.app,
+                CallbackQueryHandler,
+                None,
+                -1,
+                "inline_callback",
+            ),
         }
         if self.assistant:
             events["message_assistant_out"] = (
