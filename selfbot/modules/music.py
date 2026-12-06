@@ -109,19 +109,17 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
 
 
 def _inflex_download_sync(video_id: str, dest: str, video: bool) -> None:
-    """Download via InflexAPI (audio ogg/opus, video ivf+audio di-mux ffmpeg).
+    """Download via MusicAPI milik sendiri (zpkece.cloud).
 
-    Jauh lebih cepat dari yt-dlp (file udah di-encode di server, streaming
-    langsung dari cache mereka). Key dari env INFLEX_API_KEY, ada default.
+    Audio = m4a langsung (tanpa re-encode), video = mp4 720p.
+    Key dari env MUSICAPI_KEY. Cadangan: yt-dlp.
     """
     import json as _json
-    import subprocess
-    import urllib.parse
     import urllib.request
 
-    api_url = "http://201.18.222.133"
-    api_key = os.environ.get("INFLEX_API_KEY", "").strip() or "INFLEX37954428D"
-    headers = {"X-API-KEY": api_key, "Content-Type": "application/json"}
+    api_url = "https://zpkece.cloud"
+    api_key = os.environ.get("MUSICAPI_KEY", "").strip() or "ZPMUSICAPIF97412E22591"
+    headers = {"X-API-Key": api_key, "Content-Type": "application/json"}
     body = _json.dumps({
         "url": f"https://www.youtube.com/watch?v={video_id}",
         "type": "video" if video else "audio",
@@ -129,56 +127,20 @@ def _inflex_download_sync(video_id: str, dest: str, video: bool) -> None:
     req = urllib.request.Request(
         f"{api_url}/download", data=body, headers=headers
     )
-    with urllib.request.urlopen(req, timeout=90) as r:
+    with urllib.request.urlopen(req, timeout=900) as r:
         data = _json.loads(r.read())
     if data.get("status") != "success":
-        raise RuntimeError(f"inflex: {data.get('detail', 'gagal')}")
-
-    def _fetch(url: str, out: str) -> None:
-        req = urllib.request.Request(url, headers={"X-API-KEY": api_key})
-        with urllib.request.urlopen(req, timeout=600) as r:
-            raw = r.read()
-        if len(raw) < 1024:
-            raise RuntimeError("inflex: file kecil")
-        with open(out, "wb") as f:
-            f.write(raw)
-
-    if not video:
-        audio_url = data.get("audio_url") or data.get("stream_url")
-        if not audio_url:
-            raise RuntimeError("inflex: audio_url kosong")
-        _fetch(audio_url, dest)
-        return
-
-    # video: ivf (video-only) + ogg (audio) -> mux jadi mp4
-    video_url = data.get("video_url") or data.get("stream_url")
-    audio_url = data.get("audio_url")
-    if not video_url:
-        raise RuntimeError("inflex: video_url kosong")
-    tmp_v = f"{dest}.v.ivf"
-    tmp_a = f"{dest}.a.ogg"
-    try:
-        _fetch(video_url, tmp_v)
-        if audio_url:
-            _fetch(audio_url, tmp_a)
-            subprocess.run(
-                ["ffmpeg", "-y", "-loglevel", "error", "-i", tmp_v,
-                 "-i", tmp_a, "-c:v", "copy", "-c:a", "aac",
-                 "-movflags", "+faststart", dest],
-                capture_output=True, timeout=300,
-            )
-        else:
-            subprocess.run(
-                ["ffmpeg", "-y", "-loglevel", "error", "-i", tmp_v,
-                 "-c:a", "aac", "-movflags", "+faststart", dest],
-                capture_output=True, timeout=300,
-            )
-        if not os.path.exists(dest) or os.path.getsize(dest) < 10000:
-            raise RuntimeError("inflex: mux gagal")
-    finally:
-        for t in (tmp_v, tmp_a):
-            if os.path.exists(t):
-                os.remove(t)
+        raise RuntimeError(f"musicapi: {data.get('detail', 'gagal')}")
+    file_url = data.get("video_url" if video else "audio_url")
+    if not file_url:
+        raise RuntimeError("musicapi: url kosong")
+    req = urllib.request.Request(file_url)
+    with urllib.request.urlopen(req, timeout=600) as r:
+        raw = r.read()
+    if len(raw) < 10000:
+        raise RuntimeError(f"musicapi: file kecil {len(raw)}B")
+    with open(dest, "wb") as f:
+        f.write(raw)
 
 
 def _download_media(video_id: str, dest: str, video: bool) -> None:
