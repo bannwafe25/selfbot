@@ -221,13 +221,15 @@ class Help(Module):
 
         quote = await self._get_quote()
         try:
+            self.logger.info(f"help rich answering: query={event.query!r}")
             await self._answer_rich(event, quote)
+            self.logger.info("help rich answered OK")
             return
         except Exception as e:
-            with contextlib.suppress(Exception):
-                import traceback as _tb
-                self.logger.warning(f"help rich inline failed: {e!r}\n{_tb.format_exc()}")
+            import traceback as _tb
+            self.logger.warning(f"help rich inline failed: {e!r}\n{_tb.format_exc()}")
         header = self._build_header(quote)
+        self.logger.info("help FALLBACK html dikirim")
         await self.answer(event, self.ikm(self.build()), header)
 
     def _rich_blocks(
