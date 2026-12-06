@@ -222,6 +222,35 @@ class Telegram(abc.ABC):
             self.logger.warning(f"Assistant gagal start: {e.__class__.__name__}: {e}")
             self.assistant = None
 
+        # Client premium (akun kedua yang bisa pake command selfbot)
+        self.premium = None
+        try:
+            kv = await self.db.kv_store.find_one(
+                {"_id": "premium_session_string"}
+            )
+            if kv and kv.get("value"):
+                self.premium = Client(
+                    name="premium",
+                    api_id=31019298,
+                    api_hash="f80a208b8cd4709c30c26ceacae9e1be",
+                    app_version="2.2 K",
+                    device_model="Chrome 143",
+                    workdir="./selfbot/",
+                    parse_mode=ParseMode.HTML,
+                    sleep_threshold=25,
+                    client_platform=ClientPlatform.ANDROID,
+                    session_string=kv["value"],
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
+                )
+                await self.premium.start()
+                self.logger.info(
+                    f"Premium ready: {self.premium.me.first_name} "
+                    f"(id {self.premium.me.id})"
+                )
+        except RPCError as e:
+            self.logger.warning(f"Premium gagal start: {e.__class__.__name__}: {e}")
+            self.premium = None
+
         self.config.pop("BOT_TOKEN", None)
         await asyncio.gather(
             self.app.resolve_peer(self.bot.me.username), asyncio.to_thread(self.loads)
@@ -283,6 +312,20 @@ class Telegram(abc.ABC):
             "inline_result": (self.bot, ChosenInlineResultHandler, fltapp, -1),
             "inline_callback": (self.bot, CallbackQueryHandler, fltapp, -1),
         }
+        if self.assistant:
+            events["message_assistant_out"] = (
+                self.assistant,
+                MessageHandler,
+                (flt.me & (flt.text | flt.caption)) & ~flt.via_bot,
+                -1,
+            )
+        if self.premium:
+            events["message_premium_out"] = (
+                self.premium,
+                MessageHandler,
+                (flt.me & (flt.text | flt.caption)) & ~flt.via_bot,
+                -1,
+            )
         for name, (client, handler, filters, group) in events.items():
             if name in self.handlers:
                 client.remove_handler(*self.handlers.pop(name))
