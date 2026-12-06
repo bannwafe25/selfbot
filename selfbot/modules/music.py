@@ -816,15 +816,19 @@ class Music(Module):
                 ])
                 target_chat = self.current_chat if event is None else event.chat.id
                 snd = self.client.app
+                self.logger.info(
+                    f"NP fallback: thumb={thumb_path!r} chat={target_chat}"
+                )
                 if thumb_path:
-                    await snd.send_photo(
+                    sent_np = await snd.send_photo(
                         target_chat, thumb_path, caption=cap, reply_markup=kb,
                     )
                 else:
-                    await snd.send_message(
+                    sent_np = await snd.send_message(
                         target_chat, cap, reply_markup=kb,
                         disable_web_page_preview=True,
                     )
+                self.logger.info(f"NP sent: {type(sent_np).__name__}")
                 if event is not None:
                     with contextlib.suppress(Exception):
                         await event.delete()
