@@ -6,6 +6,8 @@ from pyrogram import filters
 from pyrogram.types import Message
 
 from selfbot.listener import handler, reply
+
+from selfbot.methods.format import ce
 from selfbot.module import Module
 
 pattern = re.compile(r"^(?:qris|trakteer|sawer)(?:\s+(-d|--doc))?$", re.IGNORECASE)
@@ -39,13 +41,25 @@ class Qris(Module):
             return
         with contextlib.suppress(Exception):
             await event.delete()
+
         if as_doc:
             await self.client.app.send_document(
                 event.chat.id, ASSET,
                 caption=" <b>QRIS kedai zp</b> — satu QRIS untuk semua",
             )
-        else:
-            await self.client.app.send_photo(
-                event.chat.id, ASSET,
+            return
+
+        # Foto QRIS via bot + kartu rich di bawahnya (pola NP music)
+        chat_id = event.chat.id
+        with contextlib.suppress(Exception):
+            await self.client.bot.send_photo(
+                chat_id, ASSET,
                 caption=" <b>QRIS kedai zp</b> — satu QRIS untuk semua",
             )
+        rows = [
+            (ce("emo_profil", "👤"), "Tujuan", "kedai zp"),
+            (ce("emo_klip", "💳"), "Metode", "QRIS — semua bank & e-wallet"),
+            (ce("emo_net", "🌐"), "Cara bayar", "Scan → nominal → konfirmasi"),
+            (ce("emo_proses", "⏱"), "Konfirmasi", "Kirim bukti transfer ke owner"),
+        ]
+        await self.send_rich(event, "QRIS Payment", rows, query_prefix="qris")
