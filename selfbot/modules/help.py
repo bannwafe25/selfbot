@@ -286,8 +286,8 @@ class Help(Module):
         for cname, (icon, mods) in chunk:
             trows.append(
                 [
-                    rp.table_cell(f"{icon} {cname}", align="left"),
-                    rp.table_cell(str(len(mods)), align="center"),
+                    rp.table_cell([self._ce("emo_klip", icon or "📂"), " ", cname], align="left"),
+                    rp.table_cell([self._ce("emo_speed", "⚡"), " ", str(len(mods))], align="center"),
                 ]
             )
         blocks.append(rp.table(trows, bordered=True, striped=True, compact=False))
