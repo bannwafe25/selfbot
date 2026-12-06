@@ -62,19 +62,19 @@ class Qris(Module):
 
             rows = [
                 [
-                    RichBlockTableCell(text=RichTextBold(f"👤 Tujuan")),
+                    RichBlockTableCell(text=RichTextBold("👤 Tujuan")),
                     RichBlockTableCell(text="kedai zp"),
                 ],
                 [
-                    RichBlockTableCell(text=RichTextBold(f"💳 Metode")),
+                    RichBlockTableCell(text=RichTextBold("💳 Metode")),
                     RichBlockTableCell(text="QRIS — semua bank & e-wallet"),
                 ],
                 [
-                    RichBlockTableCell(text=RichTextBold(f"🌐 Cara bayar")),
+                    RichBlockTableCell(text=RichTextBold("🌐 Cara bayar")),
                     RichBlockTableCell(text="Scan → nominal → konfirmasi"),
                 ],
                 [
-                    RichBlockTableCell(text=RichTextBold(f"⏱ Konfirmasi")),
+                    RichBlockTableCell(text=RichTextBold("⏱ Konfirmasi")),
                     RichBlockTableCell(text="Kirim bukti transfer ke owner"),
                 ],
             ]
