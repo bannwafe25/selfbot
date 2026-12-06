@@ -343,14 +343,13 @@ class Help(Module):
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
 
-        first = True
         for mod in sorted(target, key=lambda x: str(x.name)):
             name = mod.name or "?"
             if len(name) > 40:
                 name = name[:39] + "…"
             trows = [[
-                rp.table_cell([self._ce("emo_klip", "🛠"), " ", fancy.sans_bold("Perintah")], is_header=True, align="left"),
-                rp.table_cell([self._ce("emo_msg", "📋"), " ", fancy.sans_bold("Keterangan")], is_header=True, align="left"),
+                rp.table_cell(fancy.sans_bold("Perintah"), is_header=True, align="left"),
+                rp.table_cell(fancy.sans_bold("Keterangan"), is_header=True, align="left"),
             ]]
             desc = getattr(mod, "desc", None)
             cmds_raw = (getattr(mod, "cmds", "") or "").strip()
@@ -361,9 +360,8 @@ class Help(Module):
                 trows.append([rp.table_cell(cmds_raw, align="left"), rp.table_cell("-", align="left")])
             else:
                 trows.append([rp.table_cell("-", align="left"), rp.table_cell("-", align="left")])
-            summary = [self._ce("emo_profil", "💠"), " ", rp.bold(name)]
-            blocks.append(rp.details(summary, rp.table(trows, bordered=True), is_open=True if first else None))
-            first = False
+            summary = rp.bold(name)
+            blocks.append(rp.details(summary, rp.table(trows, bordered=True)))
 
         blocks.append(rp.divider())
         blocks.append(
