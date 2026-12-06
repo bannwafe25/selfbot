@@ -1,6 +1,8 @@
 import contextlib
 import datetime
 import html
+import os
+import random
 import re
 from urllib.parse import quote, unquote
 
@@ -73,6 +75,7 @@ class AnimePic(Module):
     # ── API routing registry (list_attr, method_name, pass_moe_tag) ───────────
     _API_REGISTRY = (
         ("yandere_tags",      "_get_from_yandere",      False),
+        ("yandere_nsfw_tags", "_get_from_gelbooru_nsfw", False),
         ("yandere_nsfw_tags", "_get_from_yandere_nsfw", False),
         ("yandere_nsfw_tags", "_get_from_nekos_nsfw", False),
     )
@@ -559,6 +562,50 @@ class AnimePic(Module):
         if not self._is_valid_non_gif(url):
             return None
         return url, None, {}, "https://nekos.life"
+
+    async def _get_from_gelbooru_nsfw(self, tag: str) -> tuple | None:
+        """Gelbooru NSFW — butuh GELBOORU_USER_ID + GELBOORU_API_KEY di env."""
+        uid = os.environ.get("GELBOORU_USER_ID", "").strip()
+        key = os.environ.get("GELBOORU_API_KEY", "").strip()
+        if not (uid and key):
+            return None
+        # order:random gak didukung gelbooru -> random offset dari total count
+        total = 0
+        r1 = await self.client.http.get(
+            "https://gelbooru.com/index.php",
+            params={
+                "page": "dapi", "s": "post", "q": "index", "json": 1,
+                "limit": 1, "tags": "rating:explicit",
+                "user_id": uid, "api_key": key,
+            },
+            timeout=10,
+        )
+        if r1.status_code == 200:
+            total = int(((r1.json() or {}).get("@attributes") or {}).get("count") or 0)
+        pid = random.randint(0, max(total - 1, 1)) if total > 1 else 0
+        resp = await self.client.http.get(
+            "https://gelbooru.com/index.php",
+            params={
+                "page": "dapi", "s": "post", "q": "index", "json": 1,
+                "limit": 1, "pid": pid, "tags": "rating:explicit",
+                "user_id": uid, "api_key": key,
+            },
+            timeout=10,
+        )
+        if resp.status_code != 200:
+            return None
+        posts = (resp.json() or {}).get("post") or []
+        if isinstance(posts, dict):
+            posts = [posts]
+        if not posts:
+            return None
+        post = posts[0]
+        url = post.get("sample_url") or post.get("file_url")
+        if not self._is_valid_non_gif(url):
+            return None
+        source = post.get("source") or None
+        artist = (post.get("owner") or "").split(" ")[0] or None
+        return url, artist, {}, source
 
 
 
