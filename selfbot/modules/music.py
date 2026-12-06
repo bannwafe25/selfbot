@@ -741,9 +741,12 @@ class Music(Module):
         if self.queue and self.queue[0].get("vid") == vid:
             self.queue[0] = info
 
-        # Kartu "Now Playing" — RICH photo_block + table (auto-next via event=None)
+        # Kartu "Now Playing" — pesan FOTO (thumb + caption + tombol).
+        # Photo block di kartu rich inline gak dirender Telegram (photo_id valid
+        # tapi client gak nampilin), jadi langsung pakai pesan foto asli.
         rich_done = False
-        try:
+        if False:
+            try:
             import richpyro as rp
 
             from pyrogram.enums import ButtonStyle as _BS
