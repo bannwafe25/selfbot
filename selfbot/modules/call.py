@@ -64,6 +64,7 @@ class Call(Module):
         # Jangan simpan PyTgCalls di self.client.
         # Selfbot mungkin tidak mengizinkan attribute tambahan.
         self.call = None
+        self.call_prem = None
 
     # --------------------------------------------------------
     # Safe message edit
@@ -200,7 +201,7 @@ class Call(Module):
     # Get / start PyTgCalls
     # --------------------------------------------------------
 
-    async def _get_call(self):
+    async def _get_call(self, client=None):
         """
         Membuat PyTgCalls hanya sekali dan memastikan
         instance sudah di-start sebelum digunakan.
@@ -211,9 +212,15 @@ class Call(Module):
                 "PyTgCalls tidak berhasil di-import."
             )
 
+        client = client or self.client.app
+        if client is self.client.premium:
+            if self.call_prem is None:
+                self.call_prem = PyTgCalls(client)
+                await self.call_prem.start()
+            return self.call_prem
+
         if self.call is None:
             self.call = PyTgCalls(self.client.app)
-
             await self.call.start()
 
         return self.call
@@ -302,7 +309,7 @@ class Call(Module):
         if action == "join":
 
             try:
-                call = await self._get_call()
+                call = await self._get_call(event._client)
 
             except Exception as e:
                 await self._status(
@@ -354,7 +361,7 @@ class Call(Module):
         elif action == "leave":
 
             try:
-                call = await self._get_call()
+                call = await self._get_call(event._client)
 
             except Exception as e:
                 await self._status(
@@ -415,7 +422,7 @@ class Call(Module):
         if action == "join":
 
             try:
-                call = await self._get_call()
+                call = await self._get_call(event._client)
 
                 if mute:
                     await call.mute(chat_id)
