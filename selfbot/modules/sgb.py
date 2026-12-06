@@ -76,7 +76,7 @@ class SGB(Module):
             )
 
             blocks = [
-                rp.para(rp.bold("SangMata — History")),
+                rp.heading(rp.bold("SangMata — History"), size=1),
                 rp.para(result.strip()[:3600]),
             ]
 
