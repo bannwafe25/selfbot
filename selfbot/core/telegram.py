@@ -22,6 +22,7 @@ from pyrogram.handlers import (
 )
 from pyrogram.raw.types import (
     UpdateBotInlineQuery,
+    UpdateBotCallbackQuery,
     UpdateBotInlineSend,
     UpdateInlineBotCallbackQuery,
     UpdateNewMessage,
@@ -175,6 +176,7 @@ class Telegram(abc.ABC):
                 UpdateBotInlineQuery,
                 UpdateBotInlineSend,
                 UpdateInlineBotCallbackQuery,
+                UpdateBotCallbackQuery,
                 UpdateNewMessage,
             ),
             bot_token=self.config.get("BOT_TOKEN"),

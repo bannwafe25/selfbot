@@ -510,9 +510,13 @@ class Music(Module):
         rich_done = False
         if isinstance(event, Message):
             try:
-                # photo block di kartu rich inline gak dirender Telegram
-                # (photo_id valid tapi client nolak) -> langsung kartu foto
-                raise RuntimeError("NP pakai kartu foto")
+                # thumbnail: pesan foto terpisah via bot (photo block rich
+                # inline gak dirender Telegram), kartu rich tetap di bawahnya
+                with contextlib.suppress(Exception):
+                    await self.client.bot.send_photo(
+                        event.chat.id,
+                        f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                    )
 
                 import richpyro as rp
                 from pyrogram.enums import ButtonStyle as _BS
@@ -744,15 +748,18 @@ class Music(Module):
         # Kartu "Now Playing" — RICH photo_block + table (auto-next via event=None)
         rich_done = False
         try:
-            # photo block di kartu rich inline gak dirender Telegram
-            # (photo_id valid tapi client nolak) -> pakai kartu foto langsung
-            raise RuntimeError("NP pakai kartu foto")
-
             import richpyro as rp
 
-            from pyrogram.enums import ButtonStyle as _BS
-            from pyrogram.types import InputMediaPhoto
+            # thumbnail pesan foto terpisah via bot
+            _np_chat = self.current_chat or (event.chat.id if event else None)
+            if _np_chat:
+                with contextlib.suppress(Exception):
+                    await self.client.bot.send_photo(
+                        _np_chat,
+                        f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                    )
 
+            from pyrogram.enums import ButtonStyle as _BS
             trows = [
                 [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
                  rp.table_cell(info["title"], align="left")],
@@ -772,15 +779,6 @@ class Music(Module):
                 ], bordered=False, compact=False),
                 rp.table(trows, bordered=True, striped=True, compact=False),
             ]
-            # Thumbnail di atas tabel — pakai URL biar Telegram fetch sendiri
-            try:
-                if not is_video and vid:
-                    blocks.insert(0, rp.photo_block(
-                        InputMediaPhoto(f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"),
-                        cap=rp.caption(rp.bold("Now Playing")),
-                    ))
-            except Exception as _me:
-                self.logger.warning(f"np thumb block failed: {_me!r}")
             blocks.append(rp.buttons(
                 rp.btn("Stop", callback_data=b"music:stop", style=_BS.DANGER),
                 rp.btn("Skip", callback_data=b"music:skip", style=_BS.PRIMARY),
