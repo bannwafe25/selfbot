@@ -291,9 +291,9 @@ class Telegram(abc.ABC):
 
     def updates(self) -> None:
         fltapp = flt.user(self.app.me.id)
-        flt_inline = flt.user(
-            [self.app.me.id] + ([self.premium.me.id] if self.premium else [])
-        )
+        # Inline (query/result/callback): terima siapa saja — tombol kartu
+        # harus bisa dipencet semua orang
+        flt_inline = None
         events = {
             self.app.name: (self.app, MessageHandler, flt.incoming, -1),
             "message_in": (
