@@ -27,59 +27,15 @@ class AnimePic(Module):
 
     _SLIDESHOW_MAX = 10  # jumlah gambar dalam 1 slideshow
 
-    # ── Tag lists (priority: safebooru → konachan → mwm_moe → picre → waifu_im
-    #   → waifu_im_nsfw → yandere → yandere_nsfw → nekos_moe
-    #   → nekobot → nekobot_nsfw → nekosapi → nekosia → purrbot → nekos_best)
-    #   ─────────────────────────────────────────────────────────────────────
+    # ── Tag lists (yande.re SFW + NSFW)
 
-    safebooru_tags = [
-        "safebooru", "1girl", "1boy", "2boys", "2girls", "genshin_impact",
-        "blue_archive", "azur_lane", "honkai_star_rail", "vocaloid",
-        "touhou", "miku", "maid", "school_uniform", "swimsuit",
-    ]
-    konachan_tags  = ["konachan", "landscape", "scenery", "sky", "water", "city", "tree", "clouds", "stars"]
-    nekos_best_tags = [
-        "husbando", "kitsune", "pat", "baka", "bored", "laugh", "nod", "nope", "pout", "shrug", "sleep", "smile", "stare", "think", "thumbsup", "tickle", "bite", "bonk", "cry", "cuddle", "dance", "handhold", "highfive", "hug", "kick", "kiss", "neko", "nom", "poke", "slap", "smug", "wave", "wink", "yeet",
-    ]
 
-    purrbot_tags = [
-        "lick",
-    ]
 
-    nekosia_tags = [
-        "animal_ears", "blue-archive", "blue_eyes", "cat_ears", "fox_ears", "foxgirl",
-        "girl", "pink_hair", "sailor_uniform", "tail_with_ribbon", "thigh_high_socks",
-        "thighs", "vtuber", "white_hair", "white_thigh_high_socks", "young_girl",
-        "kemonomimi", "loli", "maid", "short_hair", "long_hair", "twintails",
-    ]
 
-    waifu_im_tags = [
-        "maid", "waifu", "uniform", "kamisato-ayaka", "marin-kitagawa", "mori-calliope",
-        "raiden-shogun", "oppai", "selfies", "genshin-impact", "rem", "nami",
-    ]
 
-    # NSFW (waifu.im — IsNsfw=true)
-    waifu_im_nsfw_tags = [
-        "nsfw", "hentai", "ass", "ecchi", "ero", "milf", "oral", "paizuri",
-        "nsfw-oppai", "one-piece-nsfw", "nsfw-waifu", "nsfw-uniform",
-        "nsfw-maid", "nsfw-selfies", "nsfw-rem", "nsfw-nami",
-        "nsfw-marin", "nsfw-mori", "nsfw-raiden", "nsfw-genshin",
-    ]
-    waifu_im_nsfw_map = {
-        "nsfw": None, "hentai": "hentai", "ass": "ass", "ecchi": "ecchi",
-        "ero": "ero", "milf": "milf", "oral": "oral", "paizuri": "paizuri",
-        "nsfw-oppai": "oppai", "one-piece-nsfw": "one-piece",
-        "nsfw-waifu": "waifu", "nsfw-uniform": "uniform", "nsfw-maid": "maid",
-        "nsfw-selfies": "selfies", "nsfw-rem": "rem", "nsfw-nami": "nami",
-        "nsfw-marin": "marin-kitagawa", "nsfw-mori": "mori-calliope",
-        "nsfw-raiden": "raiden-shogun", "nsfw-genshin": "genshin-impact",
-    }
 
-    yandere_tags = [
-        "yande", "yandere", "kowloon", "rag76", "ogre_illust", "b-baby", "cream_pan",
-        "rering", "fiona_cassandra", "hotvenus", "stars_voice", "sparxie", "blue_archive",
-        "genshin_impact", "honkai_star_rail", "idolmaster", "fate", "kancolle",
-    ]
+    yandere_tags = ["yande", "yandere", "blue_archive", "genshin_impact",
+                    "honkai_star_rail", "idolmaster", "fate", "kancolle"]
 
     # NSFW (yande.re — rating:e)
     yandere_nsfw_tags = [
@@ -92,44 +48,13 @@ class AnimePic(Module):
         "nsfw": None,  # rating:e order:random
     }
 
-    mwm_moe_tags = [
-        "ai", "aimp", "bd", "fj", "lai", "moe", "moemp", "mp", "pc", "tx", "xhl",
-        "ys", "ysmp",
-    ]
 
-    picre_tags = ["picre"]
 
-    nekos_moe_tags = [
-        "ahoge", "apron", "armor", "armpits", "bangs", "barefoot", "beach", "bed",
-        "blush", "bow", "bra", "bunny", "catgirl", "chibi", "collar", "crying",
-        "cute", "dress", "embarrassed", "eyes", "fangs", "feet", "flower", "glasses",
-        "gloves", "grin", "happy", "hat", "heart", "hoodie", "kawaii", "kimono",
-        "leotard", "maid", "midriff", "military", "monochrome", "navel", "nude",
-        "original", "panties", "ribbon", "running", "sad", "shy", "skirt", "sleeping",
-        "smile", "solo", "swimsuit", "sword", "tail", "tears", "thighhighs", "tongue",
-        "twintails", "umbrella", "underwear", "uniform", "waifu", "wings", "yukata",
-    ]
 
-    nekobot_tags = ["coffee", "food", "holo", "kanna", "kemonomimi", "gasm", "meow", "fox_girl", "avatar"]
 
-    # NSFW (nekobot.xyz)
-    nekobot_nsfw_tags = [
-        "hentai", "boobs", "pussy", "blowjob", "feet", "thigh", "anal",
-        "lewdneko", "pgif",
-    ]
 
-    nekosapi_tags = [
-        "black_hair", "blonde_hair", "blue_hair", "brown_hair", "horsegirl",
-        "large_breasts", "medium_breasts", "mountain", "night", "purple_hair", "rain",
-        "red_hair", "school_uniform", "shorts", "small_breasts", "sportswear", "tree",
-        "usagimimi", "wet", "maid", "foxgirl", "catgirl",
-    ]
 
-    tags = sorted(
-        set(
-            waifu_im_nsfw_tags + yandere_nsfw_tags + nekobot_nsfw_tags
-        )
-    )
+    tags = sorted(set(yandere_tags + yandere_nsfw_tags))
 
     msg_pattern = re.compile(
         rf"^(?:\.?(?:pic)?tags|({'|'.join(re.escape(t) for t in tags)})|moe\s+(.+))$",
@@ -145,31 +70,11 @@ class AnimePic(Module):
         "e.g.": "hentai | nsfw | yuri | tags",
     }
 
-    # ── Nekos.moe tag cache ───────────────────────────────────────────────────
-    _moe_tags_cache: list[str] = []
-    _moe_tags_cache_time: datetime.datetime | None = None
-    _moe_tags_cache_ttl = datetime.timedelta(hours=12)
-    _moe_tags_hint = [
-        "1girl", "2girls", "cat ears", "animal ears", "ahoge", "smile", "blush",
-        "blue eyes", "brown hair", "white hair", "black hair", "long hair",
-        "short hair", "thighhighs", "skirt", "uniform", "school uniform", "maid",
-    ]
 
     # ── API routing registry (list_attr, method_name, pass_moe_tag) ───────────
     _API_REGISTRY = (
-        ("safebooru_tags", "_get_from_safebooru", False),
-        ("konachan_tags",  "_get_from_konachan",  False),
-        ("mwm_moe_tags",   "_get_from_mwm_moe",   False),
-        ("picre_tags",     "_get_from_picre",      False),
-                ("yandere_tags",   "_get_from_yandere",    False),
+        ("yandere_tags",      "_get_from_yandere",      False),
         ("yandere_nsfw_tags", "_get_from_yandere_nsfw", False),
-        ("nekos_moe_tags", "_get_from_nekos_moe",  True),
-        ("nekobot_tags",   "_get_from_nekobot",    False),
-        ("nekobot_nsfw_tags", "_get_from_nekobot_nsfw", False),
-        ("nekosapi_tags",  "_get_from_nekosapi",   False),
-        ("nekosia_tags",   "_get_from_nekosia",    False),
-        ("purrbot_tags",   "_get_from_purrbot",   False),
-        ("nekos_best_tags","_get_from_nekos_best", False),
     )
 
     # ── Handlers ─────────────────────────────────────────────────────────────
@@ -559,21 +464,6 @@ class AnimePic(Module):
                         return result
                 except Exception:
                     continue
-        return await self._fallback_nekos_life(tag)
-
-    async def _fallback_nekos_life(self, tag: str) -> tuple | None:
-        try:
-            for _ in range(3):
-                resp = await self.client.http.get(
-                    f"https://nekos.life/api/v2/img/{tag}", timeout=10
-                )
-                if resp.status_code == 200:
-                    url = resp.json().get("url")
-                    if self._is_valid_non_gif(url):
-                        return url, None, {}, None
-                await asyncio.sleep(0.2)
-        except Exception:
-            pass
         return None
 
     # ── URL utilities ─────────────────────────────────────────────────────────
@@ -593,68 +483,8 @@ class AnimePic(Module):
         return AnimePic._is_valid_url(url) and not AnimePic._is_gif_url(url)
 
     @staticmethod
-    async def _get_from_mwm_moe(self, tag: str) -> tuple | None:
-        resp = await self.client.http.get(
-            f"https://t.mwm.moe/{tag}", follow_redirects=True, timeout=10
-        )
-        url = str(resp.url) if resp.status_code == 200 else None
-        return (url, None, {}, None) if self._is_valid_non_gif(url) else None
 
-    async def _get_from_picre(self, _: str) -> tuple | None:
-        resp = await self.client.http.post("https://pic.re/image", timeout=10)
-        if resp.status_code == 200:
-            data = resp.json() or {}
-            file_url = data.get("file_url")
-            if isinstance(file_url, str):
-                if file_url.startswith("//"):
-                    file_url = f"https:{file_url}"
-                elif file_url.startswith("/"):
-                    file_url = f"https://pic.re{file_url}"
-                elif not file_url.startswith(("http://", "https://")):
-                    file_url = f"https://{file_url.lstrip('/')}"
-            if self._is_valid_non_gif(file_url):
-                return file_url, data.get("author"), {}, data.get("source")
 
-        resp = await self.client.http.get(
-            "https://pic.re/images", follow_redirects=True, timeout=10
-        )
-        url = str(resp.url) if resp.status_code == 200 else None
-        return (url, None, {}, None) if self._is_valid_non_gif(url) else None
-
-    async def _get_from_waifu_im(self, tag: str) -> tuple | None:
-        resp = await self.client.http.get(
-            "https://api.waifu.im/images",
-            params={"IncludedTags": tag, "IsNsfw": "false", "PageSize": 1},
-            timeout=10,
-        )
-        if resp.status_code != 200:
-            return None
-
-        data = resp.json() or {}
-        images = data.get("items") or data.get("images") or []
-        if not isinstance(images, list) or not images:
-            return None
-
-        image_data = images[0]
-        url = image_data.get("url")
-        if not self._is_valid_non_gif(url):
-            return None
-
-        artists = image_data.get("artists") or []
-        artist = (
-            artists[0]
-            if isinstance(artists, list) and artists and isinstance(artists[0], dict)
-            else image_data.get("artist") or {}
-        )
-        links = {
-            k: v for k, v in {
-                "Pixiv": artist.get("pixiv"),
-                "Twitter": artist.get("twitter"),
-                "Patreon": artist.get("patreon"),
-                "DeviantArt": artist.get("deviantArt"),
-            }.items() if v
-        }
-        return url, artist.get("name"), links, image_data.get("source") or image_data.get("source_url")
 
     async def _get_from_yandere(self, tag: str) -> tuple | None:
         tag_filter = None if tag in {"yande", "yandere"} else tag
@@ -726,176 +556,12 @@ class AnimePic(Module):
         artist = post.get("author")
         return url, artist, {}, source
 
-    async def _get_from_nekos_moe(self, wanted_tag: str | None = None) -> tuple | None:
-        image_data: dict = {}
 
-        if wanted_tag:
-            raw_tags = [t.strip() for t in re.split(r"[|,]", wanted_tag) if t.strip()]
-            search_resp = await self.client.http.post(
-                "https://nekos.moe/api/v1/images/search",
-                json={"nsfw": False, "tags": (raw_tags or [wanted_tag.strip()])[:8],
-                      "sort": "relevance", "limit": 1},
-                timeout=10,
-            )
-            if search_resp.status_code == 200:
-                images = (search_resp.json() or {}).get("images") or []
-                if images and isinstance(images[0], dict):
-                    image_data = images[0]
 
-        if not image_data:
-            resp = await self.client.http.get(
-                "https://nekos.moe/api/v1/random/image",
-                params={"nsfw": "false", "count": 1},
-                timeout=10,
-            )
-            if resp.status_code != 200:
-                return None
-            images = (resp.json() or {}).get("images") or []
-            if not images or not isinstance(images[0], dict):
-                return None
-            image_data = images[0]
 
-        image_id = image_data.get("id")
-        if not image_id:
-            return None
 
-        detail_resp = await self.client.http.get(
-            f"https://nekos.moe/api/v1/images/{image_id}", timeout=10
-        )
-        if detail_resp.status_code == 200:
-            detail = (detail_resp.json() or {}).get("image")
-            if isinstance(detail, dict):
-                image_data = detail
 
-        raw_artist = image_data.get("artist")
-        if isinstance(raw_artist, dict):
-            artist_name = raw_artist.get("username")
-        elif isinstance(raw_artist, str):
-            artist_name = raw_artist or None
-        else:
-            artist_name = None
 
-        source = image_data.get("source")
-        if not isinstance(source, str) or not source.startswith(("http://", "https://")):
-            source = f"https://nekos.moe/post/{image_id}"
-
-        return f"https://nekos.moe/image/{image_id}", artist_name, {}, source
-
-    async def _get_from_safebooru(self, tag: str) -> tuple | None:
-        query_tag = "1boy" if tag == "husbando" else ("1girl" if tag == "safebooru" else tag)
-        resp = await self.client.http.get(
-            "https://safebooru.org/index.php",
-            params={"page": "dapi", "s": "post", "q": "index",
-                    "json": 1, "limit": 1, "tags": f"{query_tag} sort:random"},
-            timeout=10,
-        )
-        if resp.status_code != 200 or not resp.json():
-            return None
-        item = resp.json()[0]
-        url = item.get("file_url")
-        if not self._is_valid_url(url):
-            return None
-        source = item.get("source") or f"https://safebooru.org/index.php?page=post&s=view&id={item.get('id')}"
-        return url, None, {}, source
-
-    async def _get_from_konachan(self, tag: str) -> tuple | None:
-        query_tag = "" if tag == "konachan" else tag
-        resp = await self.client.http.get(
-            "https://konachan.net/post.json",
-            params={"limit": 1, "tags": f"{query_tag} order:random".strip()},
-            timeout=10,
-        )
-        if resp.status_code != 200 or not resp.json():
-            return None
-        item = resp.json()[0]
-        url = item.get("file_url") or item.get("jpeg_url")
-        if not self._is_valid_url(url):
-            return None
-        source = item.get("source") or f"https://konachan.net/post/show/{item.get('id')}"
-        return url, item.get("author"), {}, source
-
-    async def _get_from_nekobot(self, tag: str) -> tuple | None:
-        api_category = "hololewd" if tag == "holo" else tag
-        resp = await self.client.http.get(
-            "https://nekobot.xyz/api/image", params={"type": api_category}, timeout=10
-        )
-        if resp.status_code != 200:
-            return None
-        data = resp.json()
-        url = data.get("message") if data.get("success") else None
-        return (url, None, {}, None) if self._is_valid_non_gif(url) else None
-
-    async def _get_from_nekobot_nsfw(self, tag: str) -> tuple | None:
-        resp = await self.client.http.get(
-            "https://nekobot.xyz/api/image", params={"type": tag}, timeout=10
-        )
-        if resp.status_code != 200:
-            return None
-        data = resp.json()
-        url = data.get("message") if data.get("success") else None
-        return (url, None, {}, None) if self._is_valid_non_gif(url) else None
-
-    async def _get_from_nekosapi(self, tag: str) -> tuple | None:
-        resp = await self.client.http.get(
-            "https://api.nekosapi.com/v4/images/random",
-            params={"rating": "safe,suggestive", "count": 1, "tags": tag},
-            timeout=10,
-        )
-        if resp.status_code != 200:
-            return None
-        images = resp.json() or []
-        if not images:
-            return None
-        data = images[0]
-        url = data.get("url")
-        return (url, data.get("artist_name"), {}, data.get("source_url")) if self._is_valid_non_gif(url) else None
-
-    async def _get_from_nekosia(self, tag: str) -> tuple | None:
-        resp = await self.client.http.get(
-            f"https://api.nekosia.cat/api/v1/images/{tag}", timeout=10
-        )
-        if resp.status_code != 200:
-            resp = await self.client.http.get(
-                "https://api.nekosia.cat/api/v1/images/random",
-                params={"tag": tag}, timeout=10,
-            )
-        if resp.status_code != 200:
-            return None
-
-        data = resp.json()
-        if isinstance(data, list):
-            if not data:
-                return None
-            data = data[0]
-
-        url = data.get("image", {}).get("original", {}).get("url")
-        if not self._is_valid_non_gif(url):
-            return None
-
-        artist = data.get("attribution", {}).get("artist", {})
-        source = data.get("source", {})
-        links = {"Profile": artist["profile"]} if artist.get("profile") else {}
-        return url, artist.get("username"), links, source.get("url")
-
-    async def _get_from_purrbot(self, tag: str) -> tuple | None:
-        resp = await self.client.http.get(
-            f"https://purrbot.site/api/img/sfw/{tag}/gif", timeout=10
-        )
-        if resp.status_code != 200:
-            return None
-        url = (resp.json() or {}).get("link")
-        return (url, None, {}, None) if self._is_valid_url(url) else None
-
-    async def _get_from_nekos_best(self, tag: str) -> tuple | None:
-        resp = await self.client.http.get(f"https://nekos.best/api/v2/{tag}", timeout=10)
-        if resp.status_code != 200:
-            return None
-        result = (resp.json().get("results") or [{}])[0]
-        url = result.get("url")
-        if not self._is_valid_url(url):
-            return None
-        links = {"Profile": result["artist_href"]} if result.get("artist_href") else {}
-        return url, result.get("artist_name"), links, result.get("source_url")
 
     # ── Caption / keyboard builders ───────────────────────────────────────────
 
