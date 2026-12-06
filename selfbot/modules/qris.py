@@ -36,7 +36,7 @@ class Qris(Module):
         await self.execute(event)
 
     async def on_inline_query(self, event: InlineQuery) -> None:
-        """Inline .qris → kartu rich: foto QRIS (URL) + tabel + Tutup."""
+        """Inline qris → kartu rich: foto QRIS (URL) + tabel + Tutup."""
         if not os.path.isfile(ASSET):
             await event.answer([], cache_time=0)
             return
@@ -51,47 +51,47 @@ class Qris(Module):
             from pyrogram.types import (
                 InputMediaPhoto,
                 InputRichBlockButtons,
-                InputRichBlockHeading,
                 InputRichBlockPhoto,
                 InputRichBlockTable,
-                InputRichTableCell,
                 InputRichMessage,
+                RichBlockTableCell,
                 RichMessageButton,
-                RichTableColumn,
                 RichTextBold,
             )
             import richpyro as rp
 
-            heading = InputRichBlockHeading(
-                rp.bold(f" {ce('emo_klip', '💳')} QRIS Payment"), size=1
-            )
-            table = InputRichBlockTable(
-                header=[InputRichTableCell(content=RichTextBold("📋 Info"),
-                                          column=RichTableColumn(width=30)),
-                        InputRichTableCell(content=RichTextBold("📖 Detail"),
-                                           column=RichTableColumn(width=70))],
-                rows=[[
-                    InputRichTableCell(content=ce("emo_profil", "👤 Tujuan")),
-                    InputRichTableCell(content="kedai zp"),
-                ], [
-                    InputRichTableCell(content=ce("emo_klip", "💳 Metode")),
-                    InputRichTableCell(content="QRIS — semua bank & e-wallet"),
-                ], [
-                    InputRichTableCell(content=ce("emo_net", "🌐 Cara bayar")),
-                    InputRichTableCell(content="Scan → nominal → konfirmasi"),
-                ], [
-                    InputRichTableCell(content=ce("emo_proses", "⏱ Konfirmasi")),
-                    InputRichTableCell(content="Kirim bukti transfer ke owner"),
-                ]],
-            )
+            rows = [
+                [
+                    RichBlockTableCell(text=RichTextBold(f"👤 Tujuan")),
+                    RichBlockTableCell(text="kedai zp"),
+                ],
+                [
+                    RichBlockTableCell(text=RichTextBold(f"💳 Metode")),
+                    RichBlockTableCell(text="QRIS — semua bank & e-wallet"),
+                ],
+                [
+                    RichBlockTableCell(text=RichTextBold(f"🌐 Cara bayar")),
+                    RichBlockTableCell(text="Scan → nominal → konfirmasi"),
+                ],
+                [
+                    RichBlockTableCell(text=RichTextBold(f"⏱ Konfirmasi")),
+                    RichBlockTableCell(text="Kirim bukti transfer ke owner"),
+                ],
+            ]
             photo = InputRichBlockPhoto(photo=InputMediaPhoto(QRIS_URL))
+            table = InputRichBlockTable(rows, is_bordered=True, is_striped=True)
             buttons = InputRichBlockButtons([
                 RichMessageButton(text=RichTextBold(" Tutup"),
                                   style=ButtonStyle.DANGER,
                                   callback_data=b"0"),
             ])
             rich = InputRichMessage(
-                blocks=[photo, heading, table, buttons]
+                blocks=[
+                    photo,
+                    rp.heading(rp.bold(f" {ce('emo_klip', '💳')} QRIS Payment"), size=1),
+                    table,
+                    buttons,
+                ]
             )
             rich_raw = await rich.write(client=bot, chat_id=bot.me.id)
             try:
