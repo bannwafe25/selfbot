@@ -1,3 +1,4 @@
+from selfbot.methods.format import ce
 import asyncio
 import contextlib
 import datetime
@@ -76,7 +77,7 @@ class SGB(Module):
             )
 
             blocks = [
-                rp.heading(rp.bold("SangMata — History"), size=1),
+                rp.heading([ce("emo_profil", "👤"), " ", rp.bold("SangMata — History")], size=1),
                 rp.para(result.strip()[:3600]),
             ]
 

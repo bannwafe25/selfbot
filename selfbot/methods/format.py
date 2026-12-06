@@ -386,3 +386,13 @@ class Format:
                 parts.append(f"{us} µs")
 
         return ", ".join(parts) if parts else "-"
+
+
+def ce(key: str, fallback: str):
+    """Custom emoji premium (via inline) dengan fallback standar."""
+    import richpyro as rp
+
+    from selfbot.emo_prem import CUSTOM_EMOJI_IDS
+
+    cid = CUSTOM_EMOJI_IDS.get(key)
+    return rp.custom_emoji(str(cid), fallback) if cid else fallback

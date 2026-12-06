@@ -1,3 +1,4 @@
+from selfbot.methods.format import ce
 import asyncio
 import contextlib
 import datetime
@@ -125,8 +126,8 @@ class Call(Module):
         # Tabel hasil call
         _icon = {}
         trows = [
-            [rp.table_cell(fancy.sans_bold(" Metrik"), is_header=True, align="left"),
-             rp.table_cell(fancy.sans_bold(" Detail Hasil"), is_header=True, align="center")],
+            [rp.table_cell([ce("emo_speed", "📊"), fancy.sans_bold(" Metrik")], is_header=True, align="left"),
+             rp.table_cell([ce("emo_net", "📢"), fancy.sans_bold(" Detail Hasil")], is_header=True, align="center")],
             [rp.table_cell("Chat", align="left"),
              rp.table_cell(chat_label, align="center")],
         ]
@@ -149,7 +150,7 @@ class Call(Module):
             ])
 
         blocks = [
-            rp.heading(rp.bold("Call Left" if is_leave else "Call Joined"), size=1),
+            rp.heading([ce("emo_robot", "🤖"), " ", rp.bold("Call Left" if is_leave else "Call Joined")], size=1),
             rp.divider(),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.buttons(

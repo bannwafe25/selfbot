@@ -1,3 +1,4 @@
+from selfbot.methods.format import ce
 import contextlib
 import datetime
 import html
@@ -52,7 +53,7 @@ class AnimeQuote(Module):
                 from pyrogram.enums import ButtonStyle as _BS
 
                 blocks = [
-                    rp.heading("Anime Quote", size=2),
+                    rp.heading([ce("emo_msg", "💬"), " ", rp.bold("Anime Quote")], size=2),
                     rp.divider(),
                     rp.para(rp.italic(f"“{quote_id}”")),
                     rp.para(f"— {char}"),

@@ -1,3 +1,4 @@
+from selfbot.methods.format import ce
 import asyncio
 import collections
 import datetime
@@ -140,7 +141,7 @@ class GenAI(Module):
             from pyrogram.enums import ButtonStyle
 
             blocks = [
-                rp.heading(title, size=3),
+                rp.heading([ce("emo_robot", "🤖"), " ", rp.bold(title)], size=3),
                 rp.divider(),
                 # jawaban AI berformat markdown → render jadi blok rich asli
                 *md_to_blocks(answer),

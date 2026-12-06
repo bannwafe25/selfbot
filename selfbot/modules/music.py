@@ -1,3 +1,4 @@
+from selfbot.methods.format import ce
 import asyncio
 import contextlib
 import os
@@ -409,7 +410,7 @@ class Music(Module):
                      rp.table_cell(f"#{pos}", align="left")],
                 ]
                 blocks = [
-                    rp.heading(rp.bold("Masuk Antrian"), size=1),
+                    rp.heading([ce("emo_klip", "🎵"), " ", rp.bold("Masuk Antrian")], size=1),
                     rp.table(trows, bordered=True, striped=True),
                     rp.buttons(
                         rp.btn("Play Now", callback_data=f"music:playnow:{pos-1}".encode(), style=_BS.SUCCESS),
@@ -529,7 +530,7 @@ class Music(Module):
                      rp.table_cell("Video" if is_video else "Audio", align="left")],
                 ]
                 blocks = [
-                    rp.heading(rp.bold("Now Playing"), size=1),
+                    rp.heading([ce("emo_msg", "🎶"), " ", rp.bold("Now Playing")], size=1),
                     rp.table(trows, bordered=True, striped=True, compact=False),
                 ]
                 blocks.append(rp.buttons(
@@ -760,7 +761,7 @@ class Music(Module):
             ]
             blocks = [
                 rp.table([
-                    [rp.table_cell(fancy.sans_bold("Now Playing"), is_header=True,
+                    [rp.table_cell([ce("emo_speed", "🎶"), fancy.sans_bold("Now Playing")], is_header=True,
                                    colspan=2, align="center")],
                 ], bordered=False, compact=False),
                 rp.table(trows, bordered=True, striped=True, compact=False),
