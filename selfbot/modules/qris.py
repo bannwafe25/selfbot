@@ -139,16 +139,15 @@ class Qris(Module):
             )
             return
 
-        # Foto QRIS dari akun sendiri + kartu rich di bawahnya
-        chat_id = event.chat.id
-        await self.client.app.send_photo(
-            chat_id, ASSET,
-            caption=" <b>QRIS kedai zp</b> — satu QRIS untuk semua",
-        )
+        # Foto QRIS + kartu rich dalam SATU kartu (photo_block dari URL,
+        # file lokal gak dirender di kartu rich inline)
         rows = [
-            (f"{ce('emo_profil', '👤')} Tujuan", "kedai zp"),
-            (f"{ce('emo_klip', '💳')} Metode", "QRIS — semua bank & e-wallet"),
-            (f"{ce('emo_net', '🌐')} Cara bayar", "Scan → nominal → konfirmasi"),
-            (f"{ce('emo_proses', '⏱')} Konfirmasi", "Kirim bukti transfer ke owner"),
+            ("👤 Tujuan", "kedai zp"),
+            ("💳 Metode", "QRIS — semua bank & e-wallet"),
+            ("🌐 Cara bayar", "Scan → nominal → konfirmasi"),
+            ("⏱ Konfirmasi", "Kirim bukti transfer ke owner"),
         ]
-        await self.send_rich(event, "QRIS Payment", rows, query_prefix="qris")
+        await self.send_rich(
+            event, "QRIS Payment", rows, query_prefix="qris",
+            media_file=QRIS_URL, media_type="photo",
+        )
