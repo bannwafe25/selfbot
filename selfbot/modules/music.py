@@ -560,17 +560,13 @@ class Music(Module):
                         ],
                         [_IKB("✕ Tutup", callback_data=b"0")],
                     ])
-                    thumb_path = self._thumb_path(vid)
                     snd = self.client.app
-                    if thumb_path:
-                        await snd.send_photo(
-                            event.chat.id, thumb_path, caption=cap, reply_markup=kb,
-                        )
-                    else:
-                        await snd.send_message(
-                            event.chat.id, cap, reply_markup=kb,
-                            disable_web_page_preview=True,
-                        )
+                    # URL langsung (InputMediaPhotoExternal) — Telegram unduh sendiri,
+                    # dijamin ke-render
+                    await snd.send_photo(
+                        event.chat.id, f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                        caption=cap, reply_markup=kb,
+                    )
                     rich_done = True
                 except Exception as e:
                     with contextlib.suppress(Exception):
@@ -803,7 +799,6 @@ class Music(Module):
             # Fallback: thumbnail + caption biasa
             try:
                 from pyrogram.types import InlineKeyboardButton as _IKB, InlineKeyboardMarkup as _IKM
-                thumb_path = self._thumb_path(vid)
                 cap = (
                     "<b>♪ Sekarang Diputar</b>\n"
                     f"<blockquote><b>{info['title']}</b>\n"
@@ -820,18 +815,11 @@ class Music(Module):
                 ])
                 target_chat = self.current_chat if event is None else event.chat.id
                 snd = self.client.app
-                self.logger.info(
-                    f"NP fallback: thumb={thumb_path!r} chat={target_chat}"
+                self.logger.info(f"NP fallback: chat={target_chat} vid={vid}")
+                sent_np = await snd.send_photo(
+                    target_chat, f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
+                    caption=cap, reply_markup=kb,
                 )
-                if thumb_path:
-                    sent_np = await snd.send_photo(
-                        target_chat, thumb_path, caption=cap, reply_markup=kb,
-                    )
-                else:
-                    sent_np = await snd.send_message(
-                        target_chat, cap, reply_markup=kb,
-                        disable_web_page_preview=True,
-                    )
                 self.logger.info(f"NP sent: {type(sent_np).__name__}")
                 if event is not None:
                     with contextlib.suppress(Exception):
