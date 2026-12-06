@@ -560,9 +560,9 @@ class Music(Module):
                         ],
                         [_IKB("✕ Tutup", callback_data=b"0")],
                     ])
-                    snd = self.client.app
-                    # URL langsung (InputMediaPhotoExternal) — Telegram unduh sendiri,
-                    # dijamin ke-render
+                    # kirim sebagai BOT — akun user gak bisa bawa tombol di
+                    # pesan biasa (markup dibuang server)
+                    snd = self.client.bot
                     await snd.send_photo(
                         event.chat.id, f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
                         caption=cap, reply_markup=kb,
@@ -814,7 +814,7 @@ class Music(Module):
                     [_IKB("✕ Tutup", callback_data=b"0")],
                 ])
                 target_chat = self.current_chat if event is None else event.chat.id
-                snd = self.client.app
+                snd = self.client.bot
                 self.logger.info(f"NP fallback: chat={target_chat} vid={vid}")
                 sent_np = await snd.send_photo(
                     target_chat, f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
