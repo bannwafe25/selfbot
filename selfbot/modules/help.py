@@ -120,7 +120,6 @@ class Help(Module):
         "help": ("", "Help"),
     }
 
-    @classmethod
     @staticmethod
     def _ce(key: str, fallback: str):
         """Custom emoji premium (via inline) dengan fallback standar."""
