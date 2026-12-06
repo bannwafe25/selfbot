@@ -1,9 +1,6 @@
 import contextlib
 import datetime
 import html
-import os
-import random
-import json
 import re
 import traceback
 from urllib.parse import quote, unquote
@@ -40,7 +37,7 @@ class AnimePic(Module):
     yandere_tags = ["yande", "yandere", "blue_archive", "genshin_impact",
                     "honkai_star_rail", "idolmaster", "fate", "kancolle"]
 
-    # NSFW (Gelbooru — rating:explicit)
+    # NSFW (yande.re — rating:e)
     nsfw_tags = [
         "nsfw", "sex", "nipples", "pussy", "uncensored", "cum", "nude",
         "huge_breasts", "stockings", "yuri", "nakadashi", "penis",
@@ -75,7 +72,7 @@ class AnimePic(Module):
     # ── API routing registry (list_attr, method_name, pass_moe_tag) ───────────
     _API_REGISTRY = (
         ("yandere_tags",      "_get_from_yandere",      False),
-        ("nsfw_tags", "_get_from_gelbooru_nsfw", False),
+        ("nsfw_tags", "_get_from_yandere_nsfw", False),
     )
 
     # ── Handlers ─────────────────────────────────────────────────────────────
@@ -518,64 +515,36 @@ class AnimePic(Module):
         artist = post.get("author")
         return url, artist, {}, source
 
-    async def _get_from_gelbooru_nsfw(self, tag: str) -> tuple | None:
-        """Gelbooru NSFW — butuh GELBOORU_USER_ID + GELBOORU_API_KEY di env."""
-        uid = os.environ.get("GELBOORU_USER_ID", "").strip()
-        key = os.environ.get("GELBOORU_API_KEY", "").strip()
-        if not (uid and key):
-            return None
-        # order:random gak didukung gelbooru -> random offset dari total count
-        tag_q = "rating:explicit" if tag == "nsfw" else f"rating:explicit {tag}"
+    async def _get_from_yandere_nsfw(self, tag: str) -> tuple | None:
+        """NSFW utama via yande.re (rating:e), tag difilter, fallback generic."""
+        base_query = "rating:e order:random"
+        query = base_query if tag == "nsfw" else f"{base_query} {tag}"
 
-        def _parse_json(text: str):
-            try:
-                return json.loads(text)
-            except Exception:
-                return None
-
-        r1 = await self.client.http.get(
-            "https://gelbooru.com/index.php",
-            params={
-                "page": "dapi", "s": "post", "q": "index", "json": 1,
-                "limit": 1, "tags": tag_q,
-                "user_id": uid, "api_key": key,
-            },
-            timeout=10,
+        resp = await self.client.http.get(
+            "https://yande.re/post.json", params={"limit": 1, "tags": query}, timeout=10
         )
-        total = int((( _parse_json(r1.text) or {}).get("@attributes") or {}).get("count") or 0)
-        if total == 0:  # tag spesifik kosong -> fallback generic
-            tag_q = "rating:explicit"
-            r1 = await self.client.http.get(
-                "https://gelbooru.com/index.php",
-                params={
-                    "page": "dapi", "s": "post", "q": "index", "json": 1,
-                    "limit": 1, "tags": tag_q,
-                    "user_id": uid, "api_key": key,
-                },
+        if resp.status_code != 200:
+            return None
+        posts = resp.json() or []
+        if tag != "nsfw" and (not isinstance(posts, list) or not posts):
+            # tag spesifik kosong -> fallback generic
+            resp = await self.client.http.get(
+                "https://yande.re/post.json",
+                params={"limit": 1, "tags": base_query},
                 timeout=10,
             )
-            total = int((( _parse_json(r1.text) or {}).get("@attributes") or {}).get("count") or 0)
-        pid = random.randint(0, max(total - 1, 1)) if total > 1 else 0
-        resp = await self.client.http.get(
-            "https://gelbooru.com/index.php",
-            params={
-                "page": "dapi", "s": "post", "q": "index", "json": 1,
-                "limit": 1, "pid": pid, "tags": tag_q,
-                "user_id": uid, "api_key": key,
-            },
-            timeout=10,
-        )
-        posts = ((_parse_json(resp.text) or {}).get("post")) or []
-        if isinstance(posts, dict):
-            posts = [posts]
-        if not posts:
+            if resp.status_code != 200:
+                return None
+            posts = resp.json() or []
+        if not isinstance(posts, list) or not posts:
             return None
         post = posts[0]
-        url = post.get("sample_url") or post.get("file_url")
+        url = post.get("sample_url") or post.get("jpeg_url") or post.get("file_url")
         if not self._is_valid_non_gif(url):
             return None
-        source = post.get("source") or None
-        artist = (post.get("owner") or "").split(" ")[0] or None
+        post_id = post.get("id")
+        source = post.get("source") or (f"https://yande.re/post/show/{post_id}" if post_id else None)
+        artist = post.get("author")
         return url, artist, {}, source
 
     # ── Caption / keyboard builders ───────────────────────────────────────────
