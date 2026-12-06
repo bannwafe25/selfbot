@@ -145,11 +145,12 @@ def _gendownload_download_sync(video_id: str, dest: str, video: bool) -> None:
 
 
 def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download media (sinkron): GenDownload utama, yt-dlp cadangan."""
+    """Download media (sinkron): yt-dlp utama (paling cepat),
+    GenDownload cadangan kalau YouTube blokir IP server."""
     try:
-        _gendownload_download_sync(video_id, dest, video)
-    except Exception:
         _ytdlp_download(video_id, dest, video)
+    except Exception:
+        _gendownload_download_sync(video_id, dest, video)
 
 
 class Music(Module):
