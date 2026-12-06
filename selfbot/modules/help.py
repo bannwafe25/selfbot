@@ -279,15 +279,15 @@ class Help(Module):
         # TABEL ringkasan kategori (ala Eyang Subur): Kategori | Jumlah
         trows = [
             [
-                rp.table_cell([self._ce("emo_klip", "📂"), " ", fancy.sans_bold("Kategori")], is_header=True, align="left"),
-                rp.table_cell([self._ce("emo_speed", "⚡"), " ", fancy.sans_bold("Jumlah")], is_header=True, align="center"),
+                rp.table_cell(fancy.sans_bold("Kategori"), is_header=True, align="left"),
+                rp.table_cell(fancy.sans_bold("Jumlah"), is_header=True, align="center"),
             ]
         ]
         for cname, (icon, mods) in chunk:
             trows.append(
                 [
-                    rp.table_cell([self._ce("emo_klip", icon or "📂"), " ", cname], align="left"),
-                    rp.table_cell([self._ce("emo_speed", "⚡"), " ", str(len(mods))], align="center"),
+                    rp.table_cell(f"{icon} {cname}".strip(), align="left"),
+                    rp.table_cell(str(len(mods)), align="center"),
                 ]
             )
         blocks.append(rp.table(trows, bordered=True, striped=True, compact=False))
