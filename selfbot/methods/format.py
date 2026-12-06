@@ -215,14 +215,20 @@ class Format:
             from selfbot import fancy
 
             # Panel card: tabel mini judul + divider + tabel isi + catatan + tombol
-            trows = [[rp.table_cell(fancy.sans_bold("Metrik"), is_header=True, align="left"),
-                      rp.table_cell(fancy.sans_bold("Detail Hasil"), is_header=True, align="center")]]
+            from selfbot.emo_prem import CUSTOM_EMOJI_IDS
+
+            def _ce(key, fallback):
+                cid = CUSTOM_EMOJI_IDS.get(key)
+                return rp.custom_emoji(str(cid), fallback) if cid else fallback
+
+            trows = [[rp.table_cell([_ce("emo_speed", "📊"), " ", fancy.sans_bold("Metrik")], is_header=True, align="left"),
+                      rp.table_cell([_ce("emo_net", "📢"), " ", fancy.sans_bold("Detail Hasil")], is_header=True, align="center")]]
             for k, v in rows:
                 trows.append([rp.table_cell(str(k), align="left"),
                               rp.table_cell(str(v), align="center")])
 
             blocks = [
-                rp.heading(rp.bold(title), size=1),
+                rp.heading([_ce("emo_robot", "🤖"), " ", rp.bold(title)], size=1),
                 rp.divider(),
             ]
             # Blok media (video/foto) di atas tabel kalau ada

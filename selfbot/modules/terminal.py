@@ -72,7 +72,11 @@ class Terminal(Module):
                 try:
                     import richpyro as rp
 
+                    from selfbot.methods.format import ce
+
                     blocks = [
+                        rp.heading([ce("emo_proses", "⌨"), " ", rp.bold("Terminal")], size=1),
+                        rp.divider(),
                         rp.para(f"$ {command}"),
                         rp.divider(),
                         rp.preformatted(result_text or "(no output)", language="bash"),
