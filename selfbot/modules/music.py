@@ -402,11 +402,11 @@ class Music(Module):
                 import richpyro as rp
                 from pyrogram.enums import ButtonStyle as _BS
                 trows = [
-                    [rp.table_cell("Title", align="left"),
+                    [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
                      rp.table_cell(title, align="left")],
-                    [rp.table_cell("Channel", align="left"),
+                    [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
                      rp.table_cell(author, align="left")],
-                    [rp.table_cell("Posisi", align="left"),
+                    [rp.table_cell([ce("emo_speed", "📍"), " Posisi"], align="left"),
                      rp.table_cell(f"#{pos}", align="left")],
                 ]
                 blocks = [
@@ -520,11 +520,11 @@ class Music(Module):
                 from pyrogram.enums import ButtonStyle as _BS
 
                 trows = [
-                    [rp.table_cell("Title", align="left"),
+                    [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
                      rp.table_cell(title, align="left")],
-                    [rp.table_cell("Duration", align="left"),
+                    [rp.table_cell([ce("emo_uptime", "⏱"), " Duration"], align="left"),
                      rp.table_cell(dur_txt, align="left")],
-                    [rp.table_cell("Channel", align="left"),
+                    [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
                      rp.table_cell(author, align="left")],
                     [rp.table_cell("Mode", align="left"),
                      rp.table_cell("Video" if is_video else "Audio", align="left")],
@@ -748,15 +748,15 @@ class Music(Module):
             from pyrogram.enums import ButtonStyle as _BS
 
             trows = [
-                [rp.table_cell("Title", align="left"),
+                [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
                  rp.table_cell(info["title"], align="left")],
-                [rp.table_cell("Duration", align="left"),
+                [rp.table_cell([ce("emo_uptime", "⏱"), " Duration"], align="left"),
                  rp.table_cell(dur_txt, align="left")],
-                [rp.table_cell("Channel", align="left"),
+                [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
                  rp.table_cell(info.get("author", "-"), align="left")],
                 [rp.table_cell("Mode", align="left"),
                  rp.table_cell("Video" if is_video else "Audio", align="left")],
-                [rp.table_cell("Queue", align="left"),
+                [rp.table_cell([ce("emo_klip", "📚"), " Queue"], align="left"),
                  rp.table_cell(str(len(self.queue)), align="left")],
             ]
             blocks = [
