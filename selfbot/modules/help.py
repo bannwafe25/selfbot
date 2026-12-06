@@ -80,6 +80,7 @@ class Help(Module):
     CATEGORY = {
         # Tools & utilitas
         "admintool": ("", "Admin Tools"),
+        "qris": ("", "Admin Tools"),
         "purge": ("", "Admin Tools"),
         "delete": ("", "Admin Tools"),
         "pmbl": ("", "Admin Tools"),
@@ -90,7 +91,6 @@ class Help(Module):
         "toss": ("", "Media & Unduhan"),
         "scrapr": ("", "Media & Unduhan"),
         "ytmp3": ("", "Media & Unduhan"),
-        "qris": ("", "Qris"),
         "upload": ("", "Media & Unduhan"),
         "sticker": ("", "Kreatif"),
         "brat": ("", "Kreatif"),
@@ -106,7 +106,6 @@ class Help(Module):
         "ping": ("", "Info & Sistem"),
         "sysinfo": ("", "Info & Sistem"),
         "speedtest": ("", "Info & Sistem"),
-        "sgb": ("", "Riset & Pencarian"),
         "pinsearch": ("", "Riset & Pencarian"),
         "genai": ("", "Chat"),
         # Sistem / dev
@@ -114,7 +113,8 @@ class Help(Module):
         "restart": ("", "Sistem"),
         "terminal": ("", "Sistem"),
         "sendmod": ("", "Sistem"),
-        "call": ("", "Help"),
+"call": ("", "Help"),
+        "sgb": ("", "Help"),
         "music": ("", "Help"),
         "tts": ("", "Help"),
         "help": ("", "Help"),
