@@ -517,9 +517,11 @@ class AnimePic(Module):
         return url, artist, {}, source
 
     async def _get_from_yandere_nsfw(self, tag: str) -> tuple | None:
-        tag_filter = self.yandere_nsfw_extra.get(tag)
         base_query = "rating:e order:random"
-        query = f"{base_query} {tag_filter}" if tag_filter else base_query
+        if tag == "nsfw":
+            query = base_query
+        else:
+            query = f"{base_query} {tag}"
 
         resp = await self.client.http.get(
             "https://yande.re/post.json", params={"limit": 1, "tags": query}, timeout=10
@@ -570,24 +572,37 @@ class AnimePic(Module):
         if not (uid and key):
             return None
         # order:random gak didukung gelbooru -> random offset dari total count
+        tag_q = "rating:explicit" if tag == "nsfw" else f"rating:explicit {tag}"
         total = 0
         r1 = await self.client.http.get(
             "https://gelbooru.com/index.php",
             params={
                 "page": "dapi", "s": "post", "q": "index", "json": 1,
-                "limit": 1, "tags": "rating:explicit",
+                "limit": 1, "tags": tag_q,
                 "user_id": uid, "api_key": key,
             },
             timeout=10,
         )
         if r1.status_code == 200:
             total = int(((r1.json() or {}).get("@attributes") or {}).get("count") or 0)
+            if total == 0:  # tag spesifik kosong -> fallback generic
+                tag_q = "rating:explicit"
+                r1 = await self.client.http.get(
+                    "https://gelbooru.com/index.php",
+                    params={
+                        "page": "dapi", "s": "post", "q": "index", "json": 1,
+                        "limit": 1, "tags": tag_q,
+                        "user_id": uid, "api_key": key,
+                    },
+                    timeout=10,
+                )
+                total = int(((r1.json() or {}).get("@attributes") or {}).get("count") or 0)
         pid = random.randint(0, max(total - 1, 1)) if total > 1 else 0
         resp = await self.client.http.get(
             "https://gelbooru.com/index.php",
             params={
                 "page": "dapi", "s": "post", "q": "index", "json": 1,
-                "limit": 1, "pid": pid, "tags": "rating:explicit",
+                "limit": 1, "pid": pid, "tags": tag_q,
                 "user_id": uid, "api_key": key,
             },
             timeout=10,
