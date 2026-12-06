@@ -132,8 +132,12 @@ class Debug(Module):
         with contextlib.suppress(Exception):
             await event.answer("ok")
         cid, mid = self.ids(event.inline_message_id)
-        with contextlib.suppress(Exception):
-            await self.client.app.delete_messages(cid, mid)
+        for cl in (self.client.app, self.client.premium):
+            if cl is None:
+                continue
+            with contextlib.suppress(Exception):
+                await cl.delete_messages(cid, mid)
+                break
 
     # ── Core ──────────────────────────────────────────────────────────────
     async def app_call(self):

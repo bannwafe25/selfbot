@@ -291,6 +291,9 @@ class Telegram(abc.ABC):
 
     def updates(self) -> None:
         fltapp = flt.user(self.app.me.id)
+        flt_inline = flt.user(
+            [self.app.me.id] + ([self.premium.me.id] if self.premium else [])
+        )
         events = {
             self.app.name: (self.app, MessageHandler, flt.incoming, -1),
             "message_in": (
@@ -308,9 +311,9 @@ class Telegram(abc.ABC):
             ),
             self.bot.name: (self.bot, MessageHandler, flt.incoming, -1),
             "message_bot": (self.bot, MessageHandler, fltapp, -1),
-            "inline_query": (self.bot, InlineQueryHandler, fltapp, -1),
-            "inline_result": (self.bot, ChosenInlineResultHandler, fltapp, -1),
-            "inline_callback": (self.bot, CallbackQueryHandler, fltapp, -1),
+            "inline_query": (self.bot, InlineQueryHandler, flt_inline, -1),
+            "inline_result": (self.bot, ChosenInlineResultHandler, flt_inline, -1),
+            "inline_callback": (self.bot, CallbackQueryHandler, flt_inline, -1),
         }
         if self.assistant:
             events["message_assistant_out"] = (
