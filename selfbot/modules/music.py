@@ -510,6 +510,10 @@ class Music(Module):
         rich_done = False
         if isinstance(event, Message):
             try:
+                # photo block di kartu rich inline gak dirender Telegram
+                # (photo_id valid tapi client nolak) -> langsung kartu foto
+                raise RuntimeError("NP pakai kartu foto")
+
                 import richpyro as rp
                 from pyrogram.enums import ButtonStyle as _BS
 
