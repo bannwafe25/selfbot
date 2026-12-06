@@ -137,7 +137,7 @@ class Debug(Module):
             self.logger.warning(f"tutup: ids failed: {e!r}")
             return
         self.logger.info(f"tutup: cid={cid} mid={mid}")
-        for cl in (self.client.app, self.client.premium):
+        for cl in (self.client.app,):
             if cl is None:
                 continue
             try:

@@ -112,11 +112,8 @@ class Format:
             ping_mod._rich_route[query_prefix] = (rich_raw, None)
 
             now = _dt.datetime.now(_dt.UTC)
-            # Pakai USERBOT untuk inline (bot kena BOT_METHOD_INVALID);
-            # prioritas: akun yg ngetik -> premium -> utama
-            _c = getattr(event, "_client", None) if event is not None else None
-            if _c is None or getattr(_c, "me", None) is None:
-                _c = self.client.premium or self.client.app
+            # Selalu pakai USERBOT untuk inline (bot kena BOT_METHOD_INVALID)
+            _c = self.client.app
 
             try:
                 res = await _c.get_inline_bot_results(

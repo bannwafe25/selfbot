@@ -245,13 +245,6 @@ class Music(Module):
             pass
         return None
 
-    def _sender(self, event=None):
-        """Client pengirim: akun yg ngetik -> premium -> utama."""
-        cl = getattr(event, "_client", None) if event is not None else None
-        if cl is not None and getattr(cl, "me", None) and cl.me.id != self.client.app.me.id:
-            return cl
-        return self.client.premium or self.client.app
-
     async def _get_call(self):
         if getattr(self.client, "assistant", None) is None:
             raise RuntimeError("Session assistant belum tersedia.")
@@ -431,7 +424,7 @@ class Music(Module):
                     f"<blockquote><b>{title}</b>\n"
                     f"Posisi: #{pos}  •  {author}</blockquote>"
                 )
-                await self._sender(event).send_message(
+                await self.client.app.send_message(
                     event.chat.id, cap, disable_web_page_preview=True,
                 )
             with contextlib.suppress(Exception):
@@ -565,7 +558,7 @@ class Music(Module):
                         [_IKB("✕ Tutup", callback_data=b"0")],
                     ])
                     thumb_path = self._thumb_path(vid)
-                    snd = self._sender(event)
+                    snd = self.client.app
                     if thumb_path:
                         await snd.send_photo(
                             event.chat.id, thumb_path, caption=cap, reply_markup=kb,
@@ -803,7 +796,7 @@ class Music(Module):
                     [_IKB("✕ Tutup", callback_data=b"0")],
                 ])
                 target_chat = self.current_chat if event is None else event.chat.id
-                snd = self._sender(event)
+                snd = self.client.app
                 if thumb_path:
                     await snd.send_photo(
                         target_chat, thumb_path, caption=cap, reply_markup=kb,
