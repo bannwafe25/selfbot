@@ -74,6 +74,7 @@ class AnimePic(Module):
     _API_REGISTRY = (
         ("yandere_tags",      "_get_from_yandere",      False),
         ("yandere_nsfw_tags", "_get_from_yandere_nsfw", False),
+        ("yandere_nsfw_tags", "_get_from_nekos_nsfw", False),
     )
 
     # ── Handlers ─────────────────────────────────────────────────────────────
@@ -547,6 +548,17 @@ class AnimePic(Module):
         artist = post.get("author")
         return url, artist, {}, source
 
+    async def _get_from_nekos_nsfw(self, tag: str) -> tuple | None:
+        """Fallback NSFW via nekos.life (endpoint /lewd, tanpa key)."""
+        resp = await self.client.http.get(
+            "https://nekos.life/api/v2/img/lewd", timeout=10
+        )
+        if resp.status_code != 200:
+            return None
+        url = (resp.json() or {}).get("url")
+        if not self._is_valid_non_gif(url):
+            return None
+        return url, None, {}, "https://nekos.life"
 
 
 
