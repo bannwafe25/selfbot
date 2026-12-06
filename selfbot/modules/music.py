@@ -409,10 +409,7 @@ class Music(Module):
                      rp.table_cell(f"#{pos}", align="left")],
                 ]
                 blocks = [
-                    rp.table([
-                        [rp.table_cell(fancy.sans_bold("Masuk Antrian"), is_header=True,
-                                       colspan=2, align="center")],
-                    ], bordered=False, compact=False),
+                    rp.heading(rp.bold("Masuk Antrian"), size=1),
                     rp.table(trows, bordered=True, striped=True),
                     rp.buttons(
                         rp.btn("Play Now", callback_data=f"music:playnow:{pos-1}".encode(), style=_BS.SUCCESS),
@@ -532,10 +529,7 @@ class Music(Module):
                      rp.table_cell("Video" if is_video else "Audio", align="left")],
                 ]
                 blocks = [
-                    rp.table([
-                        [rp.table_cell(fancy.sans_bold("Now Playing"), is_header=True,
-                                       colspan=2, align="center")],
-                    ], bordered=False, compact=False),
+                    rp.heading(rp.bold("Now Playing"), size=1),
                     rp.table(trows, bordered=True, striped=True, compact=False),
                 ]
                 blocks.append(rp.buttons(

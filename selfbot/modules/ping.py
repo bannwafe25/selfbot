@@ -93,6 +93,8 @@ class Ping(Module):
                                            .strftime("%H:%M:%S WIB"), align="center")],
                 ]
                 blocks = [
+                    rp.heading(rp.bold("PING"), size=1),
+                    rp.divider(),
                     rp.table(trows, bordered=True, striped=True, compact=False),
                     rp.buttons(
                         rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER)

@@ -222,9 +222,7 @@ class Format:
                               rp.table_cell(str(v), align="center")])
 
             blocks = [
-                rp.table([
-                    [rp.table_cell(title, is_header=True, colspan=2, align="center")],
-                ], bordered=False, compact=False),
+                rp.heading(rp.bold(title), size=1),
                 rp.divider(),
             ]
             # Blok media (video/foto) di atas tabel kalau ada

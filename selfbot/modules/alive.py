@@ -43,5 +43,5 @@ class Alive(Module):
             ("Uptime", self.fmtsec(started_at, human=True)),
         ]
 
-        await self.send_rich(event, fancy.sans_bold("Selfbot Alive"), rich_rows,
+        await self.send_rich(event, "Selfbot Alive", rich_rows,
                              query_prefix="alive")

@@ -122,10 +122,7 @@ class Info(Module):
                 blocks.append(rp.photo_block(rp.photo_media(bot_file_id)))
 
             blocks.append(
-                rp.table([
-                    [rp.table_cell(fancy.sans_bold("Info User"), is_header=True,
-                                   colspan=2, align="center")],
-                ], bordered=False, compact=False),
+                rp.heading(rp.bold("Info User"), size=1),
             )
             blocks.append(rp.divider())
 
@@ -165,10 +162,7 @@ class Info(Module):
         try:
             import richpyro as rp
             blocks = [
-                rp.table([
-                    [rp.table_cell(fancy.sans_bold("Info User"), is_header=True,
-                                   colspan=2, align="center")],
-                ], bordered=False, compact=False),
+                rp.heading(rp.bold("Info User"), size=1),
                 rp.divider(),
             ]
             emoji_map = {

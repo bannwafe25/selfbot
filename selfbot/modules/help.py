@@ -256,9 +256,7 @@ class Help(Module):
         chunk = ordered[page * per : (page + 1) * per]
 
         blocks = [
-            rp.table([
-                [rp.table_cell(fancy.sans_bold("Menu Bantuan Selfbot"), is_header=True, colspan=2, align="center")],
-            ], bordered=False, compact=False),
+            rp.heading(rp.bold("Menu Bantuan Selfbot"), size=1),
             rp.para(
                 rp.italic(
                     f"Halaman {page + 1}/{pages} — Total {total_mods} modul"
@@ -344,9 +342,7 @@ class Help(Module):
             target, cname_real = [], category.title()
 
         blocks = [
-            rp.table([
-                [rp.table_cell(fancy.sans_bold(f"{icon} {cname_real}"), is_header=True, colspan=2, align="center")],
-            ], bordered=False, compact=False),
+            rp.heading(rp.bold(f"{icon} {cname_real}"), size=1),
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
 

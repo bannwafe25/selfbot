@@ -138,10 +138,12 @@ class AnimePic(Module):
     async def on_inline_query(self, event: InlineQuery) -> None:
         query = str(event.query or "").strip()
         tag, moe_tag = self.parse_query(query)
+        self.logger.info(f"animepic inline: query={query!r} tag={tag!r}")
         try:
             now = datetime.datetime.now(datetime.UTC)
             result = await self.get_image_url(tag, moe_tag)
             if not result:
+                self.logger.warning(f"animepic fetch None: tag={tag!r}")
                 await event.answer([], cache_time=0)
                 return
 
