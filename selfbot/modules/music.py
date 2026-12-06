@@ -428,7 +428,7 @@ class Music(Module):
                     f"<blockquote><b>{title}</b>\n"
                     f"Posisi: #{pos}  •  {author}</blockquote>"
                 )
-                await self.client.app.send_message(
+                await self._sender(event).send_message(
                     event.chat.id, cap, disable_web_page_preview=True,
                 )
             with contextlib.suppress(Exception):
@@ -563,12 +563,13 @@ class Music(Module):
                         [_IKB("✕ Tutup", callback_data=b"0")],
                     ])
                     thumb_path = self._thumb_path(vid)
+                    snd = self._sender(event)
                     if thumb_path:
-                        await self.client.app.send_photo(
+                        await snd.send_photo(
                             event.chat.id, thumb_path, caption=cap, reply_markup=kb,
                         )
                     else:
-                        await self.client.app.send_message(
+                        await snd.send_message(
                             event.chat.id, cap, reply_markup=kb,
                             disable_web_page_preview=True,
                         )
@@ -800,12 +801,13 @@ class Music(Module):
                     [_IKB("✕ Tutup", callback_data=b"0")],
                 ])
                 target_chat = self.current_chat if event is None else event.chat.id
+                snd = self._sender(event)
                 if thumb_path:
-                    await self.client.app.send_photo(
+                    await snd.send_photo(
                         target_chat, thumb_path, caption=cap, reply_markup=kb,
                     )
                 else:
-                    await self.client.app.send_message(
+                    await snd.send_message(
                         target_chat, cap, reply_markup=kb,
                         disable_web_page_preview=True,
                     )
