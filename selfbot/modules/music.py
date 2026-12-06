@@ -108,49 +108,85 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
         raise RuntimeError(f"yt-dlp gagal: {(r.stderr or r.stdout or 'kosong')[-150:]}")
 
 
-def _gendownload_download_sync(video_id: str, dest: str, video: bool) -> None:
-    """Download via GenDownload API (gratis, tanpa key).
+def _inflex_download_sync(video_id: str, dest: str, video: bool) -> None:
+    """Download via InflexAPI (audio ogg/opus, video ivf+audio di-mux ffmpeg).
 
-    POST /api/extract -> daftar format, ambil /api/stream utk file langsung.
-    Wajib URL lengkap https://www.youtube.com/watch?v=...
+    Jauh lebih cepat dari yt-dlp (file udah di-encode di server, streaming
+    langsung dari cache mereka). Key dari env INFLEX_API_KEY, ada default.
     """
     import json as _json
+    import subprocess
     import urllib.parse
     import urllib.request
 
-    page = f"https://www.youtube.com/watch?v={video_id}"
-    body = _json.dumps({"url": page}).encode()
+    api_url = "http://201.18.222.133"
+    api_key = os.environ.get("INFLEX_API_KEY", "").strip() or "INFLEX37954428D"
+    headers = {"X-API-KEY": api_key, "Content-Type": "application/json"}
+    body = _json.dumps({
+        "url": f"https://www.youtube.com/watch?v={video_id}",
+        "type": "video" if video else "audio",
+    }).encode()
     req = urllib.request.Request(
-        "https://gendownload.com/api/extract",
-        data=body,
-        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+        f"{api_url}/download", data=body, headers=headers
     )
-    with urllib.request.urlopen(req, timeout=180) as r:
+    with urllib.request.urlopen(req, timeout=90) as r:
         data = _json.loads(r.read())
-    fmts = [f for f in data.get("formats", []) if f.get("type") == ("video" if video else "audio")]
-    if not fmts:
-        raise RuntimeError("gendownload: format tidak tersedia")
-    fmt = fmts[-1] if video else fmts[0]
-    req = urllib.request.Request(
-        fmt["url"], headers={"User-Agent": "Mozilla/5.0"}
-    )
-    with urllib.request.urlopen(req, timeout=600) as r:
-        if r.status != 200:
-            raise RuntimeError(f"gendownload HTTP {r.status}")
-        raw = r.read()
-    if len(raw) < 10000:
-        raise RuntimeError(f"gendownload file kecil: {len(raw)} bytes")
-    with open(dest, "wb") as f:
-        f.write(raw)
+    if data.get("status") != "success":
+        raise RuntimeError(f"inflex: {data.get('detail', 'gagal')}")
+
+    def _fetch(url: str, out: str) -> None:
+        req = urllib.request.Request(url, headers={"X-API-KEY": api_key})
+        with urllib.request.urlopen(req, timeout=600) as r:
+            raw = r.read()
+        if len(raw) < 1024:
+            raise RuntimeError("inflex: file kecil")
+        with open(out, "wb") as f:
+            f.write(raw)
+
+    if not video:
+        audio_url = data.get("audio_url") or data.get("stream_url")
+        if not audio_url:
+            raise RuntimeError("inflex: audio_url kosong")
+        _fetch(audio_url, dest)
+        return
+
+    # video: ivf (video-only) + ogg (audio) -> mux jadi mp4
+    video_url = data.get("video_url") or data.get("stream_url")
+    audio_url = data.get("audio_url")
+    if not video_url:
+        raise RuntimeError("inflex: video_url kosong")
+    tmp_v = f"{dest}.v.ivf"
+    tmp_a = f"{dest}.a.ogg"
+    try:
+        _fetch(video_url, tmp_v)
+        if audio_url:
+            _fetch(audio_url, tmp_a)
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", tmp_v,
+                 "-i", tmp_a, "-c:v", "copy", "-c:a", "aac",
+                 "-movflags", "+faststart", dest],
+                capture_output=True, timeout=300,
+            )
+        else:
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", tmp_v,
+                 "-c:a", "aac", "-movflags", "+faststart", dest],
+                capture_output=True, timeout=300,
+            )
+        if not os.path.exists(dest) or os.path.getsize(dest) < 10000:
+            raise RuntimeError("inflex: mux gagal")
+    finally:
+        for t in (tmp_v, tmp_a):
+            if os.path.exists(t):
+                os.remove(t)
 
 
 def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download media (sinkron): yt-dlp utama (paling cepat),
-    GenDownload cadangan kalau YouTube blokir IP server."""
+    """Download media (sinkron): InflexAPI utama (paling cepat), yt-dlp cadangan."""
     try:
-        _ytdlp_download(video_id, dest, video)
+        _inflex_download_sync(video_id, dest, video)
     except Exception:
-        _gendownload_download_sync(video_id, dest, video)
+        _ytdlp_download(video_id, dest, video)
 
 
 class Music(Module):
