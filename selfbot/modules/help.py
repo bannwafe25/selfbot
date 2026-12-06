@@ -113,7 +113,7 @@ class Help(Module):
         "restart": ("", "Sistem"),
         "terminal": ("", "Sistem"),
         "sendmod": ("", "Sistem"),
-"call": ("", "Help"),
+        "call": ("", "Help"),
         "sgb": ("", "Help"),
         "music": ("", "Help"),
         "tts": ("", "Help"),
