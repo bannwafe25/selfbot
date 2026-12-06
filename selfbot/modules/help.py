@@ -327,6 +327,97 @@ class Help(Module):
         """Halaman kategori: accordion modul di kategori itu + tombol kembali."""
         import richpyro as rp
 
+        from selfbot import fancy
+
+        groups = self._group_by_category()
+        target, icon, cname_real = None, "", category.title()
+        for cname, (ic, mods) in groups.items():
+            if cname.lower().replace(" ", "-").replace("&", "") == category:
+                target, icon, cname_real = mods, ic, cname
+                break
+        if target is None:
+            target, cname_real = [], category.title()
+
+        blocks = [
+            rp.heading([self._ce("emo_klip", icon or "📂"), " ", rp.bold(cname_real)], size=1),
+            rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
+        ]
+
+        first = True
+        for mod in sorted(target, key=lambda x: str(x.name)):
+            name = mod.name or "?"
+            if len(name) > 40:
+                name = name[:39] + "…"
+            trows = [[
+                rp.table_cell([self._ce("emo_klip", "🛠"), " ", fancy.sans_bold("Perintah")], is_header=True, align="left"),
+                rp.table_cell([self._ce("emo_msg", "📋"), " ", fancy.sans_bold("Keterangan")], is_header=True, align="left"),
+            ]]
+            desc = getattr(mod, "desc", None)
+            cmds_raw = (getattr(mod, "cmds", "") or "").strip()
+            if isinstance(desc, dict) and desc:
+                for k, v in desc.items():
+                    trows.append([rp.table_cell(str(k), align="left"), rp.table_cell(str(v), align="left")])
+            elif cmds_raw:
+                trows.append([rp.table_cell(cmds_raw, align="left"), rp.table_cell("-", align="left")])
+            else:
+                trows.append([rp.table_cell("-", align="left"), rp.table_cell("-", align="left")])
+            summary = [self._ce("emo_profil", "💠"), " ", rp.bold(name)]
+            blocks.append(rp.details(summary, rp.table(trows, bordered=True), is_open=True if first else None))
+            first = False
+
+        blocks.append(rp.divider())
+
+        # Tombol kategori: 2 per baris, label DIPENDEKIN biar lebar mirip semua
+        SHORT = {
+            "Admin Tools": "Admin",
+            "Media & Unduhan": "Media",
+            "Riset & Pencarian": "Riset",
+            "Info & Sistem": "Info",
+            "Voice Call": "Voice",
+        }
+        btns = []
+        for cname, (icon, mods) in chunk:
+            key = cname.lower().replace(" ", "-").replace("&", "")
+            label = SHORT.get(cname, cname)
+            btns.append(
+                rp.btn(
+                    f"{icon} {label} ({len(mods)})",
+                    callback_data=f"help/cat/{key}".encode(),
+                    style=rp.Style.PRIMARY,
+                )
+            )
+        # 2 tombol per baris
+        for i in range(0, len(btns), 2):
+            blocks.append(rp.buttons(*btns[i : i + 2], align="center"))
+
+        # Nav bawah: Prev / Next / Tutup
+        nav = []
+        if page > 0:
+            nav.append(rp.btn("Prev", callback_data=f"help/catpage/{page - 1}".encode(), style=rp.Style.SUCCESS))
+        if page < pages - 1:
+            nav.append(rp.btn("Next", callback_data=f"help/catpage/{page + 1}".encode(), style=rp.Style.SUCCESS))
+        nav.append(rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER))
+        blocks.append(rp.buttons(*nav, align="center"))
+        blocks.append(
+            rp.buttons(
+                RichMessageButton(
+                    text="Channel",
+                    style=ButtonStyle.SUCCESS,
+                    url="https://t.me/wass4pbruh",
+                ),
+                align="center",
+            )
+        )
+        if quote:
+            blocks.append(rp.para(rp.spoiler(re.sub(r"<[^>]+>", "", quote))))
+        return blocks
+
+    def _blocks_by_category(self, quote: str, category: str) -> list:
+        """Halaman kategori: accordion modul di kategori itu + tombol kembali."""
+        import richpyro as rp
+
+        from selfbot import fancy
+
         groups = self._group_by_category()
         target, icon, cname_real = None, "", category.title()
         for cname, (ic, mods) in groups.items():
