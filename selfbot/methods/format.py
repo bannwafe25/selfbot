@@ -1,5 +1,7 @@
 import asyncio
 import contextlib
+
+from pyrogram.errors import RPCError
 import datetime
 import html
 import logging
@@ -115,9 +117,24 @@ class Format:
             _c = getattr(event, "_client", None) if event is not None else None
             if _c is None or getattr(_c, "me", None) is None:
                 _c = self.client.premium or self.client.app
-            res = await _c.get_inline_bot_results(
-                bot.me.id, f"{query_prefix}{now.timestamp()}"
-            )
+
+            # Peer belum dikenal client pengirim? jatuh ke akun utama
+            async def _resolve_sender():
+                nonlocal _c
+                try:
+                    return _c
+                except Exception:
+                    _c = self.client.app
+                    return _c
+            try:
+                res = await _c.get_inline_bot_results(
+                    bot.me.id, f"{query_prefix}{now.timestamp()}"
+                )
+            except RPCError:
+                _c = self.client.app
+                res = await _c.get_inline_bot_results(
+                    bot.me.id, f"{query_prefix}{now.timestamp()}"
+                )
             if not res or not res.results:
                 return False
 

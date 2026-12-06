@@ -247,6 +247,13 @@ class Music(Module):
             pass
         return None
 
+    def _sender(self, event=None):
+        """Client pengirim: akun yg ngetik -> premium -> utama."""
+        cl = getattr(event, "_client", None) if event is not None else None
+        if cl is not None and getattr(cl, "me", None) and cl.me.id != self.client.app.me.id:
+            return cl
+        return self.client.premium or self.client.app
+
     async def _get_call(self):
         if getattr(self.client, "assistant", None) is None:
             raise RuntimeError("Session assistant belum tersedia.")
