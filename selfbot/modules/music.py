@@ -193,7 +193,7 @@ class Music(Module):
                 import shutil
                 shutil.rmtree(os.path.dirname(dest), ignore_errors=True)
             return
-        # LOOP aktif → replay queue head TANPA pop (pola ShrutixMusic)
+      
         if self.loop_count > 0 and self.queue and self.current_chat == chat_id:
             self.loop_count -= 1
             with contextlib.suppress(Exception):

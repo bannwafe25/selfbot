@@ -64,7 +64,7 @@ def _yt_search(query: str) -> tuple[str, str, str] | None:
     return vid, (_clean(t.group(1)) if t else ""), (_clean(ch.group(1)) if ch else "")
 
 
-async def _shruti_download_async(video_id: str, dest: str) -> None:
+async def _download_audio_async(video_id: str, dest: str) -> None:
     """Download audio via yt-dlp (jalankan di executor biar gak blokir event loop)."""
     import asyncio
 
@@ -116,7 +116,7 @@ class YtMp3(Module):
         tmp_dir = tempfile.mkdtemp(prefix="ytmp3_")
         dest = os.path.join(tmp_dir, f"{vid}.m4a")
         try:
-            await _shruti_download_async(vid, dest)
+            await _download_audio_async(vid, dest)
         except Exception as e:
             with contextlib.suppress(Exception):
                 await status.edit(f"<code>Download gagal: {e}</code>")
