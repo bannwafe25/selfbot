@@ -76,8 +76,6 @@ class AnimePic(Module):
     _API_REGISTRY = (
         ("yandere_tags",      "_get_from_yandere",      False),
         ("yandere_nsfw_tags", "_get_from_gelbooru_nsfw", False),
-        ("yandere_nsfw_tags", "_get_from_yandere_nsfw", False),
-        ("yandere_nsfw_tags", "_get_from_nekos_nsfw", False),
     )
 
     # ── Handlers ─────────────────────────────────────────────────────────────
@@ -515,55 +513,6 @@ class AnimePic(Module):
         source = post.get("source") or (f"https://yande.re/post/show/{post_id}" if post_id else None)
         artist = post.get("author")
         return url, artist, {}, source
-
-    async def _get_from_yandere_nsfw(self, tag: str) -> tuple | None:
-        base_query = "rating:e order:random"
-        if tag == "nsfw":
-            query = base_query
-        else:
-            query = f"{base_query} {tag}"
-
-        resp = await self.client.http.get(
-            "https://yande.re/post.json", params={"limit": 1, "tags": query}, timeout=10
-        )
-        if resp.status_code != 200:
-            return None
-
-        posts = resp.json() or []
-        if tag_filter and (not isinstance(posts, list) or not posts):
-            resp = await self.client.http.get(
-                "https://yande.re/post.json",
-                params={"limit": 1, "tags": base_query},
-                timeout=10,
-            )
-            if resp.status_code != 200:
-                return None
-            posts = resp.json() or []
-
-        if not isinstance(posts, list) or not posts:
-            return None
-
-        post = posts[0]
-        url = post.get("sample_url") or post.get("jpeg_url") or post.get("file_url")
-        if not self._is_valid_non_gif(url):
-            return None
-
-        post_id = post.get("id")
-        source = post.get("source") or (f"https://yande.re/post/show/{post_id}" if post_id else None)
-        artist = post.get("author")
-        return url, artist, {}, source
-
-    async def _get_from_nekos_nsfw(self, tag: str) -> tuple | None:
-        """Fallback NSFW via nekos.life (endpoint /lewd, tanpa key)."""
-        resp = await self.client.http.get(
-            "https://nekos.life/api/v2/img/lewd", timeout=10
-        )
-        if resp.status_code != 200:
-            return None
-        url = (resp.json() or {}).get("url")
-        if not self._is_valid_non_gif(url):
-            return None
-        return url, None, {}, "https://nekos.life"
 
     async def _get_from_gelbooru_nsfw(self, tag: str) -> tuple | None:
         """Gelbooru NSFW — butuh GELBOORU_USER_ID + GELBOORU_API_KEY di env."""
