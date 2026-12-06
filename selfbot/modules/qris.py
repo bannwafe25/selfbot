@@ -139,13 +139,12 @@ class Qris(Module):
             )
             return
 
-        # Foto QRIS via bot + kartu rich di bawahnya (pola NP music)
+        # Foto QRIS dari akun sendiri + kartu rich di bawahnya
         chat_id = event.chat.id
-        with contextlib.suppress(Exception):
-            await self.client.bot.send_photo(
-                chat_id, ASSET,
-                caption=" <b>QRIS kedai zp</b> — satu QRIS untuk semua",
-            )
+        await self.client.app.send_photo(
+            chat_id, ASSET,
+            caption=" <b>QRIS kedai zp</b> — satu QRIS untuk semua",
+        )
         rows = [
             (ce("emo_profil", "👤"), "Tujuan", "kedai zp"),
             (ce("emo_klip", "💳"), "Metode", "QRIS — semua bank & e-wallet"),
