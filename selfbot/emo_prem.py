@@ -1,28 +1,26 @@
 """ID custom emoji premium milik user (dipakai dgn selfbot.richsend.emo_prem).
 
 Key dipakai di kartu rich: emo_prem("emo_robot", "🤖").
-Set: zp_help_emo_by_zpselfbot — pack custom emoji yang DIBUAT oleh bot
-@zpselfbot sendiri (stickers.createStickerSet via client bot, sumber visual
-= pack NewsEmoji). WAJIB pack owned bot: Telegram menolak/memotong emoji
-dari pack milik orang lain saat EDIT inline message — hanya emoji dari
-set yang dimiliki bot pengirim yang lolos validasi edit.
+Custom emoji cuma render kalau pesan dikirim via inline bot (richsend) —
+pesan yang diedit oleh non-premium akan tampil fallback emoji standar.
+Set: NewsEmoji (t.me/addemoji/NewsEmoji).
 """
 
 CUSTOM_EMOJI_IDS = {
-    "emo_ping": 6102610509947742524,    # ⚡️
-    "emo_msg": 6104813566177583976,     # 💬
-    "emo_proses": 6102424524978924997,  # ✏️
-    "emo_sukses": 6104839456240443724,  # ✔️
-    "emo_gagal": 6105069808221431225,   # ❌
-    "emo_profil": 6104632602025535599,  # 🥸
-    "emo_owner": 6104791352606739116,   # 💎
-    "emo_warn": 6104906638118888439,    # ⚠️
-    "emo_block": 6104667863707034517,   # ⛔️
-    "emo_uptime": 6102547043216008782,  # ⌛
-    "emo_robot": 6104767618617451310,   # 🤡
-    "emo_klip": 6102661748907585825,    # 🎵
-    "emo_net": 6104854918122709861,     # 🌐
-    "emo_up": 6104670784284795870,      # 🔼
-    "emo_down": 6105021717472617902,    # 🔽
-    "emo_speed": 6104982916738065349,   # 📊
+    "emo_ping": 5456140674028019486,    # ⚡️
+    "emo_msg": 5443038326535759644,     # 💬
+    "emo_proses": 5395444784611480792,  # ✏️
+    "emo_sukses": 5206607081334906820,  # ✔️
+    "emo_gagal": 5210952531676504517,   # ❌
+    "emo_profil": 5391112412445288650,  # 🥸
+    "emo_owner": 5427168083074628963,   # 💎
+    "emo_warn": 5447644880824181073,    # ⚠️
+    "emo_block": 5260293700088511294,   # ⛔️
+    "emo_uptime": 5386367538735104399,  # ⌛
+    "emo_robot": 5269531045165816230,   # 🤡
+    "emo_klip": 5463107823946717464,    # 🎵
+    "emo_net": 5447410659077661506,     # 🌐
+    "emo_up": 5449683594425410231,      # 🔼
+    "emo_down": 5447183459602669338,    # 🔽
+    "emo_speed": 5231200819986047254,   # 📊
 }
