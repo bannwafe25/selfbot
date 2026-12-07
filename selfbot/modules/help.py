@@ -381,22 +381,18 @@ class Help(Module):
                 trows.append([rp.table_cell(cmds_raw, align="left"), rp.table_cell("-", align="left")])
             else:
                 trows.append([rp.table_cell("-", align="left"), rp.table_cell("-", align="left")])
-            summary = [self._cat_emoji(mod.__class__.__name__.lower()), rp.bold(name)]
+            summary = rp.bold(name)
             blocks.append(rp.details(summary, rp.table(trows, bordered=True)))
 
         blocks.append(rp.divider())
         blocks.append(
             rp.buttons(
                 rp.btn(
-                    [self._ce("emo_up", "«"), " Kembali"],
+                    "Kembali",
                     callback_data=b"help/cat/back",
                     style=rp.Style.SUCCESS,
                 ),
-                rp.btn(
-                    [self._ce("emo_gagal", "❌"), " Tutup"],
-                    callback_data=b"0",
-                    style=rp.Style.DANGER,
-                ),
+                rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER),
                 align="center",
             )
         )
