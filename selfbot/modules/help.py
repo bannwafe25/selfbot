@@ -375,9 +375,31 @@ class Help(Module):
 
         emo_key = self.CAT_ICON.get(cname_real)
         head_emo = self._cat_emoji(mod_name=None, cat_name=cname_real) if emo_key else [self._ce("emo_klip", icon or "📂")]
+
+        me = self.client.app.me
+        trows = [
+            [
+                rp.table_cell([self._ce("emo_proses", "⌨"), " ", rp.bold("Modul")], is_header=True, align="center"),
+                rp.table_cell([self._ce("emo_net", "🔍"), " ", rp.bold("Informasi")], is_header=True, align="center"),
+            ],
+            [rp.table_cell([self._ce("emo_profil", "👤"), " Pengguna"], align="left"),
+             rp.table_cell(me.first_name or str(me.id), align="center")],
+            [rp.table_cell([self._ce("emo_owner", "💎"), " Paket"], align="left"),
+             rp.table_cell(rp.bold("Selfbot"), align="center")],
+            [rp.table_cell([self._ce("emo_proses", "✏️"), " Prefix"], align="left"),
+             rp.table_cell("Tanpa prefix", align="center")],
+            [rp.table_cell([self._ce("emo_speed", "📊"), " Total Modul"], align="left"),
+             rp.table_cell(str(len(target)), align="center")],
+        ]
+
         blocks = [
-            rp.heading(head_emo + [" ", rp.bold(cname_real)], size=1),
-            rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
+            rp.heading(head_emo + [" ", rp.bold(f"KATEGORI: {cname_real}")], size=1),
+            rp.divider(),
+            rp.table(trows, bordered=True, striped=True, compact=False),
+            rp.details(
+                [self._ce("emo_msg", "💬"), " ", rp.bold("Silakan pilih modul di bawah ini:")],
+                rp.para(rp.italic(f"{cname_real} · {len(target)} modul")),
+            ),
         ]
 
         btns = []
