@@ -601,6 +601,18 @@ class Help(Module):
                     )
             elif desc:
                 blocks.append(InputRichBlockParagraph(text=str(desc)))
+
+        import richpyro as _rp
+        blocks.append(
+            _rp.buttons(
+                _rp.btn(
+                    "Kembali",
+                    callback_data=b"help/catpage/0",
+                    style=_rp.Style.SUCCESS,
+                ),
+                align="center",
+            )
+        )
         return blocks
 
     async def _resend_inline(self, event: CallbackQuery, query: str) -> None:
