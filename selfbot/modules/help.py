@@ -135,11 +135,11 @@ class Help(Module):
         cid = CUSTOM_EMOJI_IDS.get(cls.CAT_ICON.get(cat_name, ""))
         return str(cid) if cid else None
 
-    def _cat_emoji(self, mod_name: str):
+    def _cat_emoji(self, mod_name: str, cat_name: str | None = None):
         """RichText custom emoji kategori (list kosong kalau gak ada)."""
         import richpyro as rp
 
-        cat = self.CATEGORY.get(mod_name, ("", "Lainnya"))[1]
+        cat = cat_name if cat_name is not None else self.CATEGORY.get(mod_name, ("", "Lainnya"))[1]
         cid = self._btn_icon_key(cat)
         fb = {"Admin": "⚠️", "Chat": "💬", "Unduhan": "📂", "Kreatif": "🎵",
               "Anime": "👀", "Info": "⏰", "Riset & Pencarian": "🔍",
@@ -373,8 +373,10 @@ class Help(Module):
         if target is None:
             target, cname_real = [], category.title()
 
+        emo_key = self.CAT_ICON.get(cname_real)
+        head_emo = self._cat_emoji(mod_name=None, cat_name=cname_real) if emo_key else [self._ce("emo_klip", icon or "📂")]
         blocks = [
-            rp.heading([self._ce("emo_klip", icon or "📂"), " ", rp.bold(cname_real)], size=1),
+            rp.heading(head_emo + [" ", rp.bold(cname_real)], size=1),
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
 
@@ -395,7 +397,7 @@ class Help(Module):
                 trows.append([rp.table_cell(cmds_raw, align="left"), rp.table_cell("-", align="left")])
             else:
                 trows.append([rp.table_cell("-", align="left"), rp.table_cell("-", align="left")])
-            summary = rp.bold(name)
+            summary = self._cat_emoji(mod.__class__.__name__.lower()) + [rp.bold(name)]
             blocks.append(rp.details(summary, rp.table(trows, bordered=True)))
 
         blocks.append(rp.divider())
