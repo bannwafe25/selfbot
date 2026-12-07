@@ -143,6 +143,70 @@ def _musicapi_download_sync(video_id: str, dest: str, video: bool) -> None:
         f.write(raw)
 
 
+def _riteshyt_download_sync(video_id: str, dest: str, video: bool) -> None:
+    """Download via riteshyt.in (API AloneMusic, key publik permanen).
+
+    Cache-share: kalau lagu udah pernah didownload user lain -> langsung.
+    Kalau belum -> prefetch + poll sampai ready (~25s pertama kali).
+    Key env RITESHYT_API_KEY. Host valid: api.riteshyt.in (www juga hidup).
+    Audio = .mp3 (fresh) atau .m4a (cache lama); video = .mp4.
+    """
+    import json as _json
+    import time as _time
+    import urllib.parse
+    import urllib.request
+
+    base = "https://api.riteshyt.in"
+    api_key = os.environ.get("RITESHYT_API_KEY", "").strip() or (
+        "riteshpermanent_51059fe1467bb92a2a457999"
+    )
+    exts = (".mp4",) if video else (".m4a", ".mp3")
+    _UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/141 Safari/537.36"}
+
+    def _try_fetch() -> None:
+        for ext in exts:
+            url = f"{base}/downloads/{api_key}/{video_id}{ext}"
+            try:
+                req = urllib.request.Request(url, headers=_UA)
+                with urllib.request.urlopen(req, timeout=300) as r:
+                    raw = r.read()
+                if len(raw) > 10240:
+                    with open(dest, "wb") as f:
+                        f.write(raw)
+                    return
+            except Exception:
+                continue
+        raise RuntimeError("riteshyt: belum ada di cache")
+
+    # 1) cache hit -> langsung balik (instant)
+    try:
+        _try_fetch()
+        return
+    except Exception:
+        pass
+
+    # 2) cache miss -> minta server download, poll sampai siap
+    qs = urllib.parse.urlencode({
+        "query": video_id,
+        "dl_type": "video" if video else "audio",
+        "prefetch": "true",
+        "api_key": api_key,
+    })
+    req = urllib.request.Request(f"{base}/download?{qs}", headers=_UA)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        _json.loads(r.read())
+
+    deadline = _time.monotonic() + (90 if video else 60)
+    while _time.monotonic() < deadline:
+        _time.sleep(4)
+        try:
+            _try_fetch()
+            return
+        except Exception:
+            continue
+    raise RuntimeError("riteshyt: timeout prefetch")
+
+
 def _inflex_download_sync(video_id: str, dest: str, video: bool) -> None:
     """Download via InflexAPI (audio ogg/opus; video ivf+mux ffmpeg).
 
@@ -214,15 +278,20 @@ def _inflex_download_sync(video_id: str, dest: str, video: bool) -> None:
 
 
 def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download media (sinkron): InflexAPI utama, MusicAPI sendiri kedua,
-    yt-dlp terakhir."""
+    """Download media (sinkron): riteshyt.in utama (cache-share gratis),
+    MusicAPI sendiri kedua, InflexAPI ketiga, yt-dlp terakhir."""
     try:
-        _inflex_download_sync(video_id, dest, video)
+        _riteshyt_download_sync(video_id, dest, video)
         return
     except Exception:
         pass
     try:
         _musicapi_download_sync(video_id, dest, video)
+        return
+    except Exception:
+        pass
+    try:
+        _inflex_download_sync(video_id, dest, video)
         return
     except Exception:
         pass
