@@ -233,7 +233,10 @@ class Format:
             # emoji per nama metrik (berlaku buat semua module yang pake send_rich)
             _KEY_EMO = {
                 "Status": ("emo_sukses", "✅"), "Versi": ("emo_proses", "⌨"),
-                "Uptime": ("emo_uptime", "⌛"), "Mute": ("emo_mute", "🔈"),
+                "Uptime": ("emo_uptime", "⌛"),                "Mute": ("emo_mute", "🔈"),
+                "Host": ("emo_net", "🌐"), "Link": ("emo_link", "🔗"),
+                "Direct": ("emo_direct", "➡️"), "Ukuran": ("emo_speed", "📊"),
+                "Size": ("emo_speed", "📊"),
                 "Mode": ("emo_mode", "⚙️"), "Title": ("emo_klip", "🎵"),
                 "Judul": ("emo_klip", "🎵"), "Duration": ("emo_uptime", "⌛"),
                 "Durasi": ("emo_uptime", "⌛"), "Channel": ("emo_net", "🌐"),
