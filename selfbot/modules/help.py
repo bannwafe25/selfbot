@@ -15,41 +15,24 @@ from pyrogram.raw.types import (
 from pyrogram.types import (
     CallbackQuery,
     InlineQuery,
-    InputRichBlockParagraph,
-    InputRichBlockPreformatted,
-    InputRichBlockTable,
-    InputRichBlockButtons,
-    RichMessageButton,
     InputRichMessage,
     Message,
-    RichBlockTableCell,
-    RichTextBold,
+    RichMessageButton,
 )
 
 from selfbot import __version__
-from selfbot.listener import handler, reply
+from selfbot.listener import handler
 from selfbot.module import Module
 from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 
-
-from pyrogram import raw as _praw
-from pyrogram.types.messages_and_media.rich_text import (
-    RichText as _RichText,
-)
-
-
-class RichTextCopyable(_RichText):
-    """Monospace + tombol copy (raw TextCode, bukan TextFixed)."""
-
-    def __init__(self, text: str):
-        super().__init__()
-        self.text = text
-
-    async def write(self, client):
-        return _praw.types.TextFixed(text=await _RichText._write(client, self.text))
-
-
 pattern = re.compile(r"^help/?(mod|info|page|cat|catpage)?(?:/([\w\-]+))?$")
+
+# Fallback emoji standar per kategori (dipakai kalau ID custom gak ada)
+CAT_FALLBACK = {
+    "Admin": "⚠️", "Chat": "💬", "Unduhan": "📂", "Kreatif": "🎵",
+    "Anime": "👀", "Info": "⏰", "Riset & Pencarian": "🔍",
+    "Sistem": "⌨", "Help": "✅", "Lainnya": "📎",
+}
 
 
 class Help(Module):
@@ -58,97 +41,75 @@ class Help(Module):
     desc = {"name": "String", "?": "Optional", "e.g.": "help/debug"}
     mods, maps, ikbs = {}, {}, []
 
-    # Kategori + emoji per modul (key = nama file modul, lowercase)
-    # catatan: icon = EMOJI SAJA (jangan dikasih nama kategori, ntar dobel di tombol)
+    # Kategori per modul (key = nama file modul, lowercase)
     CATEGORY = {
-        # Tools & utilitas
-        "admintool": ("", "Admin"),
-        "qris": ("", "Admin"),
-        "purge": ("", "Admin"),
-        "delete": ("", "Admin"),
-        "pmbl": ("", "Admin"),
-        "broadcast": ("", "Chat"),
-        "notes": ("", "Chat"),
-        "quotly": ("", "Chat"),
-        # Media & unduhan
-        "toss": ("", "Unduhan"),
-        "scrapr": ("", "Unduhan"),
-        "ytmp3": ("", "Unduhan"),
-        "upload": ("", "Unduhan"),
-        "sticker": ("", "Kreatif"),
-        "brat": ("", "Kreatif"),
-        "ppcouple": ("", "Kreatif"),
-        "screenshot": ("", "Kreatif"),
-        # Anime & hiburan
-        "animepic": ("", "Anime"),
-        "animequote": ("", "Anime"),
-        "aniquotes": ("", "Anime"),
-        # Info & sistem
-        "alive": ("", "Info"),
-        "info": ("", "Info"),
-        "ping": ("", "Info"),
-        "sysinfo": ("", "Info"),
-        "speedtest": ("", "Info"),
-        "pinsearch": ("", "Riset & Pencarian"),
+        "admintool": ("", "Admin"), "qris": ("", "Admin"), "purge": ("", "Admin"),
+        "delete": ("", "Admin"), "pmbl": ("", "Admin"),
+        "broadcast": ("", "Chat"), "notes": ("", "Chat"), "quotly": ("", "Chat"),
         "genai": ("", "Chat"),
-        # Sistem / dev
-        "debug": ("", "Sistem"),
-        "restart": ("", "Sistem"),
-        "terminal": ("", "Sistem"),
+        "toss": ("", "Unduhan"), "scrapr": ("", "Unduhan"), "ytmp3": ("", "Unduhan"),
+        "upload": ("", "Unduhan"),
+        "sticker": ("", "Kreatif"), "brat": ("", "Kreatif"),
+        "ppcouple": ("", "Kreatif"), "screenshot": ("", "Kreatif"),
+        "animepic": ("", "Anime"), "animequote": ("", "Anime"), "aniquotes": ("", "Anime"),
+        "alive": ("", "Info"), "info": ("", "Info"), "ping": ("", "Info"),
+        "sysinfo": ("", "Info"), "speedtest": ("", "Info"),
+        "pinsearch": ("", "Riset & Pencarian"),
+        "debug": ("", "Sistem"), "restart": ("", "Sistem"), "terminal": ("", "Sistem"),
         "sendmod": ("", "Sistem"),
-        "call": ("", "Help"),
-        "sgb": ("", "Help"),
-        "music": ("", "Help"),
-        "tts": ("", "Help"),
-        "help": ("", "Help"),
+        "call": ("", "Help"), "sgb": ("", "Help"), "music": ("", "Help"),
+        "tts": ("", "Help"), "help": ("", "Help"),
     }
 
-    @staticmethod
-    def _ce(key: str, fallback: str):
-        """Custom emoji premium (via inline) dengan fallback standar."""
+    # Kategori -> key emoji custom (selfbot/emo_prem.py, pack zp_help_emo)
+    CAT_ICON = {
+        "Admin": "emo_warn", "Chat": "emo_msg", "Unduhan": "emo_down",
+        "Kreatif": "emo_klip", "Anime": "emo_robot", "Info": "emo_uptime",
+        "Riset & Pencarian": "emo_net", "Sistem": "emo_proses", "Help": "emo_sukses",
+    }
+
+    # ── Emoji helpers ─────────────────────────────────────────────────────
+
+    def _ce(self, key: str, fallback: str):
+        """RichText custom emoji + fallback standar."""
         import richpyro as rp
         from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 
         cid = CUSTOM_EMOJI_IDS.get(key)
         return rp.custom_emoji(str(cid), fallback) if cid else fallback
 
-    def _cat(cls, key: str) -> tuple:
-        """Balikin (emoji_kategori, nama_kategori) buat modul."""
-        icon, cname = cls.CATEGORY.get(key, ("", "Lainnya"))
-        return (icon, cname)
-
-    CAT_ICON = {
-        "Admin": "emo_warn",
-        "Chat": "emo_msg",
-        "Unduhan": "emo_down",
-        "Kreatif": "emo_klip",
-        "Anime": "emo_robot",
-        "Info": "emo_uptime",
-        "Riset & Pencarian": "emo_net",
-        "Sistem": "emo_proses",
-        "Help": "emo_sukses",
-    }
-
-    def _btn_icon_key(cls, cat_name: str):
+    def _cat_emoji(self, cat_name: str) -> list:
+        """List [RichTextCustomEmoji] kategori (list kosong kalau gak ada)."""
+        import richpyro as rp
         from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 
-        cid = CUSTOM_EMOJI_IDS.get(cls.CAT_ICON.get(cat_name, ""))
-        return str(cid) if cid else None
+        cid = CUSTOM_EMOJI_IDS.get(self.CAT_ICON.get(cat_name, ""))
+        fb = CAT_FALLBACK.get(cat_name, "📎")
+        return [rp.custom_emoji(str(cid), fb)] if cid else []
 
-    def _cat_emoji(self, mod_name: str, cat_name: str | None = None):
-        """RichText custom emoji kategori (list kosong kalau gak ada)."""
-        import richpyro as rp
+    def _mod_cat_emoji(self, mod_name: str) -> list:
+        cat = self.CATEGORY.get(mod_name, ("", "Lainnya"))[1]
+        return self._cat_emoji(cat)
 
-        cat = cat_name if cat_name is not None else self.CATEGORY.get(mod_name, ("", "Lainnya"))[1]
-        cid = self._btn_icon_key(cat)
-        fb = {"Admin": "⚠️", "Chat": "💬", "Unduhan": "📂", "Kreatif": "🎵",
-              "Anime": "👀", "Info": "⏰", "Riset & Pencarian": "🔍",
-              "Sistem": "⌨", "Help": "✅"}.get(cat, "📎")
-        return [rp.custom_emoji(cid, fb)] if cid else []
+    # ── Data helpers ──────────────────────────────────────────────────────
 
-    def _btn_icon(cls, mod_name: str):
-        cat = cls.CATEGORY.get(mod_name, ("", "Lainnya"))[1]
-        return cls._btn_icon_key(cat)
+    def _cat(self, key: str) -> tuple:
+        icon, cname = self.CATEGORY.get(key, ("", "Lainnya"))
+        return (icon, cname)
+
+    def _group_by_category(self) -> dict:
+        groups: dict = {}
+        for mod in self.client.modules.values():
+            icon, cname = self._cat(mod.__class__.__name__.lower())
+            if cname not in groups:
+                groups[cname] = (icon, [])
+            groups[cname][1].append(mod)
+        return groups
+
+    def _cat_key(self, cname: str) -> str:
+        return cname.lower().replace(" ", "-").replace("&", "")
+
+    # ── Lifecycle ─────────────────────────────────────────────────────────
 
     async def on_started(self) -> None:
         mods, page = [mod for mod in self.client.modules.values()], []
@@ -160,17 +121,14 @@ class Help(Module):
                 f"\n{' ' * 4}<code>{html.escape(mod.cmds)}</code>"
                 f"\n\n{self.fmthelp(mod.desc)}"
             )
-            icon = self._btn_icon(name)
-            btn = (mod.__class__.__name__, "data", f"help/mod/{name}".encode(), "B")
-            if icon:
-                btn = (*btn, icon)
-            page.append(btn)
+            page.append((mod.__class__.__name__, "data", f"help/mod/{name}".encode(), "B"))
             if len(page) == 4:
                 self.ikbs.append([page[i : i + 2] for i in range(0, 4, 2)])
                 page = []
-
         if page:
             self.ikbs.append([page[i : i + 2] for i in range(0, len(page), 2)])
+
+    # ── Entry: .help / .help/<mod> ────────────────────────────────────────
 
     @handler(filters.regex(pattern) & ~reply, 1)
     async def on_message_out(self, event: Message) -> None:
@@ -181,81 +139,51 @@ class Help(Module):
             ),
         )
         await asyncio.gather(
-            event.reply_inline_bot_result(
-                res.query_id,
-                res.results[0].id,
-            ),
+            event.reply_inline_bot_result(res.query_id, res.results[0].id),
             event.delete(),
         )
 
     @handler(filters.regex(pattern), 2)
     async def on_inline_query(self, event: InlineQuery) -> None:
         parts = event.query.split("/")
-        # help/page/<n> -> index kategori halaman n
+
+        # help/page/<n> -> index halaman n
         if len(parts) == 3 and parts[1] == "page":
             quote = await self._get_quote()
             try:
-                await self._answer_rich(event, quote, page=int(parts[2]))
-                return
+                await self._answer_menu(event, quote, page=int(parts[2]))
             except Exception as e:
-                with contextlib.suppress(Exception):
-                    import traceback as _tb
-
-                    self.logger.warning(
-                        f"help page rich failed: {e!r}\n{_tb.format_exc()}"
-                    )
+                self.logger.warning(f"help page rich failed: {e!r}")
             return
-        # help/mod/<nama> -> detail modul (kirim baru, emoji utuh)
-        if len(parts) == 3 and parts[1] == "mod":
-            name = parts[2].strip().lower()
-            try:
-                bot = self.client.bot
-                rich_raw = await InputRichMessage(
-                    blocks=self._mod_rich_blocks(name)
-                ).write(client=bot)
-                await bot.invoke(
-                    rawfn.messages.SetInlineBotResults(
-                        query_id=int(event.id),
-                        results=[
-                            InputBotInlineResult(
-                                id=str(event.id),
-                                type="article",
-                                title=f"Modul: {name}",
-                                send_message=InputBotInlineMessageRichMessage(
-                                    rich_message=rich_raw,
-                                ),
-                            )
-                        ],
-                        cache_time=0,
-                    )
-                )
-                return
-            except Exception as e:
-                with contextlib.suppress(Exception):
-                    import traceback as _tb
 
-                    self.logger.warning(
-                        f"help mod rich failed: {e!r}\n{_tb.format_exc()}"
-                    )
-            return
-        # help/cat/<nama_kategori> -> daftar modul di kategori itu
+        # help/cat/<kategori> -> halaman kategori
         if len(parts) == 3 and parts[1] == "cat":
-            cat_key = parts[2].strip().lower()
             quote = await self._get_quote()
             try:
-                await self._answer_rich(event, quote, category=cat_key)
-                return
+                await self._answer_category(event, quote, parts[2].strip().lower())
             except Exception as e:
-                with contextlib.suppress(Exception):
-                    import traceback as _tb
-
-                    self.logger.warning(
-                        f"help cat rich failed: {e!r}\n{_tb.format_exc()}"
-                    )
+                self.logger.warning(f"help cat rich failed: {e!r}")
             return
 
-        if len(event.query.split("/")) == 2 and parts[1] != "cat":
-            name = event.query.split("/")[1].strip().lower()
+        # help/mod/<nama> -> detail modul
+        if len(parts) == 3 and parts[1] == "mod":
+            try:
+                await self._answer_module(event, parts[2].strip().lower())
+            except Exception as e:
+                self.logger.warning(f"help mod rich failed: {e!r}")
+            return
+
+        # help/info -> kartu info
+        if len(parts) == 2 and parts[1] == "info":
+            try:
+                await self._answer_info(event)
+            except Exception as e:
+                self.logger.warning(f"help info rich failed: {e!r}")
+            return
+
+        # help / help/<nama_modul legacy html>
+        if len(parts) == 2 and parts[1] and parts[1] != "cat":
+            name = parts[1].strip().lower()
             if name in self.mods:
                 await self.answer(
                     event,
@@ -268,7 +196,6 @@ class Help(Module):
                     self.mods[name],
                 )
                 return
-
             names = [
                 f"  {n}. <code>{i}</code>" for n, i in enumerate(self.client.modules, 1)
             ]
@@ -279,53 +206,25 @@ class Help(Module):
                     f"<code>No Module with Name '{name}'</code>\n\n"
                     "<b>Available Modules:</b>\n"
                     + "\n".join(names)
-                    + "\n\n"
-                    "Get with Prefix '<code>help/</code>'\n"
-                    "<b>e.g.</b> <code>help/debug</code>"
                 ),
             )
             return
 
+        # Menu utama
         quote = await self._get_quote()
         try:
-            self.logger.info(f"help rich answering: query={event.query!r}")
-            await self._answer_rich(event, quote)
-            self.logger.info("help rich answered OK")
-            return
+            await self._answer_menu(event, quote)
         except Exception as e:
             import traceback as _tb
             self.logger.warning(f"help rich inline failed: {e!r}\n{_tb.format_exc()}")
         header = self._build_header(quote)
-        self.logger.info("help FALLBACK html dikirim")
         await self.answer(event, self.ikm(self.build()), header)
 
-    def _rich_blocks(
-        self, quote: str, page: int = 0, category: str = ""
-    ) -> list:
-        # Mode 2: daftar modul di satu kategori
-        if category:
-            return self._blocks_by_category(quote, category)
+    # ── Kartu: MENU UTAMA ─────────────────────────────────────────────────
 
-        # Mode 1 (utama): DAFTAR KATEGORI — klik salah satu buat lihat modulnya
-        return self._blocks_category_index(quote, page)
-
-    def _group_by_category(self) -> dict:
-        """Kelompokkan modul: {nama_kategori: (icon, [modul, ...])}"""
-        groups: dict = {}
-        for mod in self.client.modules.values():
-            icon, cname = self._cat(mod.__class__.__name__.lower())
-            if cname not in groups:
-                groups[cname] = (icon, [])
-            groups[cname][1].append(mod)
-        return groups
-
-    def _blocks_category_index(self, quote: str, page: int = 0) -> list:
-        """Halaman utama: tabel info + collapsible + grid tombol kategori (3 per baris)."""
+    def _blocks_menu(self, quote: str, page: int = 0) -> list:
         import richpyro as rp
-
         from pyrogram.enums import ButtonStyle as _BS
-
-        from selfbot.methods.format import ce
 
         groups = self._group_by_category()
         ordered = sorted(groups.items(), key=lambda kv: kv[0].lower())
@@ -334,44 +233,37 @@ class Help(Module):
         me = self.client.app.me
         trows = [
             [
-                rp.table_cell([ce("emo_net", "🔍"), " ", rp.bold("Detail")], is_header=True, align="center"),
-                rp.table_cell([ce("emo_klip", "📂"), " ", rp.bold("Informasi")], is_header=True, align="center"),
+                rp.table_cell([self._ce("emo_net", "🔍"), " ", rp.bold("Detail")], is_header=True, align="center"),
+                rp.table_cell([self._ce("emo_klip", "📂"), " ", rp.bold("Informasi")], is_header=True, align="center"),
             ],
-            [rp.table_cell([ce("emo_profil", "👤"), " Pengguna"], align="left"),
+            [rp.table_cell([self._ce("emo_profil", "👤"), " Pengguna"], align="left"),
              rp.table_cell(me.first_name or str(me.id), align="center")],
-            [rp.table_cell([ce("emo_owner", "💎"), " Paket"], align="left"),
+            [rp.table_cell([self._ce("emo_owner", "💎"), " Paket"], align="left"),
              rp.table_cell(rp.bold("Selfbot"), align="center")],
-            [rp.table_cell([ce("emo_proses", "✏️"), " Prefix"], align="left"),
+            [rp.table_cell([self._ce("emo_proses", "✏️"), " Prefix"], align="left"),
              rp.table_cell("Tanpa prefix", align="center")],
-            [rp.table_cell([ce("emo_speed", "😎"), " Total Plugin"], align="left"),
+            [rp.table_cell([self._ce("emo_speed", "📊"), " Total Plugin"], align="left"),
              rp.table_cell(str(total_mods), align="center")],
-            [rp.table_cell([ce("emo_uptime", "🗂"), " Kategori"], align="left"),
+            [rp.table_cell([self._ce("emo_uptime", "⌛"), " Kategori"], align="left"),
              rp.table_cell(str(len(ordered)), align="center")],
         ]
 
         blocks = [
-            rp.heading([ce("emo_robot", "🤖"), " ", rp.bold("Menu Bantuan Selfbot")], size=1),
+            rp.heading([self._ce("emo_robot", "🤖"), " ", rp.bold("Menu Bantuan Selfbot")], size=1),
             rp.divider(),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.details(
-                [ce("emo_msg", "💬"), " ", rp.bold("Silakan pilih kategori di bawah ini:")],
+                [self._ce("emo_msg", "💬"), " ", rp.bold("Silakan pilih kategori di bawah ini:")],
                 rp.para(rp.italic(f"{len(ordered)} kategori · {total_mods} modul")),
             ),
         ]
 
-        # Grid tombol kategori di kartu rich — custom emoji langsung di teks tombol
         btns = []
-        for cname, (icon, mods) in ordered:
-            key = cname.lower().replace(" ", "-").replace("&", "")
-            emo_key = self.CAT_ICON.get(cname)
-            fb = {"Admin": "⚠️", "Chat": "💬", "Unduhan": "📂", "Kreatif": "🎵",
-                  "Anime": "👀", "Info": "⏰", "Riset & Pencarian": "🔍",
-                  "Sistem": "⌨", "Help": "✅"}.get(cname, "📎")
-            txt = [self._ce(emo_key, fb)] if emo_key else []
+        for cname, (_, mods) in ordered:
             btns.append(
                 rp.btn(
-                    txt + [f" {cname} {len(mods)}"],
-                    callback_data=f"help/cat/{key}".encode(),
+                    self._cat_emoji(cname) + [f" {cname} {len(mods)}"],
+                    callback_data=f"help/cat/{self._cat_key(cname)}".encode(),
                     style=_BS.PRIMARY,
                 )
             )
@@ -380,10 +272,10 @@ class Help(Module):
 
         blocks.append(
             rp.buttons(
-                rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
+                rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER),
                 RichMessageButton(
                     text="Channel",
-                    style=_BS.SUCCESS,
+                    style=rp.Style.SUCCESS,
                     url="https://t.me/wass4pbruh",
                 ),
                 align="center",
@@ -393,22 +285,20 @@ class Help(Module):
             blocks.append(rp.para(rp.spoiler(re.sub(r"<[^>]+>", "", quote))))
         return blocks
 
-    def _blocks_by_category(self, quote: str, category: str) -> list:
-        """Halaman kategori: accordion modul di kategori itu + tombol kembali."""
+    # ── Kartu: KATEGORI ───────────────────────────────────────────────────
+
+    def _blocks_category(self, quote: str, category: str) -> list:
         import richpyro as rp
         from pyrogram.enums import ButtonStyle as _BS
 
         groups = self._group_by_category()
-        target, icon, cname_real = None, "", category.title()
-        for cname, (ic, mods) in groups.items():
-            if cname.lower().replace(" ", "-").replace("&", "") == category:
-                target, icon, cname_real = mods, ic, cname
+        target, cname_real = None, category.title()
+        for cname, (_, mods) in groups.items():
+            if self._cat_key(cname) == category:
+                target, cname_real = mods, cname
                 break
         if target is None:
-            target, cname_real = [], category.title()
-
-        emo_key = self.CAT_ICON.get(cname_real)
-        head_emo = self._cat_emoji(mod_name=None, cat_name=cname_real) if emo_key else [self._ce("emo_klip", icon or "📂")]
+            target = []
 
         me = self.client.app.me
         trows = [
@@ -427,7 +317,10 @@ class Help(Module):
         ]
 
         blocks = [
-            rp.heading(head_emo + [" ", rp.bold(f"KATEGORI: {cname_real}")], size=1),
+            rp.heading(
+                self._cat_emoji(cname_real) + [" ", rp.bold(f"KATEGORI: {cname_real}")],
+                size=1,
+            ),
             rp.divider(),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.details(
@@ -442,10 +335,9 @@ class Help(Module):
             short = mod.__class__.__name__.lower()
             if len(name) > 40:
                 name = name[:39] + "…"
-            # Tombol per modul — detail dibuka saat ditekan (bukan accordion)
             btns.append(
                 rp.btn(
-                    self._cat_emoji(short) + [f" {name}"],
+                    self._mod_cat_emoji(short) + [f" {name}"],
                     callback_data=f"help/mod/{short}".encode(),
                     style=_BS.PRIMARY,
                 )
@@ -453,15 +345,18 @@ class Help(Module):
         for i in range(0, len(btns), 2):
             blocks.append(rp.buttons(*btns[i : i + 2], align="center"))
 
-        blocks.append(rp.divider())
         blocks.append(
             rp.buttons(
                 rp.btn(
-                    "Kembali",
-                    callback_data=b"help/cat/back",
+                    [self._ce("emo_up", "«"), " Kembali"],
+                    callback_data=b"help/catpage/0",
                     style=rp.Style.SUCCESS,
                 ),
-                rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER),
+                rp.btn(
+                    [self._ce("emo_gagal", "❌"), " Tutup"],
+                    callback_data=b"0",
+                    style=rp.Style.DANGER,
+                ),
                 align="center",
             )
         )
@@ -469,22 +364,101 @@ class Help(Module):
             blocks.append(rp.para(rp.spoiler(re.sub(r"<[^>]+>", "", quote))))
         return blocks
 
-    async def _answer_rich(
-        self, event: InlineQuery, quote: str, category: str = "", page: int = 0
+    # ── Kartu: DETAIL MODUL ───────────────────────────────────────────────
+
+    def _blocks_module(self, name: str) -> list:
+        import richpyro as rp
+
+        mod = self.client.modules.get(name)
+        if mod is None:
+            for key, m in self.client.modules.items():
+                if key.lower() == name.lower():
+                    mod = m
+                    break
+        mod_name = name if mod else name.lower()
+
+        trows = [[
+            rp.table_cell([self._ce("emo_proses", "⌨"), " ", rp.bold("Perintah")], is_header=True, align="left"),
+            rp.table_cell([self._ce("emo_net", "📋"), " ", rp.bold("Keterangan")], is_header=True, align="left"),
+        ]]
+        if mod:
+            desc = mod.desc
+            if isinstance(desc, dict):
+                for k, v in desc.items():
+                    trows.append([
+                        rp.table_cell(rp.bold(str(k)), align="left"),
+                        rp.table_cell(str(v), align="left"),
+                    ])
+            elif desc:
+                trows.append([
+                    rp.table_cell(rp.bold(mod.cmds or "-"), align="left"),
+                    rp.table_cell(str(desc), align="left"),
+                ])
+            else:
+                trows.append([
+                    rp.table_cell(rp.bold(mod.cmds or "-"), align="left"),
+                    rp.table_cell("-", align="left"),
+                ])
+
+        blocks = [
+            rp.details(
+                self._mod_cat_emoji(mod_name)
+                + [rp.bold(mod.name if mod else name.title())],
+            ),
+            rp.table(trows, bordered=True, striped=True, compact=False),
+            rp.para([self._ce("emo_robot", "🤖"), " zp Selfbot By @zpselfbot"]),
+            rp.buttons(
+                rp.btn(
+                    [self._ce("emo_up", "«"), " Kembali"],
+                    callback_data=b"help/catpage/0",
+                    style=rp.Style.SUCCESS,
+                ),
+                rp.btn(
+                    [self._ce("emo_gagal", "❌"), " Tutup"],
+                    callback_data=b"0",
+                    style=rp.Style.DANGER,
+                ),
+                align="center",
+            ),
+        ]
+        return blocks
+
+    # ── Kartu: INFO ───────────────────────────────────────────────────────
+
+    def _blocks_info(self) -> list:
+        import richpyro as rp
+
+        return [
+            rp.heading([self._ce("emo_profil", "ℹ️"), " ", rp.bold(f"Selfbot v{__version__}")], size=1),
+            rp.divider(),
+            rp.table(
+                [
+                    [rp.table_cell(rp.bold("Pyrogram"), align="left"),
+                     rp.table_cell(pyrogram.__version__, align="center")],
+                    [rp.table_cell(rp.bold("Python"), align="left"),
+                     rp.table_cell(sys.version.split()[0], align="center")],
+                    [rp.table_cell(rp.bold("Modul"), align="left"),
+                     rp.table_cell(str(len(self.client.modules)), align="center")],
+                ],
+                bordered=True, striped=True, compact=False,
+            ),
+            rp.buttons(
+                rp.btn(
+                    [self._ce("emo_up", "«"), " Kembali"],
+                    callback_data=b"help/catpage/0",
+                    style=rp.Style.SUCCESS,
+                ),
+                align="center",
+            ),
+        ]
+
+    # ── Jawab inline query ────────────────────────────────────────────────
+
+    async def _send_result(
+        self, event: InlineQuery, blocks: list, title: str
     ) -> None:
         bot = self.client.bot
-        blocks = self._rich_blocks(quote, page=page, category=category)
-        title = (
-            "Menu Bantuan Selfbot"
-            if not category
-            else f"Bantuan: {category.title()}"
-        )
         rich_raw = await InputRichMessage(blocks=blocks).write(client=bot)
-        markup = None
-        if not category:
-            pass
-        if markup is not None:
-            markup = await markup.write(bot)
         await bot.invoke(
             rawfn.messages.SetInlineBotResults(
                 query_id=int(event.id),
@@ -495,13 +469,62 @@ class Help(Module):
                         title=title,
                         send_message=InputBotInlineMessageRichMessage(
                             rich_message=rich_raw,
-                            reply_markup=markup,
                         ),
                     )
                 ],
                 cache_time=0,
             )
         )
+
+    async def _answer_menu(self, event: InlineQuery, quote: str, page: int = 0) -> None:
+        await self._send_result(event, self._blocks_menu(quote, page), "Menu Bantuan Selfbot")
+
+    async def _answer_category(self, event: InlineQuery, quote: str, category: str) -> None:
+        await self._send_result(event, self._blocks_category(quote, category), f"Bantuan: {category.title()}")
+
+    async def _answer_module(self, event: InlineQuery, name: str) -> None:
+        await self._send_result(event, self._blocks_module(name), f"Modul: {name}")
+
+    async def _answer_info(self, event: InlineQuery) -> None:
+        await self._send_result(event, self._blocks_info(), "Info Selfbot")
+
+    # ── Navigasi (callback) ───────────────────────────────────────────────
+
+    async def _is_private_chat(self, event: CallbackQuery) -> bool:
+        """True kalau kartu inline-nya ada di chat pribadi.
+
+        Edit inline message hanya mempertahankan custom emoji di chat
+        pribadi (bug Telegram: di grup emoji di-downgrade ke unicode,
+        lihat tdlib/telegram-bot-api#880).
+        """
+        try:
+            cid, mid = self.ids(event.inline_message_id)
+            app = self.client.app
+            if app is None:
+                return False
+            msgs = await app.get_messages(cid, mid)
+            if msgs and getattr(msgs.chat, "type", None) is not None:
+                return str(msgs.chat.type).endswith("PRIVATE") or msgs.chat.type == 1
+        except Exception:
+            pass
+        return False
+
+    async def _navigate_query(self, event: CallbackQuery, query: str) -> None:
+        """Navigasi dgn query inline: edit (private) / resend+delete (grup)."""
+        if await self._is_private_chat(event):
+            if query == "help/info":
+                blocks = self._blocks_info()
+            elif query.startswith("help/cat/"):
+                cat = query.split("/", 2)[2]
+                blocks = self._blocks_category(await self._get_quote(), cat)
+            elif query.startswith("help/mod/"):
+                blocks = self._blocks_module(query.split("/", 2)[2])
+            else:
+                blocks = self._blocks_menu(await self._get_quote())
+            rich_raw = await InputRichMessage(blocks=blocks).write(client=self.client.bot)
+            await self._edit_inline_rich(event, rich_raw, None)
+        else:
+            await self._resend_inline(event, query)
 
     @handler(filters.regex(pattern), 4)
     async def on_inline_callback(self, event: CallbackQuery) -> None:
@@ -514,67 +537,22 @@ class Help(Module):
             await event.answer()
             try:
                 if act == "info":
-                    await event.answer()
-                    with contextlib.suppress(Exception):
-                        import pyrogram as _pg
-                        await self._edit_inline_rich(
-                            event,
-                            await InputRichMessage(
-                                blocks=[
-                                    InputRichBlockParagraph(
-                                        text=RichTextBold(f"ℹSelfbot v{__version__}")
-                                    ),
-                                    InputRichBlockParagraph(
-                                        text=(
-                                            f"Pyrogram {_pg.__version__} · "
-                                            f"Python {sys.version.split()[0]} · "
-                                            f"{len(self.client.modules)} Modul · "
-                                            f"{len(self.ikbs)} Halaman"
-                                        )
-                                    ),
-                                ]
-                            ).write(client=self.client.bot),
-                            None,
-                        )
-                    return
-                if act == "mod":
-                    await self._resend_inline(event, f"help/mod/{val}")
-                    return
-                if act == "catpage":
-                    quote = await self._get_quote()
-                    rich_raw = await InputRichMessage(
-                        blocks=self._rich_blocks(quote)
-                    ).write(client=self.client.bot)
-                    await self._edit_inline_rich(event, rich_raw, None)
-                    return
-                if act == "cat":
-                    if val == "back":
-                        # Kembali ke index kategori
-                        quote = await self._get_quote()
-                        rich_raw = await InputRichMessage(
-                            blocks=self._rich_blocks(quote)
-                        ).write(client=self.client.bot)
-                        await self._edit_inline_rich(event, rich_raw, None)
-                        return
-                    # Buka halaman kategori
-                    quote = await self._get_quote()
-                    rich_raw = await InputRichMessage(
-                        blocks=self._rich_blocks(quote, category=val)
-                    ).write(client=self.client.bot)
-                    await self._edit_inline_rich(event, rich_raw, None)
-                    return
-                page = int(val)
-                quote = await self._get_quote()
-                rich_raw = await InputRichMessage(
-                    blocks=self._rich_blocks(quote, page)
-                ).write(client=self.client.bot)
-                await self._edit_inline_rich(event, rich_raw, None)
+                    await self._navigate_query(event, "help/info")
+                elif act == "mod":
+                    await self._navigate_query(event, f"help/mod/{val}")
+                elif act == "cat" and val != "back":
+                    await self._navigate_query(event, f"help/cat/{val}")
+                elif act in ("cat", "catpage"):
+                    await self._navigate_query(event, "help")
+                elif act == "page":
+                    await self._navigate_query(event, f"help/page/{val}")
                 return
             except Exception as e:
                 with contextlib.suppress(Exception):
                     self.logger.warning(f"help rich callback failed: {e!r}")
             return
 
+        # Jalur legacy (markup keyboard biasa)
         act, val = pattern.match(event.data).groups()
         if act == "info":
             await event.answer(
@@ -611,69 +589,10 @@ class Help(Module):
             event, header, reply_markup=self.ikm(self.build(int(val)))
         )
 
-    def _mod_rich_blocks(self, name: str) -> list:
-        import richpyro as _rp
-
-        mod = self.client.modules.get(name)
-        if mod is None:
-            for key, m in self.client.modules.items():
-                if key.lower() == name.lower():
-                    mod = m
-                    break
-        mod_key = name if mod else name.lower()
-        emo = self._cat_emoji(mod_key)
-        blocks = [
-            _rp.details(
-                emo + [_rp.bold(mod.name if mod else name.title())],
-            ),
-        ]
-        if mod:
-            trows = [[
-                _rp.table_cell([self._ce("emo_proses", "⌨"), " ", _rp.bold("Perintah")], is_header=True, align="left"),
-                _rp.table_cell([self._ce("emo_net", "📋"), " ", _rp.bold("Keterangan")], is_header=True, align="left"),
-            ]]
-            desc = mod.desc
-            if isinstance(desc, dict):
-                for k, v in desc.items():
-                    trows.append([
-                        _rp.table_cell(_rp.bold(str(k)), align="left"),
-                        _rp.table_cell(str(v), align="left"),
-                    ])
-            elif desc:
-                trows.append([
-                    _rp.table_cell(_rp.bold(mod.cmds or "-"), align="left"),
-                    _rp.table_cell(str(desc), align="left"),
-                ])
-            else:
-                trows.append([
-                    _rp.table_cell(_rp.bold(mod.cmds or "-"), align="left"),
-                    _rp.table_cell("-", align="left"),
-                ])
-            blocks.append(
-                _rp.table(trows, bordered=True, striped=True, compact=False)
-            )
-            blocks.append(
-                _rp.para([self._ce("emo_robot", "🤖"), f" zp Selfbot By @zpselfbot"])
-            )
-
-        blocks.append(
-            _rp.buttons(
-                _rp.btn(
-                    "Kembali",
-                    callback_data=b"help/catpage/0",
-                    style=_rp.Style.DANGER,
-                ),
-                align="center",
-            )
-        )
-        return blocks
+    # ── Transport ─────────────────────────────────────────────────────────
 
     async def _resend_inline(self, event: CallbackQuery, query: str) -> None:
-        """Kirimi kartu BARU via inline (emoji custom utuh) + hapus pesan lama.
-
-        Edit inline message memotong custom emoji (Telegram strip diam-diam),
-        jadi navigasi help pakai kirim baru + delete, bukan edit.
-        """
+        """Kirim kartu BARU via inline + hapus pesan lama (jalur grup)."""
         app = self.client.app
         if app is None:
             raise RuntimeError("app client tidak tersedia")
@@ -689,13 +608,7 @@ class Help(Module):
         from pyrogram.utils import unpack_inline_message_id
 
         inline_id = unpack_inline_message_id(event.inline_message_id)
-        # markup bisa InlineKeyboardMarkup (biasa) atau blok rich — rich TIDAK
-        # boleh di-.write(), langsung diteruskan ke rich_message utama
-        if isinstance(markup, InputRichBlockButtons):
-            markup_raw = None
-            rich.blocks.append(markup)
-        else:
-            markup_raw = await markup.write(self.client.bot) if markup else None
+        markup_raw = await markup.write(self.client.bot) if markup else None
         await self.client.bot.invoke(
             rawfn.messages.EditInlineBotMessage(
                 id=inline_id,
@@ -703,6 +616,8 @@ class Help(Module):
                 reply_markup=markup_raw,
             )
         )
+
+    # ── Legacy HTML (fallback & jalur lama) ───────────────────────────────
 
     def _build_header(self, quote: str = "") -> str:
         header = (
