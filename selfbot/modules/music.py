@@ -628,7 +628,7 @@ class Music(Module):
                      rp.table_cell(dur_txt, align="left")],
                     [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
                      rp.table_cell(author, align="left")],
-                    [rp.table_cell("Mode", align="left"),
+                    [rp.table_cell([ce("emo_mode", "⚙️"), " Mode"], align="left"),
                      rp.table_cell("Video" if is_video else "Audio", align="left")],
                 ]
                 blocks = [
@@ -858,7 +858,7 @@ class Music(Module):
                  rp.table_cell(dur_txt, align="left")],
                 [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
                  rp.table_cell(info.get("author", "-"), align="left")],
-                [rp.table_cell("Mode", align="left"),
+                [rp.table_cell([ce("emo_mode", "⚙️"), " Mode"], align="left"),
                  rp.table_cell("Video" if is_video else "Audio", align="left")],
                 [rp.table_cell([ce("emo_klip", "📚"), " Queue"], align="left"),
                  rp.table_cell(str(len(self.queue)), align="left")],
