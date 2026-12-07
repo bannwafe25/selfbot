@@ -363,7 +363,7 @@ class Help(Module):
         blocks.append(
             rp.buttons(
                 rp.btn(
-                    [self._ce("emo_up", "«"), " Kembali"],
+                    "Kembali",
                     callback_data=b"help/cat/back",
                     style=rp.Style.SUCCESS,
                 ),
