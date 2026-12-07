@@ -567,48 +567,56 @@ class Help(Module):
         )
 
     def _mod_rich_blocks(self, name: str) -> list:
+        import richpyro as _rp
+
         mod = self.client.modules.get(name)
         if mod is None:
             for key, m in self.client.modules.items():
                 if key.lower() == name.lower():
                     mod = m
                     break
+        mod_key = name if mod else name.lower()
+        emo = self._cat_emoji(mod_key)
         blocks = [
-            InputRichBlockParagraph(
-                text=RichTextBold(mod.name if mod else name.title())
+            _rp.details(
+                emo + [_rp.bold(mod.name if mod else name.title())],
             ),
         ]
         if mod:
-            blocks.append(
-                InputRichBlockPreformatted(
-                    text=RichTextCopyable(mod.cmds), language="bash"
-                )
-            )
+            trows = [[
+                _rp.table_cell([self._ce("emo_proses", "⌨"), " ", _rp.bold("Perintah")], is_header=True, align="left"),
+                _rp.table_cell([self._ce("emo_net", "📋"), " ", _rp.bold("Keterangan")], is_header=True, align="left"),
+            ]]
             desc = mod.desc
             if isinstance(desc, dict):
-                rows = [
-                    [
-                        RichBlockTableCell(text=RichTextBold(str(k))),
-                        RichBlockTableCell(text=str(v)),
-                    ]
-                    for k, v in desc.items()
-                ]
-                if rows:
-                    blocks.append(
-                        InputRichBlockTable(
-                            rows, is_bordered=True, is_striped=True, is_compact=False
-                        )
-                    )
+                for k, v in desc.items():
+                    trows.append([
+                        _rp.table_cell(_rp.bold(str(k)), align="left"),
+                        _rp.table_cell(str(v), align="left"),
+                    ])
             elif desc:
-                blocks.append(InputRichBlockParagraph(text=str(desc)))
+                trows.append([
+                    _rp.table_cell(_rp.bold(mod.cmds or "-"), align="left"),
+                    _rp.table_cell(str(desc), align="left"),
+                ])
+            else:
+                trows.append([
+                    _rp.table_cell(_rp.bold(mod.cmds or "-"), align="left"),
+                    _rp.table_cell("-", align="left"),
+                ])
+            blocks.append(
+                _rp.table(trows, bordered=True, striped=True, compact=False)
+            )
+            blocks.append(
+                _rp.para([self._ce("emo_robot", "🤖"), f" zp Selfbot By @zpselfbot"])
+            )
 
-        import richpyro as _rp
         blocks.append(
             _rp.buttons(
                 _rp.btn(
                     "Kembali",
                     callback_data=b"help/catpage/0",
-                    style=_rp.Style.SUCCESS,
+                    style=_rp.Style.DANGER,
                 ),
                 align="center",
             )
