@@ -98,14 +98,32 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     )
     cookie_file = os.path.expanduser("~/apps/selfbot/cookies.txt")
     cookie_args = ["--cookies", cookie_file] if os.path.exists(cookie_file) else ["--no-cookies"]
-    cmd = [
-        ytdlp, *cookie_args, "-f", fmt, "--no-playlist", "--geo-bypass",
-        "--no-warnings", "--quiet", "-o", dest,
-        f"https://www.youtube.com/watch?v={video_id}",
+    # 403 googlevideo intermiten: tiap attempt pakai client beda
+    # (PO token otomatis dari bgutil-pot service di 127.0.0.1:4416)
+    client_sets = [
+        [],  # default yt-dlp (tv ladder)
+        ["--extractor-args", "youtube:player_client=mweb,web"],
+        ["--extractor-args", "youtube:player_client=tv_samsung"],
     ]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=env)
-    if not os.path.exists(dest) or os.path.getsize(dest) < 10000:
-        raise RuntimeError(f"yt-dlp gagal: {(r.stderr or r.stdout or 'kosong')[-150:]}")
+    last_err = None
+    for extra in client_sets:
+        cmd = [
+            ytdlp, *cookie_args, "-f", fmt, "--no-playlist", "--geo-bypass",
+            "--no-warnings", "--quiet", "-o", dest,
+            *extra,
+            f"https://www.youtube.com/watch?v={video_id}",
+        ]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=env)
+        except subprocess.TimeoutExpired as e:
+            last_err = e
+            continue
+        if os.path.exists(dest) and os.path.getsize(dest) >= 10000:
+            return
+        last_err = RuntimeError(f"yt-dlp gagal: {(r.stderr or r.stdout or 'kosong')[-150:]}")
+        if "unavailable" in str(last_err).lower() or "Sign in" in str(last_err):
+            raise last_err  # video mati / bot-check: retry gak ngebantu
+    raise last_err or RuntimeError("yt-dlp gagal")
 
 
 def _musicapi_download_sync(video_id: str, dest: str, video: bool) -> None:
