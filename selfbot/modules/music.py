@@ -322,36 +322,6 @@ class Music(Module):
     # PyTgCalls milik ASSISTANT
     # ------------------------------------------------------
 
-    def _thumb_path(self, vid: str) -> str | None:
-        """Unduh thumbnail YouTube ke /tmp (cache), return path atau None."""
-        if not vid:
-            return None
-        path = f"/tmp/mthumb_{vid}.jpg"
-        if os.path.isfile(path) and os.path.getsize(path) > 3000:
-            return path
-        try:
-            import urllib.request
-            for name in ("mqdefault", "hqdefault"):
-                try:
-                    urllib.request.urlretrieve(
-                        f"https://i.ytimg.com/vi/{vid}/{name}.jpg", path)
-                    if os.path.getsize(path) > 3000:
-                        # Resize ke 320px lebar biar thumbnail kecil
-                        try:
-                            from PIL import Image
-                            im = Image.open(path)
-                            w = 320
-                            h = int(im.height * w / im.width)
-                            im.resize((w, h)).convert("RGB").save(path, "JPEG", quality=85)
-                        except Exception:
-                            pass
-                        return path
-                except Exception:
-                    continue
-        except Exception:
-            pass
-        return None
-
     async def _get_call(self):
         if getattr(self.client, "assistant", None) is None:
             raise RuntimeError("Session assistant belum tersedia.")
@@ -749,9 +719,6 @@ class Music(Module):
     # ------------------------------------------------------
     # Queue & kontrol
     # ------------------------------------------------------
-
-    def _now(self) -> dict | None:
-        return self.queue[0] if self.queue else None
 
     async def _do_skip(self, event) -> None:
         if not self.queue:

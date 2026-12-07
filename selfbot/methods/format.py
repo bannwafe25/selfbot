@@ -339,20 +339,6 @@ class Format:
 
         return "-"
 
-    def fmtexc(self) -> str:
-        exc = traceback.TracebackException(*sys.exc_info())
-        fmt = exc.exc_type.__name__
-        if exc._str:
-            fmt += f":\n  {exc._str}"
-
-        ftb = traceback.format_list(
-            f for f in exc.stack if "/site-packages/" in f.filename
-        )
-        if ftb:
-            fmt += f"\n\nTraceback:\n{''.join(ftb)}"
-
-        return fmt
-
     def fmthelp(self, data: object) -> str:
         if isinstance(data, dict):
             res = [
