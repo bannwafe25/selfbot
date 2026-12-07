@@ -230,8 +230,25 @@ class Format:
 
             trows = [[rp.table_cell([_ce("emo_speed", "📊"), " ", rp.bold("Metrik")], is_header=True, align="left"),
                       rp.table_cell([_ce("emo_net", "📢"), " ", rp.bold("Detail Hasil")], is_header=True, align="center")]]
+            # emoji per nama metrik (berlaku buat semua module yang pake send_rich)
+            _KEY_EMO = {
+                "Status": ("emo_sukses", "✅"), "Versi": ("emo_proses", "⌨"),
+                "Uptime": ("emo_uptime", "⌛"), "Mute": ("emo_mute", "🔈"),
+                "Mode": ("emo_mode", "⚙️"), "Title": ("emo_klip", "🎵"),
+                "Judul": ("emo_klip", "🎵"), "Duration": ("emo_uptime", "⌛"),
+                "Durasi": ("emo_uptime", "⌛"), "Channel": ("emo_net", "🌐"),
+                "Kanal": ("emo_net", "🌐"), "Ping": ("emo_speed", "📊"),
+                "Posisi": ("emo_speed", "📊"), "Chat": ("emo_msg", "💬"),
+                "Owner": ("emo_owner", "💎"), "Pengguna": ("emo_profil", "🥸"),
+                "Total Plugin": ("emo_speed", "📊"), "Plugin": ("emo_speed", "📊"),
+                "Kategori": ("emo_klip", "📂"), "Prefix": ("emo_proses", "✏️"),
+                "Paket": ("emo_owner", "💎"), "Waktu Proses": ("emo_uptime", "⌛"),
+                "ID Chat": ("emo_warn", "🆔"), "Detail": ("emo_net", "🔍"),
+                "Informasi": ("emo_klip", "📂"), "Metrik": ("emo_speed", "📊"),
+            }
             for k, v in rows:
-                trows.append([rp.table_cell(str(k), align="left"),
+                emo_key, emo_fb = _KEY_EMO.get(str(k), ("emo_speed", "📍"))
+                trows.append([rp.table_cell([_ce(emo_key, emo_fb), f" {k}"], align="left"),
                               rp.table_cell(str(v), align="center")])
 
             blocks = [
