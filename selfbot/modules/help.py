@@ -117,6 +117,25 @@ class Help(Module):
         icon, cname = cls.CATEGORY.get(key, ("", "Lainnya"))
         return (icon, cname)
 
+    CAT_ICON = {
+        "Admin": "emo_warn",
+        "Chat": "emo_msg",
+        "Unduhan": "emo_down",
+        "Kreatif": "emo_klip",
+        "Anime": "emo_robot",
+        "Info": "emo_uptime",
+        "Riset & Pencarian": "emo_net",
+        "Sistem": "emo_proses",
+        "Help": "emo_sukses",
+    }
+
+    def _btn_icon(cls, mod_name: str):
+        from selfbot.emo_prem import CUSTOM_EMOJI_IDS
+
+        cat = cls.CATEGORY.get(mod_name, ("", "Lainnya"))[1]
+        cid = CUSTOM_EMOJI_IDS.get(cls.CAT_ICON.get(cat, ""))
+        return str(cid) if cid else None
+
     async def on_started(self) -> None:
         mods, page = [mod for mod in self.client.modules.values()], []
         for i, mod in enumerate(mods):
@@ -127,7 +146,11 @@ class Help(Module):
                 f"\n{' ' * 4}<code>{html.escape(mod.cmds)}</code>"
                 f"\n\n{self.fmthelp(mod.desc)}"
             )
-            page.append((mod.__class__.__name__, "data", f"help/mod/{name}".encode(), "B"))
+            icon = self._btn_icon(name)
+            btn = (mod.__class__.__name__, "data", f"help/mod/{name}".encode(), "B")
+            if icon:
+                btn = (*btn, icon)
+            page.append(btn)
             if len(page) == 4:
                 self.ikbs.append([page[i : i + 2] for i in range(0, 4, 2)])
                 page = []
@@ -588,16 +611,18 @@ class Help(Module):
         return ""
 
     def build(self, page: int = 0) -> list:
+        from selfbot.emo_prem import CUSTOM_EMOJI_IDS
+
         idx = max(0, min(page, len(self.ikbs) - 1))
         ikb = self.ikbs[idx][:]
-        ikb.append([("ℹInfo", "data", b"help/info")])
+        ikb.append([("ℹInfo", "data", b"help/info", "B", str(CUSTOM_EMOJI_IDS["emo_net"]))])
         nav = []
         if idx > 0:
-            nav.append((f"« ({idx})", "data", f"help/page/{idx - 1}".encode(), "G"))
+            nav.append((f"« ({idx})", "data", f"help/page/{idx - 1}".encode(), "G", str(CUSTOM_EMOJI_IDS["emo_up"])))
 
-        nav.append(("Tutup", "data", b"0"))
+        nav.append(("Tutup", "data", b"0", "R", str(CUSTOM_EMOJI_IDS["emo_gagal"])))
         if idx < len(self.ikbs) - 1:
-            nav.append((f"({idx + 2}) »", "data", f"help/page/{idx + 1}".encode(), "G"))
+            nav.append((f"({idx + 2}) »", "data", f"help/page/{idx + 1}".encode(), "G", str(CUSTOM_EMOJI_IDS["emo_down"])))
 
         ikb.append(nav)
         return ikb

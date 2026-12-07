@@ -7,7 +7,7 @@ Set: NewsEmoji (t.me/addemoji/NewsEmoji).
 """
 
 CUSTOM_EMOJI_IDS = {
-    "emo_ping": 5456140674028019486,    # ⚡️
+    "emo_ping": 5258330865674494479,    # ⚡️
     "emo_msg": 5443038326535759644,     # 💬
     "emo_proses": 5395444784611480792,  # ✏️
     "emo_sukses": 5206607081334906820,  # ✔️
