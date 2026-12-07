@@ -191,6 +191,20 @@ class Help(Module):
     @handler(filters.regex(pattern), 2)
     async def on_inline_query(self, event: InlineQuery) -> None:
         parts = event.query.split("/")
+        # help/page/<n> -> index kategori halaman n
+        if len(parts) == 3 and parts[1] == "page":
+            quote = await self._get_quote()
+            try:
+                await self._answer_rich(event, quote, page=int(parts[2]))
+                return
+            except Exception as e:
+                with contextlib.suppress(Exception):
+                    import traceback as _tb
+
+                    self.logger.warning(
+                        f"help page rich failed: {e!r}\n{_tb.format_exc()}"
+                    )
+            return
         # help/cat/<nama_kategori> -> daftar modul di kategori itu
         if len(parts) == 3 and parts[1] == "cat":
             cat_key = parts[2].strip().lower()
@@ -401,10 +415,10 @@ class Help(Module):
         return blocks
 
     async def _answer_rich(
-        self, event: InlineQuery, quote: str, category: str = ""
+        self, event: InlineQuery, quote: str, category: str = "", page: int = 0
     ) -> None:
         bot = self.client.bot
-        blocks = self._rich_blocks(quote, category=category)
+        blocks = self._rich_blocks(quote, page=page, category=category)
         title = (
             "Menu Bantuan Selfbot"
             if not category
@@ -476,34 +490,18 @@ class Help(Module):
                     await self._edit_inline_rich(event, rich_raw, None)
                     return
                 if act == "catpage":
-                    quote = await self._get_quote()
-                    rich_raw = await InputRichMessage(
-                        blocks=self._blocks_category_index(quote, int(val))
-                    ).write(client=self.client.bot)
-                    await self._edit_inline_rich(event, rich_raw, None)
+                    await self._resend_inline(event, "help")
                     return
                 if act == "cat":
                     if val == "back":
                         # Kembali ke index kategori
-                        quote = await self._get_quote()
-                        rich_raw = await InputRichMessage(
-                            blocks=self._rich_blocks(quote)
-                        ).write(client=self.client.bot)
-                        await self._edit_inline_rich(event, rich_raw, None)
+                        await self._resend_inline(event, "help")
                         return
                     # Buka halaman kategori
-                    quote = await self._get_quote()
-                    rich_raw = await InputRichMessage(
-                        blocks=self._rich_blocks(quote, category=val)
-                    ).write(client=self.client.bot)
-                    await self._edit_inline_rich(event, rich_raw, None)
+                    await self._resend_inline(event, f"help/cat/{val}")
                     return
                 page = int(val)
-                quote = await self._get_quote()
-                rich_raw = await InputRichMessage(
-                    blocks=self._rich_blocks(quote, page)
-                ).write(client=self.client.bot)
-                await self._edit_inline_rich(event, rich_raw, None)
+                await self._resend_inline(event, f"help/page/{page}")
                 return
             except Exception as e:
                 with contextlib.suppress(Exception):
@@ -582,6 +580,23 @@ class Help(Module):
             elif desc:
                 blocks.append(InputRichBlockParagraph(text=str(desc)))
         return blocks
+
+    async def _resend_inline(self, event: CallbackQuery, query: str) -> None:
+        """Kirimi kartu BARU via inline (emoji custom utuh) + hapus pesan lama.
+
+        Edit inline message memotong custom emoji (Telegram strip diam-diam),
+        jadi navigasi help pakai kirim baru + delete, bukan edit.
+        """
+        app = self.client.app
+        if app is None:
+            raise RuntimeError("app client tidak tersedia")
+        bot_id = self.client.bot.me.id
+        res = await app.get_inline_bot_results(bot_id, query)
+        if not res.results:
+            raise RuntimeError(f"inline results kosong utk query={query!r}")
+        cid, mid = self.ids(event.inline_message_id)
+        await app.send_inline_bot_result(cid, res.query_id, res.results[0].id)
+        await app.delete_messages(cid, mid)
 
     async def _edit_inline_rich(self, event: CallbackQuery, rich, markup=None) -> None:
         from pyrogram.utils import unpack_inline_message_id
