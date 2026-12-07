@@ -317,8 +317,18 @@ class Help(Module):
         if target is None:
             target, cname_real = [], category.title()
 
+        # emoji kategori (NewsEmoji) sesuai fungsinya — bukan emo_klip semua
+        _cat_emo = {
+            "Admin": ("emo_warn", "⚠️"), "Chat": ("emo_msg", "💬"),
+            "Unduhan": ("emo_down", "📂"), "Kreatif": ("emo_klip", "🎵"),
+            "Anime": ("emo_robot", "👀"), "Info": ("emo_uptime", "⏰"),
+            "Riset & Pencarian": ("emo_net", "🔍"), "Sistem": ("emo_proses", "⌨"),
+            "Help": ("emo_sukses", "✅"),
+        }
+        emo_key, emo_fb = _cat_emo.get(cname_real, ("emo_klip", "📂"))
+        head_emo = self._ce(emo_key, emo_fb)
         blocks = [
-            rp.heading([self._ce("emo_klip", icon or "📂"), " ", rp.bold(cname_real)], size=1),
+            rp.heading([head_emo, " ", rp.bold(cname_real)], size=1),
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
 
