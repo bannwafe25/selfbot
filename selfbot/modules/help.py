@@ -301,9 +301,36 @@ class Help(Module):
             ),
         ]
 
-        # Grid tombol kategori pindah ke reply_markup (lihat _answer_rich)
-        # supaya bisa icon custom emoji (RichButtonStyle layer 229 gak punya icon).
+        # Grid tombol kategori di kartu rich — custom emoji langsung di teks tombol
+        btns = []
+        for cname, (icon, mods) in ordered:
+            key = cname.lower().replace(" ", "-").replace("&", "")
+            emo_key = self.CAT_ICON.get(cname)
+            fb = {"Admin": "⚠️", "Chat": "💬", "Unduhan": "📂", "Kreatif": "🎵",
+                  "Anime": "👀", "Info": "⏰", "Riset & Pencarian": "🔍",
+                  "Sistem": "⌨", "Help": "✅"}.get(cname, "📎")
+            txt = [self._ce(emo_key, fb)] if emo_key else []
+            btns.append(
+                rp.btn(
+                    txt + [f" {cname} {len(mods)}"],
+                    callback_data=f"help/cat/{key}".encode(),
+                    style=_BS.PRIMARY,
+                )
+            )
+        for i in range(0, len(btns), 3):
+            blocks.append(rp.buttons(*btns[i : i + 3], align="center"))
 
+        blocks.append(
+            rp.buttons(
+                rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
+                RichMessageButton(
+                    text="Channel",
+                    style=_BS.SUCCESS,
+                    url="https://t.me/wass4pbruh",
+                ),
+                align="center",
+            )
+        )
         if quote:
             blocks.append(rp.para(rp.spoiler(re.sub(r"<[^>]+>", "", quote))))
         return blocks
@@ -375,24 +402,9 @@ class Help(Module):
         rich_raw = await InputRichMessage(blocks=blocks).write(client=bot)
         markup = None
         if not category:
-            # Tombol kategori pakai reply_markup biasa biar bisa icon custom emoji
-            # (RichButtonStyle layer 229 gak punya field icon).
-            groups = self._group_by_category()
-            rows, row = [], []
-            for cname, (icon, mods) in groups.items():
-                key = cname.lower().replace(" ", "-").replace("&", "")
-                cid = self._btn_icon_key(cname)
-                btn = [f"{cname} {len(mods)}", "data", f"help/cat/{key}".encode(), "B"]
-                if cid:
-                    btn.append(str(cid))
-                row.append(tuple(btn))
-                if len(row) == 3:
-                    rows.append(row)
-                    row = []
-            if row:
-                rows.append(row)
-            rows.append([("Tutup", "data", b"0")])
-            markup = await self.ikm(rows).write(bot)
+            pass
+        if markup is not None:
+            markup = await markup.write(bot)
         await bot.invoke(
             rawfn.messages.SetInlineBotResults(
                 query_id=int(event.id),
