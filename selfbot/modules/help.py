@@ -275,13 +275,20 @@ class Help(Module):
             ),
         ]
 
-        # Grid tombol kategori: 3 per baris
+        # Grid tombol kategori: 3 per baris — emoji custom di teks tombol
         btns = []
         for cname, (icon, mods) in ordered:
             key = cname.lower().replace(" ", "-").replace("&", "")
+            emo_key, emo_fb = {
+                "Admin": ("emo_warn", "⚠️"), "Chat": ("emo_msg", "💬"),
+                "Unduhan": ("emo_down", "📂"), "Kreatif": ("emo_klip", "🎵"),
+                "Anime": ("emo_robot", "👀"), "Info": ("emo_uptime", "⏰"),
+                "Riset & Pencarian": ("emo_net", "🔍"), "Sistem": ("emo_proses", "⌨"),
+                "Help": ("emo_sukses", "✅"),
+            }.get(cname, ("emo_klip", "📎"))
             btns.append(
                 rp.btn(
-                    f"{cname} {icon}".strip() + f" {len(mods)}",
+                    [self._ce(emo_key, emo_fb), f" {cname} {len(mods)}"],
                     callback_data=f"help/cat/{key}".encode(),
                     style=_BS.PRIMARY,
                 )
