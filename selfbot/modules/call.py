@@ -131,8 +131,12 @@ class Call(Module):
             plain = re.sub(r"<[^>]+>", "", line or "").strip()
             if plain and ":" in plain:
                 k, v = plain.split(":", 1)
+                k = k.strip()
+                emo = {
+                    "Mute": ce("emo_mute", "🔈"),
+                }.get(k, "")
                 trows.append([
-                    rp.table_cell(k.strip(), align="left"),
+                    rp.table_cell([emo, f" {k}"] if emo else [rp.bold(k)], align="left"),
                     rp.table_cell(v.strip(), align="center"),
                 ])
         trows.append([
