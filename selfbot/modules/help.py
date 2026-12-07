@@ -392,7 +392,7 @@ class Help(Module):
             if row:
                 rows.append(row)
             rows.append([("Tutup", "data", b"0")])
-            markup = self.ikm(rows)
+            markup = await self.ikm(rows).write(bot)
         await bot.invoke(
             rawfn.messages.SetInlineBotResults(
                 query_id=int(event.id),
