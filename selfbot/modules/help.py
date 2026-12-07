@@ -380,25 +380,22 @@ class Help(Module):
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
 
+        btns = []
         for mod in sorted(target, key=lambda x: str(x.name)):
             name = mod.name or "?"
+            short = mod.__class__.__name__.lower()
             if len(name) > 40:
                 name = name[:39] + "…"
-            trows = [[
-                rp.table_cell(rp.bold("Perintah"), is_header=True, align="left"),
-                rp.table_cell(rp.bold("Keterangan"), is_header=True, align="left"),
-            ]]
-            desc = getattr(mod, "desc", None)
-            cmds_raw = (getattr(mod, "cmds", "") or "").strip()
-            if isinstance(desc, dict) and desc:
-                for k, v in desc.items():
-                    trows.append([rp.table_cell(str(k), align="left"), rp.table_cell(str(v), align="left")])
-            elif cmds_raw:
-                trows.append([rp.table_cell(cmds_raw, align="left"), rp.table_cell("-", align="left")])
-            else:
-                trows.append([rp.table_cell("-", align="left"), rp.table_cell("-", align="left")])
-            summary = self._cat_emoji(mod.__class__.__name__.lower()) + [rp.bold(name)]
-            blocks.append(rp.details(summary, rp.table(trows, bordered=True)))
+            # Tombol per modul — detail dibuka saat ditekan (bukan accordion)
+            btns.append(
+                rp.btn(
+                    self._cat_emoji(short) + [f" {name}"],
+                    callback_data=f"help/mod/{short}".encode(),
+                    style=_BS.PRIMARY,
+                )
+            )
+        for i in range(0, len(btns), 2):
+            blocks.append(rp.buttons(*btns[i : i + 2], align="center"))
 
         blocks.append(rp.divider())
         blocks.append(
