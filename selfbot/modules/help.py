@@ -371,17 +371,24 @@ class Help(Module):
             else:
                 trows.append([rp.table_cell("-", align="left"), rp.table_cell("-", align="left")])
             summary = rp.bold(name)
+            emo_key = self.CAT_ICON.get(self.CATEGORY.get(mod.__class__.__name__.lower(), ("", ""))[1])
+            if emo_key:
+                summary = rp.custom_emoji(str(__import__("selfbot.emo_prem", fromlist=["CUSTOM_EMOJI_IDS"]).CUSTOM_EMOJI_IDS[emo_key]), "•") + summary
             blocks.append(rp.details(summary, rp.table(trows, bordered=True)))
 
         blocks.append(rp.divider())
         blocks.append(
             rp.buttons(
                 rp.btn(
-                    "Kembali",
+                    [self._ce("emo_up", "«"), " Kembali"],
                     callback_data=b"help/cat/back",
                     style=rp.Style.SUCCESS,
                 ),
-                rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER),
+                rp.btn(
+                    [self._ce("emo_gagal", "❌"), " Tutup"],
+                    callback_data=b"0",
+                    style=rp.Style.DANGER,
+                ),
                 align="center",
             )
         )
