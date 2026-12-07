@@ -300,7 +300,7 @@ class Help(Module):
             rp.buttons(
                 rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
                 RichMessageButton(
-                    text="Channel",
+                    text="🌐 Channel",
                     style=_BS.SUCCESS,
                     url="https://t.me/wass4pbruh",
                 ),
@@ -363,7 +363,7 @@ class Help(Module):
         blocks.append(
             rp.buttons(
                 rp.btn(
-                    "Kembali",
+                    [self._ce("emo_up", "«"), " Kembali"],
                     callback_data=b"help/cat/back",
                     style=rp.Style.SUCCESS,
                 ),
