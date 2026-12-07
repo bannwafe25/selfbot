@@ -203,8 +203,8 @@ class Telegram(abc.ABC):
             if kv and kv.get("value"):
                 self.assistant = Client(
                     name="assistant",
-                    api_id=31019298,
-                    api_hash="f80a208b8cd4709c30c26ceacae9e1be",
+                    api_id=30210334,
+                    api_hash="df2087051573c44fa5e0aea6ca4d7937",
                     app_version="2.2 K",
                     device_model="Chrome 143",
                     workdir="./selfbot/",
@@ -324,8 +324,8 @@ class Telegram(abc.ABC):
     def build(self, name: str, updates: tuple = (), *args, **kwargs) -> Client:
         client = Client(
             name=name,
-            api_id=31019298,
-            api_hash="f80a208b8cd4709c30c26ceacae9e1be",
+            api_id=36794114,
+            api_hash="dd9955a94f1fa9a7a7b39f461e638774",
             app_version="2.2 K",
             device_model="Chrome 143",
             workdir="./selfbot/",
