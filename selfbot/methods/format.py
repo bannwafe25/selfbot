@@ -250,7 +250,8 @@ class Format:
                 "Informasi": ("emo_klip", "📂"), "Metrik": ("emo_speed", "📊"),
             }
             for k, v in rows:
-                emo_key, emo_fb = _KEY_EMO.get(str(k), ("emo_speed", "📍"))
+                k = str(k).strip()
+                emo_key, emo_fb = _KEY_EMO.get(k, ("emo_speed", "📍"))
                 trows.append([rp.table_cell([_ce(emo_key, emo_fb), f" {k}"], align="left"),
                               rp.table_cell(str(v), align="center")])
 
