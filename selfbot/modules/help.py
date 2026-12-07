@@ -455,17 +455,19 @@ class Help(Module):
                     if val == "back":
                         # Kembali ke index kategori
                         quote = await self._get_quote()
-                        rich_raw = await InputRichMessage(
-                            blocks=self._rich_blocks(quote)
-                        ).write(client=self.client.bot)
-                        await self._edit_inline_rich(event, rich_raw, None)
+                        await self._navigate(
+                            event,
+                            self._rich_blocks(quote),
+                            "help",
+                        )
                         return
                     # Buka halaman kategori
                     quote = await self._get_quote()
-                    rich_raw = await InputRichMessage(
-                        blocks=self._rich_blocks(quote, category=val)
-                    ).write(client=self.client.bot)
-                    await self._edit_inline_rich(event, rich_raw, None)
+                    await self._navigate(
+                        event,
+                        self._rich_blocks(quote, category=val),
+                        f"help/cat/{val}",
+                    )
                     return
                 page = int(val)
                 quote = await self._get_quote()
@@ -551,6 +553,46 @@ class Help(Module):
             elif desc:
                 blocks.append(InputRichBlockParagraph(text=str(desc)))
         return blocks
+
+    async def _is_private_chat(self, event: CallbackQuery) -> bool:
+        """True kalau kartu inline-nya ada di chat pribadi.
+
+        Edit inline message cuma mempertahankan custom emoji di chat
+        pribadi (bug Telegram: di grup emoji di-downgrade, lihat
+        tdlib/telegram-bot-api#880).
+        """
+        try:
+            cid, mid = self.ids(event.inline_message_id)
+            app = self.client.app
+            if app is None:
+                return False
+            msgs = await app.get_messages(cid, mid)
+            if msgs and getattr(msgs.chat, "type", None) is not None:
+                t = str(msgs.chat.type)
+                return "PRIVATE" in t or msgs.chat.type == 1
+        except Exception:
+            pass
+        return False
+
+    async def _resend_inline(self, event: CallbackQuery, query: str) -> None:
+        """Kirim kartu BARU via inline (emoji utuh) + hapus pesan lama."""
+        app = self.client.app
+        if app is None:
+            raise RuntimeError("app client tidak tersedia")
+        res = await app.get_inline_bot_results(self.client.bot.me.id, query)
+        if not res.results:
+            raise RuntimeError(f"inline results kosong utk query={query!r}")
+        cid, mid = self.ids(event.inline_message_id)
+        await app.send_inline_bot_result(cid, res.query_id, res.results[0].id)
+        await app.delete_messages(cid, mid)
+
+    async def _navigate(self, event: CallbackQuery, blocks, query: str) -> None:
+        """Edit (private, emoji aman) / kirim baru+hapus (grup, bug Telegram)."""
+        if await self._is_private_chat(event):
+            rich_raw = await InputRichMessage(blocks=blocks).write(client=self.client.bot)
+            await self._edit_inline_rich(event, rich_raw, None)
+        else:
+            await self._resend_inline(event, query)
 
     async def _edit_inline_rich(self, event: CallbackQuery, rich, markup=None) -> None:
         from pyrogram.utils import unpack_inline_message_id
