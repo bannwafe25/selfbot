@@ -205,6 +205,39 @@ class Help(Module):
                         f"help page rich failed: {e!r}\n{_tb.format_exc()}"
                     )
             return
+        # help/mod/<nama> -> detail modul (kirim baru, emoji utuh)
+        if len(parts) == 3 and parts[1] == "mod":
+            name = parts[2].strip().lower()
+            try:
+                bot = self.client.bot
+                rich_raw = await InputRichMessage(
+                    blocks=self._mod_rich_blocks(name)
+                ).write(client=bot)
+                await bot.invoke(
+                    rawfn.messages.SetInlineBotResults(
+                        query_id=int(event.id),
+                        results=[
+                            InputBotInlineResult(
+                                id=str(event.id),
+                                type="article",
+                                title=f"Modul: {name}",
+                                send_message=InputBotInlineMessageRichMessage(
+                                    rich_message=rich_raw,
+                                ),
+                            )
+                        ],
+                        cache_time=0,
+                    )
+                )
+                return
+            except Exception as e:
+                with contextlib.suppress(Exception):
+                    import traceback as _tb
+
+                    self.logger.warning(
+                        f"help mod rich failed: {e!r}\n{_tb.format_exc()}"
+                    )
+            return
         # help/cat/<nama_kategori> -> daftar modul di kategori itu
         if len(parts) == 3 and parts[1] == "cat":
             cat_key = parts[2].strip().lower()
@@ -505,25 +538,37 @@ class Help(Module):
                         )
                     return
                 if act == "mod":
-                    rich_raw = await InputRichMessage(
-                        blocks=self._mod_rich_blocks(val)
-                    ).write(client=self.client.bot)
-                    # Detail modul polos: tanpa tombol apa pun
-                    await self._edit_inline_rich(event, rich_raw, None)
+                    await self._resend_inline(event, f"help/mod/{val}")
                     return
                 if act == "catpage":
-                    await self._resend_inline(event, "help")
+                    quote = await self._get_quote()
+                    rich_raw = await InputRichMessage(
+                        blocks=self._rich_blocks(quote)
+                    ).write(client=self.client.bot)
+                    await self._edit_inline_rich(event, rich_raw, None)
                     return
                 if act == "cat":
                     if val == "back":
                         # Kembali ke index kategori
-                        await self._resend_inline(event, "help")
+                        quote = await self._get_quote()
+                        rich_raw = await InputRichMessage(
+                            blocks=self._rich_blocks(quote)
+                        ).write(client=self.client.bot)
+                        await self._edit_inline_rich(event, rich_raw, None)
                         return
                     # Buka halaman kategori
-                    await self._resend_inline(event, f"help/cat/{val}")
+                    quote = await self._get_quote()
+                    rich_raw = await InputRichMessage(
+                        blocks=self._rich_blocks(quote, category=val)
+                    ).write(client=self.client.bot)
+                    await self._edit_inline_rich(event, rich_raw, None)
                     return
                 page = int(val)
-                await self._resend_inline(event, f"help/page/{page}")
+                quote = await self._get_quote()
+                rich_raw = await InputRichMessage(
+                    blocks=self._rich_blocks(quote, page)
+                ).write(client=self.client.bot)
+                await self._edit_inline_rich(event, rich_raw, None)
                 return
             except Exception as e:
                 with contextlib.suppress(Exception):
