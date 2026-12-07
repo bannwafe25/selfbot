@@ -129,12 +129,15 @@ class Help(Module):
         "Help": "emo_sukses",
     }
 
-    def _btn_icon(cls, mod_name: str):
+    def _btn_icon_key(cls, cat_name: str):
         from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 
-        cat = cls.CATEGORY.get(mod_name, ("", "Lainnya"))[1]
-        cid = CUSTOM_EMOJI_IDS.get(cls.CAT_ICON.get(cat, ""))
+        cid = CUSTOM_EMOJI_IDS.get(cls.CAT_ICON.get(cat_name, ""))
         return str(cid) if cid else None
+
+    def _btn_icon(cls, mod_name: str):
+        cat = cls.CATEGORY.get(mod_name, ("", "Lainnya"))[1]
+        return cls._btn_icon_key(cat)
 
     async def on_started(self) -> None:
         mods, page = [mod for mod in self.client.modules.values()], []
@@ -298,31 +301,9 @@ class Help(Module):
             ),
         ]
 
-        # Grid tombol kategori: 3 per baris
-        btns = []
-        for cname, (icon, mods) in ordered:
-            key = cname.lower().replace(" ", "-").replace("&", "")
-            btns.append(
-                rp.btn(
-                    f"{cname} {icon}".strip() + f" {len(mods)}",
-                    callback_data=f"help/cat/{key}".encode(),
-                    style=_BS.PRIMARY,
-                )
-            )
-        for i in range(0, len(btns), 3):
-            blocks.append(rp.buttons(*btns[i : i + 3], align="center"))
+        # Grid tombol kategori pindah ke reply_markup (lihat _answer_rich)
+        # supaya bisa icon custom emoji (RichButtonStyle layer 229 gak punya icon).
 
-        blocks.append(
-            rp.buttons(
-                rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
-                RichMessageButton(
-                    text="Channel",
-                    style=_BS.SUCCESS,
-                    url="https://t.me/wass4pbruh",
-                ),
-                align="center",
-            )
-        )
         if quote:
             blocks.append(rp.para(rp.spoiler(re.sub(r"<[^>]+>", "", quote))))
         return blocks
@@ -392,6 +373,26 @@ class Help(Module):
             else f"Bantuan: {category.title()}"
         )
         rich_raw = await InputRichMessage(blocks=blocks).write(client=bot)
+        markup = None
+        if not category:
+            # Tombol kategori pakai reply_markup biasa biar bisa icon custom emoji
+            # (RichButtonStyle layer 229 gak punya field icon).
+            groups = self._group_by_category()
+            rows, row = [], []
+            for cname, (icon, mods) in groups.items():
+                key = cname.lower().replace(" ", "-").replace("&", "")
+                cid = self._btn_icon_key(cname)
+                btn = [f"{cname} {len(mods)}", "data", f"help/cat/{key}".encode(), "B"]
+                if cid:
+                    btn.append(str(cid))
+                row.append(tuple(btn))
+                if len(row) == 3:
+                    rows.append(row)
+                    row = []
+            if row:
+                rows.append(row)
+            rows.append([("Tutup", "data", b"0")])
+            markup = self.ikm(rows)
         await bot.invoke(
             rawfn.messages.SetInlineBotResults(
                 query_id=int(event.id),
@@ -402,6 +403,7 @@ class Help(Module):
                         title=title,
                         send_message=InputBotInlineMessageRichMessage(
                             rich_message=rich_raw,
+                            reply_markup=markup,
                         ),
                     )
                 ],
