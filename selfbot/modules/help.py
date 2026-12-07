@@ -363,6 +363,7 @@ class Help(Module):
     def _blocks_by_category(self, quote: str, category: str) -> list:
         """Halaman kategori: accordion modul di kategori itu + tombol kembali."""
         import richpyro as rp
+        from pyrogram.enums import ButtonStyle as _BS
 
         groups = self._group_by_category()
         target, icon, cname_real = None, "", category.title()
