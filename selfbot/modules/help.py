@@ -21,7 +21,7 @@ from pyrogram.types import (
 )
 
 from selfbot import __version__
-from selfbot.listener import handler
+from selfbot.listener import handler, reply
 from selfbot.module import Module
 from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 
