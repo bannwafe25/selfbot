@@ -142,10 +142,10 @@ class Qris(Module):
         # Foto QRIS + kartu rich dalam SATU kartu (photo_block dari URL,
         # file lokal gak dirender di kartu rich inline)
         rows = [
-            ("👤 Tujuan", "kedai zp"),
-            ("💳 Metode", "QRIS — semua bank & e-wallet"),
-            ("🌐 Cara bayar", "Scan → nominal → konfirmasi"),
-            ("⏱ Konfirmasi", "Kirim bukti transfer ke owner"),
+            ("Tujuan", "kedai zp"),
+            ("Metode", "QRIS — semua bank & e-wallet"),
+            ("Cara bayar", "Scan → nominal → konfirmasi"),
+            ("Konfirmasi", "Kirim bukti transfer ke owner"),
         ]
         await self.send_rich(
             event, "QRIS Payment", rows, query_prefix="qris",
