@@ -62,7 +62,7 @@ class AnimeQuote(Module):
                             callback_data=f"animequote:en:{now_ts}".encode(),
                             style=_BS.DEFAULT,
                         ),
-                        rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
+                        rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=_BS.DANGER),
                     ),
                 ]
                 if await self.send_rich_blocks(event, blocks, query_prefix="animequote"):

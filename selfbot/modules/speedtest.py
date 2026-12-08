@@ -63,7 +63,7 @@ class Speedtest(Module):
                 lat, lon = results.get("server_lat"), results.get("server_lon")
                 if lat and lon:
                     blocks.append(rp.map_block(float(lat), float(lon), zoom=9, cap=rp.caption("Lokasi server")))
-                blocks.append(rp.buttons(rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER)))
+                blocks.append(rp.buttons(rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=_BS.DANGER)))
                 sent = await self.send_rich_blocks(event, blocks, query_prefix="speedtest")
             except Exception as _se:
                 self.logger.warning(f"speedtest rich map failed: {_se!r}")

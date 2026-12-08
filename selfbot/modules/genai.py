@@ -144,7 +144,7 @@ class GenAI(Module):
                 # jawaban AI berformat markdown → render jadi blok rich asli
                 *md_to_blocks(answer),
                 rp.buttons(
-                    rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER)
+                    rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=ButtonStyle.DANGER)
                 ),
             ]
 

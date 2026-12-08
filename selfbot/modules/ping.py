@@ -14,6 +14,7 @@ from pyrogram.types import (
 )
 
 from selfbot.listener import handler, reply
+from selfbot.methods.format import ce
 from selfbot.module import Module
 
 pattern = re.compile(r"^p(?:ing)?$")
@@ -97,7 +98,7 @@ class Ping(Module):
                     rp.divider(),
                     rp.table(trows, bordered=True, striped=True, compact=False),
                     rp.buttons(
-                        rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER)
+                        rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=ButtonStyle.DANGER)
                     ),
                 ]
 

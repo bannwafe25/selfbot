@@ -8,6 +8,7 @@ from pyrogram.errors import ChatForwardsRestricted
 from pyrogram.types import Message, ReplyParameters
 
 from selfbot.listener import handler
+from selfbot.methods.format import ce
 from selfbot.module import Module
 
 DISPATCH_PATTERN = re.compile(
@@ -226,7 +227,7 @@ class Notes(Module):
                 )
             blocks.append(
                 rp.buttons(
-                    rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
+                    rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=_BS.DANGER),
                 )
             )
             if await self.send_rich_blocks(event, blocks, query_prefix="notes"):

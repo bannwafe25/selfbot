@@ -7,6 +7,7 @@ import sys
 
 import pyrogram
 from pyrogram import filters
+from selfbot.methods.format import ce
 from pyrogram.raw import functions as rawfn
 from pyrogram.raw.types import (
     InputBotInlineMessageRichMessage,
@@ -298,7 +299,7 @@ class Help(Module):
 
         blocks.append(
             rp.buttons(
-                rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
+                rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=_BS.DANGER),
                 RichMessageButton(
                     text="🌐 Channel",
                     style=_BS.SUCCESS,
@@ -363,11 +364,11 @@ class Help(Module):
         blocks.append(
             rp.buttons(
                 rp.btn(
-                    "Kembali",
+                    [ce("emo_back", "⬅️"), " Kembali"],
                     callback_data=b"help/cat/back",
                     style=rp.Style.SUCCESS,
                 ),
-                rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER),
+                rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=rp.Style.DANGER),
                 align="center",
             )
         )
