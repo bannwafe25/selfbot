@@ -57,6 +57,7 @@ class Qris(Module):
                 RichBlockTableCell,
                 RichMessageButton,
                 RichTextBold,
+                RichTextCustomEmoji,
             )
             import richpyro as rp
 
@@ -81,7 +82,7 @@ class Qris(Module):
             photo = InputRichBlockPhoto(photo=InputMediaPhoto(QRIS_URL))
             table = InputRichBlockTable(rows, is_bordered=True, is_striped=True)
             buttons = InputRichBlockButtons([
-                RichMessageButton(text=RichTextBold(" Tutup"),
+                RichMessageButton(text=RichTextCustomEmoji(custom_emoji_id="5445267414562389170", alternative_text="❌"),
                                   style=ButtonStyle.DANGER,
                                   callback_data=b"0"),
             ])

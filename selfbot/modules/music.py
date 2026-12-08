@@ -487,7 +487,7 @@ class Music(Module):
                     rp.table(trows, bordered=True, striped=True),
                     rp.buttons(
                         rp.btn("Play Now", callback_data=f"music:playnow:{pos-1}".encode(), style=_BS.SUCCESS),
-                        rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=_BS.DANGER),
+                        rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
                     ),
                 ]
                 rich_ok = await self.send_rich_blocks(event, blocks, query_prefix="antrian")
@@ -606,10 +606,10 @@ class Music(Module):
                     rp.table(trows, bordered=True, striped=True, compact=False),
                 ]
                 blocks.append(rp.buttons(
-                    rp.btn([ce("emo_stop", "⛔️"), " Stop"], callback_data=b"music:stop", style=_BS.DANGER),
-                    rp.btn([ce("emo_direct", "➡️"), " Skip"], callback_data=b"music:skip", style=_BS.PRIMARY),
-                    rp.btn([ce("emo_uptime", "⌛"), " Loop"], callback_data=b"music:loop", style=_BS.DEFAULT),
-                    rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=_BS.DANGER),
+                    rp.btn([ce("emo_stop", "⛔️")], callback_data=b"music:stop", style=_BS.DANGER),
+                    rp.btn([ce("emo_direct", "➡️")], callback_data=b"music:skip", style=_BS.PRIMARY),
+                    rp.btn([ce("emo_uptime", "⌛")], callback_data=b"music:loop", style=_BS.DEFAULT),
+                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
                 ))
                 rich_done = await self.send_rich_blocks(event, blocks, query_prefix="music")
             except Exception as e:
@@ -838,9 +838,9 @@ class Music(Module):
                 rp.table(trows, bordered=True, striped=True, compact=False),
             ]
             blocks.append(rp.buttons(
-                rp.btn([ce("emo_stop", "⛔️"), " Stop"], callback_data=b"music:stop", style=_BS.DANGER),
-                rp.btn([ce("emo_direct", "➡️"), " Skip"], callback_data=b"music:skip", style=_BS.PRIMARY),
-                rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=_BS.DANGER),
+                rp.btn([ce("emo_stop", "⛔️")], callback_data=b"music:stop", style=_BS.DANGER),
+                rp.btn([ce("emo_direct", "➡️")], callback_data=b"music:skip", style=_BS.PRIMARY),
+                rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
             ))
             rich_done = await self.send_rich_blocks(
                 event, blocks, query_prefix="music", chat_id=self.current_chat

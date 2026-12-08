@@ -208,7 +208,7 @@ class AnimePic(Module):
                                     ).encode(),
                                 ),
                                 RichMessageButton(
-                                    text=[RichTextCustomEmoji(custom_emoji_id="5445267414562389170", alternative_text="❌"), RichTextBold(" Tutup")],
+                                    text=RichTextCustomEmoji(custom_emoji_id="5445267414562389170", alternative_text="❌"),
                                     style=ButtonStyle.DANGER,
                                     callback_data=b"0",
                                 ),
@@ -367,7 +367,7 @@ class AnimePic(Module):
                                     ).encode(),
                                 ),
                                 RichMessageButton(
-                                    text=[RichTextCustomEmoji(custom_emoji_id="5445267414562389170", alternative_text="❌"), RichTextBold(" Tutup")],
+                                    text=RichTextCustomEmoji(custom_emoji_id="5445267414562389170", alternative_text="❌"),
                                     style=ButtonStyle.DANGER,
                                     callback_data=b"0",
                                 ),
@@ -554,7 +554,7 @@ class AnimePic(Module):
         payload = self.build_callback_payload(tag, moe_tag)
         return self.ikm([[
             ("Refresh", "data", f"animepic/next/{payload}", "G"),
-            ("❌ Tutup", "data", b"0", "R"),
+            ("❌", "data", b"0", "R"),
         ]])
 
     def build_caption_rich(

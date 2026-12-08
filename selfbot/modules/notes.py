@@ -227,7 +227,7 @@ class Notes(Module):
                 )
             blocks.append(
                 rp.buttons(
-                    rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=_BS.DANGER),
+                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
                 )
             )
             if await self.send_rich_blocks(event, blocks, query_prefix="notes"):

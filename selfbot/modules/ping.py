@@ -98,7 +98,7 @@ class Ping(Module):
                     rp.divider(),
                     rp.table(trows, bordered=True, striped=True, compact=False),
                     rp.buttons(
-                        rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=ButtonStyle.DANGER)
+                        rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=ButtonStyle.DANGER)
                     ),
                 ]
 

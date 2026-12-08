@@ -21,6 +21,7 @@ from pyrogram.types import (
     InputRichBlockTable,
     InputRichBlockButtons,
     RichMessageButton,
+    RichTextCustomEmoji,
     InputRichMessage,
     Message,
     RichBlockTableCell,
@@ -299,9 +300,9 @@ class Help(Module):
 
         blocks.append(
             rp.buttons(
-                rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=_BS.DANGER),
+                rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
                 RichMessageButton(
-                    text="🌐 Channel",
+                    text=RichTextCustomEmoji(custom_emoji_id="5298608042479219229", alternative_text="🌐"),
                     style=_BS.SUCCESS,
                     url="https://t.me/wass4pbruh",
                 ),
@@ -364,11 +365,11 @@ class Help(Module):
         blocks.append(
             rp.buttons(
                 rp.btn(
-                    [ce("emo_back", "⬅️"), " Kembali"],
+                    [ce("emo_back", "⬅️")],
                     callback_data=b"help/cat/back",
                     style=rp.Style.SUCCESS,
                 ),
-                rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=rp.Style.DANGER),
+                rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=rp.Style.DANGER),
                 align="center",
             )
         )
