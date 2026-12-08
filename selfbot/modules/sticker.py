@@ -15,7 +15,7 @@ from pyrogram.errors import StickersetInvalid
 from pyrogram.raw import functions
 from pyrogram.raw import types as raw_types
 from pyrogram.types import LinkPreviewOptions, Message, User
-from pyrogram.utils import FileId
+from pyrogram.file_id import FileId
 
 from selfbot.listener import handler, reply
 from selfbot.module import Module
