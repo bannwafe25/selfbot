@@ -433,7 +433,7 @@ class Music(Module):
                 await self._status(event, f"<code>{action} @grup &lt;judul&gt;</code>", revoke=2)
                 return
 
-        await self._status(event, "<b>sabar ya kntl</b>", revoke=2)
+        await self._status(event, "<emoji id='5463107823946717464'>🎵</emoji>", revoke=2)
 
         # 1. Search
         try:
@@ -740,7 +740,7 @@ class Music(Module):
         ext = "mp4" if is_video else "m4a"
         dest = os.path.join(tmp_dir, f"{vid}.{ext}")
         with contextlib.suppress(Exception):
-            await self._status(event, "<b>sabar ya kntl</b>", revoke=2)
+            await self._status(event, "<emoji id='5463107823946717464'>🎵</emoji>", revoke=2)
         try:
             # yt-dlp via executor (sync)
             loop = asyncio.get_event_loop()
