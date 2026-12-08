@@ -7,7 +7,6 @@ import sys
 
 import pyrogram
 from pyrogram import filters
-from pyrogram.enums import ParseMode
 from pyrogram.raw import functions as rawfn
 from pyrogram.raw.types import (
     InputBotInlineMessageRichMessage,
@@ -588,144 +587,12 @@ class Help(Module):
         await app.delete_messages(cid, mid)
 
     async def _navigate(self, event: CallbackQuery, blocks, query: str) -> None:
-        """Edit (private, emoji aman) / grup: edit teks HTML + <emoji> (celah
-        #1099) — emoji premium utuh; fallback resend kalau edit gagal."""
+        """Edit (private, emoji aman) / kirim baru+hapus (grup, bug Telegram)."""
         if await self._is_private_chat(event):
             rich_raw = await InputRichMessage(blocks=blocks).write(client=self.client.bot)
             await self._edit_inline_rich(event, rich_raw, None)
-            return
-        try:
-            html_text, buttons = self._html_from_blocks(blocks)
-            markup = None
-            if buttons:
-                from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
-
-                rows = [
-                    [
-                        InlineKeyboardButton(text, callback_data=data)
-                        for text, data in buttons[i : i + 3]
-                    ]
-                    for i in range(0, len(buttons), 3)
-                ]
-                markup = InlineKeyboardMarkup(rows)
-            await self.client.bot.edit_inline_text(
-                event.inline_message_id,
-                html_text,
-                parse_mode=ParseMode.HTML,
-                reply_markup=markup,
-                disable_web_page_preview=True,
-            )
-        except Exception as e:
-            self.logger.warning(f"edit grup via HTML gagal → resend: {e.__class__.__name__}: {e}")
+        else:
             await self._resend_inline(event, query)
-
-    def _rt_html(self, rt) -> str:
-        """RichText → HTML dengan <emoji id> (custom emoji via jalur teks)."""
-        import html as _html
-
-        from pyrogram.types import (
-            RichTextAnchorLink,
-            RichTextBold,
-            RichTextCode,
-            RichTextCustomEmoji,
-            RichTextItalic,
-            RichTextMarked,
-            RichTextSpoiler,
-            RichTextStrikethrough,
-            RichTextUnderline,
-            RichTextUrl,
-        )
-
-        if rt is None:
-            return ""
-        if isinstance(rt, str):
-            return _html.escape(rt)
-        if isinstance(rt, list):
-            return "".join(self._rt_html(x) for x in rt)
-        if isinstance(rt, RichTextCustomEmoji):
-            alt = _html.escape(rt.alternative_text or "")
-            return f'<emoji id="{rt.custom_emoji_id}">{alt}</emoji>'
-        inner = self._rt_html(getattr(rt, "text", None))
-        if isinstance(rt, RichTextBold):
-            return f"<b>{inner}</b>"
-        if isinstance(rt, RichTextItalic):
-            return f"<i>{inner}</i>"
-        if isinstance(rt, RichTextUnderline):
-            return f"<u>{inner}</u>"
-        if isinstance(rt, RichTextStrikethrough):
-            return f"<s>{inner}</s>"
-        if isinstance(rt, RichTextSpoiler):
-            return f"<spoiler>{inner}</spoiler>"
-        if isinstance(rt, RichTextMarked):
-            return f"<code>{inner}</code>"
-        if isinstance(rt, RichTextCode):
-            return f"<code>{inner}</code>"
-        if isinstance(rt, (RichTextAnchorLink, RichTextUrl)):
-            url = getattr(rt, "url", "")
-            return f'<a href="{_html.escape(str(url))}">{inner}</a>'
-        return inner
-
-    def _html_from_blocks(self, blocks) -> tuple[str, list]:
-        """Konversi blok rich → (html_text, [(text, callback_data), ...])."""
-        import html as _html
-
-        from pyrogram.types import (
-            InputRichBlockBlockQuotation,
-            InputRichBlockButtons,
-            InputRichBlockDivider,
-            InputRichBlockFooter,
-            InputRichBlockList,
-            InputRichBlockListItem,
-            InputRichBlockParagraph,
-            InputRichBlockPreformatted,
-            InputRichBlockPullQuotation,
-            InputRichBlockSectionHeading,
-            InputRichBlockTable,
-        )
-
-        lines: list[str] = []
-        buttons: list[tuple[str, str]] = []
-        for b in blocks:
-            if isinstance(b, InputRichBlockButtons):
-                for btn in getattr(b, "buttons", []):
-                    data = getattr(btn, "callback_data", None)
-                    if data:
-                        # teks tombol = plain text, gak di-parse HTML →
-                        # pakai emoji fallback polos, bukan tag <emoji id>
-                        raw = getattr(btn, "text", "")
-                        label = getattr(raw, "alternative_text", None) or self._rt_html(raw)
-                        label = re.sub(r'<emoji id="[^"]*">(.*?)</emoji>', r"\1", label)
-                        buttons.append((label, data))
-            elif isinstance(b, InputRichBlockTable):
-                for row in getattr(b, "cells", []):
-                    parts = [self._rt_html(getattr(c, "text", None)) for c in row]
-                    lines.append(" | ".join(p for p in parts if p))
-            elif isinstance(b, InputRichBlockList):
-                for item in getattr(b, "items", []):
-                    inner = " ".join(self._rt_html(getattr(sb, "text", None)) or "" for sb in getattr(item, "blocks", []))
-                    lines.append(f"• {inner.strip() or self._rt_html(getattr(item, 'text', None))}")
-            elif isinstance(b, InputRichBlockListItem):
-                inner = " ".join(self._rt_html(getattr(sb, "text", None)) or "" for sb in getattr(b, "blocks", []))
-                lines.append(f"• {inner.strip()}")
-            elif isinstance(b, (
-                InputRichBlockBlockQuotation,
-                InputRichBlockPullQuotation,
-            )):
-                lines.append(f"<blockquote>{self._rt_html(getattr(b, 'text', None))}</blockquote>")
-            elif isinstance(b, InputRichBlockPreformatted):
-                lines.append(f"<pre>{self._rt_html(getattr(b, 'text', None))}</pre>")
-            elif isinstance(b, InputRichBlockDivider):
-                lines.append("—")
-            elif isinstance(b, (InputRichBlockParagraph, InputRichBlockSectionHeading, InputRichBlockFooter)):
-                text = self._rt_html(getattr(b, "text", None))
-                if isinstance(b, InputRichBlockSectionHeading):
-                    text = f"<b>{text}</b>"
-                lines.append(text)
-            else:
-                text = self._rt_html(getattr(b, "text", None))
-                if text:
-                    lines.append(text)
-        return "\n".join(line for line in lines if line), buttons
 
     async def _edit_inline_rich(self, event: CallbackQuery, rich, markup=None) -> None:
         from pyrogram.utils import unpack_inline_message_id
