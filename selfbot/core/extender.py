@@ -21,10 +21,6 @@ class Extender(abc.ABC):
                 ):
                     self.load(obj)
 
-    def unloads(self) -> None:
-        for key in tuple(self.modules):
-            self.unload(self.modules[key])
-
     def load(self, obj: type) -> None:
         if obj.__name__ in self.modules:
             raise ModuleExists(obj)

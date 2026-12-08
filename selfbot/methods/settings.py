@@ -49,21 +49,6 @@ class Settings:
 
         return default
 
-    async def setvar(self, key: str, value: object) -> str:
-        norm = self.normalize_key(key)
-        await self.client.db.settings_vars.update_one(
-            {"key": norm},
-            {
-                "$set": {
-                    "key": norm,
-                    "value": str(value),
-                    "updated_at": datetime.datetime.now(datetime.UTC),
-                }
-            },
-            upsert=True,
-        )
-        return norm
-
     async def delvar(self, key: str) -> int:
         norm = self.normalize_key(key)
         result = await self.client.db.settings_vars.delete_one({"key": norm})
