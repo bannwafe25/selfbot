@@ -94,7 +94,7 @@ class Sticker(Module):
 
     @handler(filters.regex(pattern) & reply, 1)
     async def on_message_out(self, event: Message) -> None:
-        await self.respond(event, "<code>Processing...</code>")
+        await self.respond(event, '<emoji id="5427181942934088912">⏳</emoji> <code>Processing...</code>')
         now = datetime.datetime.now(datetime.UTC)
         replied = event.reply_to_message
         if not replied:
@@ -125,7 +125,7 @@ class Sticker(Module):
                 await asyncio.sleep(1)
                 continue
 
-            await self.respond(event, f"<code>Processing {idx}/{total}...</code>")
+            await self.respond(event, f'<emoji id="5427181942934088912">⏳</emoji> <code>Processing {idx}/{total}...</code>')
             try:
                 file_id, emoji, temp_msg = await media_func(self, message=msg, ff=ff)
                 final_emoji = custom_emoji or emoji

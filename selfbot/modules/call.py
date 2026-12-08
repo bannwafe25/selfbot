@@ -154,7 +154,7 @@ class Call(Module):
             rp.divider(),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.buttons(
-                rp.btn(" Tutup", callback_data=b"0", style=ButtonStyle.DANGER)
+                rp.btn([ce("emo_tutup", "❌"), " Tutup"], callback_data=b"0", style=ButtonStyle.DANGER)
             ),
         ]
 
@@ -249,7 +249,7 @@ class Call(Module):
 
         await self._status(
             event,
-            "<code>⏳ Processing...</code>"
+            '<emoji id="5427181942934088912">⏳</emoji> <code>Processing...</code>',
         )
 
         now = datetime.datetime.now(datetime.UTC)

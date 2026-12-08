@@ -31,7 +31,7 @@ class Terminal(Module):
             await self.respond(event, "<code>Usage: sh {command}</code>")
             return
 
-        await self.respond(event, f"<code>$ {html.escape(command)}</code>\n\n<b><blockquote>Processing...</blockquote></b>")
+        await self.respond(event, f"<code>$ {html.escape(command)}</code>\n\n<emoji id='5427181942934088912'>⏳</emoji> <b><blockquote>Processing...</blockquote></b>")
         now = datetime.datetime.now(datetime.UTC)
 
         try:

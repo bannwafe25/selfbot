@@ -23,7 +23,7 @@ class Screenshot(Module):
 
     @handler(filters.regex(pattern), 1)
     async def on_message_out(self, event: Message) -> None:
-        await self.respond(event, "<code>Processing...</code>")
+        await self.respond(event, '<emoji id="5427181942934088912">⏳</emoji> <code>Processing...</code>')
         now = datetime.datetime.now(datetime.UTC)
 
         url = (pattern.match(str(event.content).strip()).group(1) or "").strip()
