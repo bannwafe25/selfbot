@@ -145,7 +145,14 @@ def _onegrab_download_sync(video_id: str, dest: str, video: bool) -> None:
     qs = urllib.parse.urlencode({
         "url": f"https://www.youtube.com/watch?v={video_id}",
     })
-    headers = {"X-API-Key": api_key}
+    headers = {
+        "X-API-Key": api_key,
+        # Cloudflare 1010 memblokir user-agent Python default
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+    }
     req = urllib.request.Request(f"https://api.onegrab.fun/api/track?{qs}", headers=headers)
     with urllib.request.urlopen(req, timeout=300) as r:
         data = _json.loads(r.read())
