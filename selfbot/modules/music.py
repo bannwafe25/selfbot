@@ -126,45 +126,43 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     raise last_err or RuntimeError("yt-dlp gagal")
 
 
-def _musicapi_download_sync(video_id: str, dest: str, video: bool) -> None:
-    """Download via MusicAPI milik sendiri (zpkece.cloud).
+def _onegrab_download_sync(video_id: str, dest: str, video: bool) -> None:
+    """Download via OneGrab API (api.onegrab.fun).
 
-    Audio = m4a langsung (tanpa re-encode), video = mp4 720p.
-    Key dari env MUSICAPI_KEY. Cadangan: yt-dlp.
+    /api/track → cdnurl → unduh bytes. Key env ONEGRAB_API_KEY.
+    Cadangan: yt-dlp.
     """
     import json as _json
+    import urllib.parse
     import urllib.request
 
-    api_url = "https://zpkece.cloud"
-    api_key = os.environ.get("MUSICAPI_KEY", "").strip() or "ZPMUSICAPIF97412E22591"
-    headers = {"X-API-Key": api_key, "Content-Type": "application/json"}
-    body = _json.dumps({
+    api_key = os.environ.get("ONEGRAB_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("onegrab: ONEGRAB_API_KEY kosong")
+    qs = urllib.parse.urlencode({
         "url": f"https://www.youtube.com/watch?v={video_id}",
-        "type": "video" if video else "audio",
-    }).encode()
-    req = urllib.request.Request(
-        f"{api_url}/download", data=body, headers=headers
-    )
-    with urllib.request.urlopen(req, timeout=900) as r:
+        "video": "true" if video else "false",
+    })
+    headers = {"X-API-Key": api_key}
+    req = urllib.request.Request(f"https://api.onegrab.fun/api/track?{qs}", headers=headers)
+    with urllib.request.urlopen(req, timeout=300) as r:
         data = _json.loads(r.read())
-    if data.get("status") != "success":
-        raise RuntimeError(f"musicapi: {data.get('detail', 'gagal')}")
-    file_url = data.get("video_url" if video else "audio_url")
+    file_url = data.get("cdnurl")
     if not file_url:
-        raise RuntimeError("musicapi: url kosong")
+        raise RuntimeError(f"onegrab: cdnurl kosong ({str(data)[:120]})")
     req = urllib.request.Request(file_url)
     with urllib.request.urlopen(req, timeout=600) as r:
         raw = r.read()
     if len(raw) < 10000:
-        raise RuntimeError(f"musicapi: file kecil {len(raw)}B")
+        raise RuntimeError(f"onegrab: file kecil {len(raw)}B")
     with open(dest, "wb") as f:
         f.write(raw)
 
 
 def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download media (sinkron): MusicAPI sendiri utama, yt-dlp terakhir."""
+    """Download media (sinkron): OneGrab utama, yt-dlp terakhir."""
     try:
-        _musicapi_download_sync(video_id, dest, video)
+        _onegrab_download_sync(video_id, dest, video)
         return
     except Exception:
         pass
