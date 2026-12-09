@@ -4,9 +4,12 @@ import datetime
 import re
 
 from pyrogram import filters
+from pyrogram.enums import ButtonStyle as _BS
+from pyrogram.raw import functions as rawfn
 from pyrogram.types import InlineQuery, Message
 
 from selfbot.listener import handler
+from selfbot.methods.format import ce
 from selfbot.module import Module
 
 # Deteksi awal command; isi argumen di-parse manual (biar gampang dibaca).
@@ -231,6 +234,45 @@ class PMBL(Module):
             return
 
         uid = query.split()[-1]
+        # Kartu PM masuk → rich (heading premium + tombol rich).
+        # Gagal → fallback ke kartu HTML lama otomatis.
+        try:
+            import richpyro as rp
+            from pyrogram.raw.types import (
+                InputBotInlineMessageRichMessage,
+                InputBotInlineResult,
+            )
+
+            blocks = [
+                rp.heading([ce("emo_block", "⛔️"), " ", rp.bold(self.msg)], size=1),
+                rp.divider(),
+                rp.buttons(
+                    rp.btn("✅", callback_data=f"pmbl_ok:{uid}".encode(), style=_BS.SUCCESS),
+                    rp.btn("🚫", callback_data=f"pmbl_no:{uid}".encode(), style=_BS.DANGER),
+                    align="center",
+                ),
+            ]
+            rich_raw = await rp.blocks_message(*blocks).write(client=self.client.bot)
+            await self.client.bot.invoke(
+                rawfn.messages.SetInlineBotResults(
+                    query_id=int(event.id),
+                    results=[
+                        InputBotInlineResult(
+                            id=str(event.id),
+                            type="article",
+                            title="PMBL",
+                            send_message=InputBotInlineMessageRichMessage(
+                                rich_message=rich_raw
+                            ),
+                        )
+                    ],
+                    cache_time=0,
+                )
+            )
+            return
+        except Exception as e:
+            self.logger.warning(f"pmbl rich card gagal → fallback: {e.__class__.__name__}: {e}")
+
         await self.answer(
             event,
             self.ikm([
