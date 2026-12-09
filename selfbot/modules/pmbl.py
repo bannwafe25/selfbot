@@ -244,11 +244,11 @@ class PMBL(Module):
             )
 
             blocks = [
-                rp.heading([ce("emo_block", "⛔️"), " ", rp.bold(self.msg)], size=1),
+                rp.heading([ce("emo_pm", "⛔"), " ", rp.bold(self.msg)], size=1),
                 rp.divider(),
                 rp.buttons(
-                    rp.btn("✅", callback_data=f"pmbl_ok:{uid}".encode(), style=_BS.SUCCESS),
-                    rp.btn("🚫", callback_data=f"pmbl_no:{uid}".encode(), style=_BS.DANGER),
+                    rp.btn([ce("emo_ok", "✅")], callback_data=f"pmbl_ok:{uid}".encode(), style=_BS.SUCCESS),
+                    rp.btn([ce("emo_no", "🚫")], callback_data=f"pmbl_no:{uid}".encode(), style=_BS.DANGER),
                     align="center",
                 ),
             ]
