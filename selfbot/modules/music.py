@@ -126,55 +126,8 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     raise last_err or RuntimeError("yt-dlp gagal")
 
 
-def _onegrab_download_sync(video_id: str, dest: str, video: bool) -> None:
-    """Download via OneGrab API (api.onegrab.fun).
-
-    Ikuti pola TgMusicBot: /api/track?url=... (tanpa param video),
-    audio → cdnurl → unduh bytes. Video → raise, biar jatuh ke yt-dlp.
-    Key env ONEGRAB_API_KEY.
-    """
-    import json as _json
-    import urllib.parse
-    import urllib.request
-
-    if video:
-        raise RuntimeError("onegrab: video → pakai yt-dlp (pola TgMusicBot)")
-    api_key = os.environ.get("ONEGRAB_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("onegrab: ONEGRAB_API_KEY kosong")
-    qs = urllib.parse.urlencode({
-        "url": f"https://www.youtube.com/watch?v={video_id}",
-    })
-    headers = {
-        "X-API-Key": api_key,
-        # Cloudflare 1010 memblokir user-agent Python default
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-        ),
-    }
-    req = urllib.request.Request(f"https://api.onegrab.fun/api/track?{qs}", headers=headers)
-    with urllib.request.urlopen(req, timeout=300) as r:
-        data = _json.loads(r.read())
-    file_url = data.get("cdnurl")
-    if not file_url:
-        raise RuntimeError(f"onegrab: cdnurl kosong ({str(data)[:120]})")
-    req = urllib.request.Request(file_url)
-    with urllib.request.urlopen(req, timeout=600) as r:
-        raw = r.read()
-    if len(raw) < 10000:
-        raise RuntimeError(f"onegrab: file kecil {len(raw)}B")
-    with open(dest, "wb") as f:
-        f.write(raw)
-
-
 def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download media (sinkron): OneGrab utama, yt-dlp terakhir."""
-    try:
-        _onegrab_download_sync(video_id, dest, video)
-        return
-    except Exception:
-        pass
+    """Download media (sinkron): yt-dlp (cookies + rotasi client)."""
     _ytdlp_download(video_id, dest, video)
 
 
