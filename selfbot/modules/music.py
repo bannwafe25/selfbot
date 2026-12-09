@@ -38,11 +38,23 @@ def _clean(s: str) -> str:
 
 
 def _yt_search(query: str) -> tuple[str, str, str] | None:
-    """Cari video di YouTube via py-yt (library), fallback scrape HTML."""
+    """Cari video di YouTube via yt-search-python (BillaSpace), fallback py_yt + scrape."""
     try:
-        from py_yt import VideosSearch
+        from youtubesearchpython import VideosSearch
 
-        results = VideosSearch(query, limit=1).result()
+        results = VideosSearch(query, limit=1).next()
+        if results and results.get("result"):
+            r0 = results["result"][0]
+            vid = r0.get("id")
+            if vid:
+                return vid, r0.get("title", ""), (r0.get("channel") or {}).get("name", "")
+    except Exception:
+        pass
+
+    try:
+        from py_yt import VideosSearch as PyYtSearch
+
+        results = PyYtSearch(query, limit=1).result()
         if results and results.get("result"):
             r0 = results["result"][0]
             vid = r0.get("id")
