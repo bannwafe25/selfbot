@@ -129,19 +129,21 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
 def _onegrab_download_sync(video_id: str, dest: str, video: bool) -> None:
     """Download via OneGrab API (api.onegrab.fun).
 
-    /api/track → cdnurl → unduh bytes. Key env ONEGRAB_API_KEY.
-    Cadangan: yt-dlp.
+    Ikuti pola TgMusicBot: /api/track?url=... (tanpa param video),
+    audio → cdnurl → unduh bytes. Video → raise, biar jatuh ke yt-dlp.
+    Key env ONEGRAB_API_KEY.
     """
     import json as _json
     import urllib.parse
     import urllib.request
 
+    if video:
+        raise RuntimeError("onegrab: video → pakai yt-dlp (pola TgMusicBot)")
     api_key = os.environ.get("ONEGRAB_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("onegrab: ONEGRAB_API_KEY kosong")
     qs = urllib.parse.urlencode({
         "url": f"https://www.youtube.com/watch?v={video_id}",
-        "video": "true" if video else "false",
     })
     headers = {"X-API-Key": api_key}
     req = urllib.request.Request(f"https://api.onegrab.fun/api/track?{qs}", headers=headers)
