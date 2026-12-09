@@ -94,8 +94,15 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     fmt = (
         "(bestvideo[height<=?720][ext=mp4]+bestaudio/best[height<=?720])/best"
         if video
-        else "bestaudio/best"
+        else "bestaudio[ext=m4a]/bestaudio/best"
     )
+    # Cache: file yang sudah pernah diunduh → langsung pakai (instan)
+    cache_dir = os.path.expanduser("~/.cache/selfbot_music")
+    os.makedirs(cache_dir, exist_ok=True)
+    cache_path = os.path.join(cache_dir, f"{video_id}{'_v' if video else ''}")
+    if os.path.exists(cache_path) and os.path.getsize(cache_path) >= 10000:
+        shutil.copyfile(cache_path, dest)
+        return
     cookie_file = os.path.expanduser("~/apps/selfbot/cookies.txt")
     cookie_args = ["--cookies", cookie_file] if os.path.exists(cookie_file) else ["--no-cookies"]
     # 403 googlevideo intermiten: tiap attempt pakai client beda
@@ -109,7 +116,7 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     for extra in client_sets:
         cmd = [
             ytdlp, *cookie_args, "-f", fmt, "--no-playlist", "--geo-bypass",
-            "--no-warnings", "--quiet", "-o", dest,
+            "--no-warnings", "--quiet", "-N", "8", "-o", dest,
             *extra,
             f"https://www.youtube.com/watch?v={video_id}",
         ]
@@ -119,6 +126,8 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
             last_err = e
             continue
         if os.path.exists(dest) and os.path.getsize(dest) >= 10000:
+            with contextlib.suppress(Exception):
+                shutil.copyfile(dest, cache_path)  # simpan cache utk request berikutnya
             return
         last_err = RuntimeError(f"yt-dlp gagal: {(r.stderr or r.stdout or 'kosong')[-150:]}")
         if "unavailable" in str(last_err).lower() or "Sign in" in str(last_err):
