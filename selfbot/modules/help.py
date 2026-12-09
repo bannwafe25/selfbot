@@ -283,7 +283,7 @@ class Help(Module):
             key = cname.lower().replace(" ", "-").replace("&", "")
             emo_key, emo_fb = {
                 "Admin": ("emo_warn", "⚠️"), "Chat": ("emo_msg", "💬"),
-                "Unduhan": ("emo_down", "📂"), "Kreatif": ("emo_klip", "🎵"),
+                "Unduhan": ("emo_down2", "📂"), "Kreatif": ("emo_klip", "🎵"),
                 "Anime": ("emo_robot", "👀"), "Info": ("emo_uptime", "⏰"),
                 "Riset & Pencarian": ("emo_net", "🔍"), "Sistem": ("emo_proses", "⌨"),
                 "Help": ("emo_sukses", "✅"),
@@ -329,7 +329,7 @@ class Help(Module):
         # emoji kategori (NewsEmoji) sesuai fungsinya — bukan emo_klip semua
         _cat_emo = {
             "Admin": ("emo_warn", "⚠️"), "Chat": ("emo_msg", "💬"),
-            "Unduhan": ("emo_down", "📂"), "Kreatif": ("emo_klip", "🎵"),
+            "Unduhan": ("emo_down2", "📂"), "Kreatif": ("emo_klip", "🎵"),
             "Anime": ("emo_robot", "👀"), "Info": ("emo_uptime", "⏰"),
             "Riset & Pencarian": ("emo_net", "🔍"), "Sistem": ("emo_proses", "⌨"),
             "Help": ("emo_sukses", "✅"),

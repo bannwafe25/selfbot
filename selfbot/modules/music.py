@@ -602,7 +602,7 @@ class Music(Module):
                      rp.table_cell("Video" if is_video else "Audio", align="left")],
                 ]
                 blocks = [
-                    rp.heading([ce("emo_msg", "🎶"), " ", rp.bold("Now Playing")], size=1),
+                    rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Now Playing")], size=1),
                     rp.table(trows, bordered=True, striped=True, compact=False),
                 ]
                 blocks.append(rp.buttons(
