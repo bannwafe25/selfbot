@@ -7,6 +7,7 @@ import sys
 
 import pyrogram
 from pyrogram import filters
+from pyrogram import types
 from selfbot.methods.format import ce
 from pyrogram.raw import functions as rawfn
 from pyrogram.raw.types import (
@@ -579,23 +580,19 @@ class Help(Module):
         """Edit via akun USER (MTProto, custom emoji utuh di grup) —
         bug #880 downgrade emoji cuma kena jalur edit inline sisi BOT.
         Kalau user-edit gagal, fallback ke edit inline bot."""
-        raw = await InputRichMessage(blocks=blocks).write(client=self.client.bot)
+        msg = types.InputRichMessage(blocks=blocks)
         app = self.client.app
         if app is not None:
             try:
-                import inspect as _insp
                 cid, mid = self.ids(event.inline_message_id)
-                self.logger.warning(
-                    f"debug: mod={type(raw).__module__} sig={_insp.signature(type(raw).write)}"
-                )
-                await app.edit_message_text(cid, mid, rich_message=raw)
+                # kirim objek types.InputRichMessage mentah — edit_message_text
+                # yang .write(client=user) sendiri (bug #880 cuma jalur bot)
+                await app.edit_message_text(cid, mid, rich_message=msg)
                 return
             except Exception as e:
-                import traceback as _tb
-                self.logger.warning(
-                    f"help user-edit gagal: {e!r}\n{_tb.format_exc()}"
-                )
-        await self._edit_inline_rich(event, raw, None)
+                with contextlib.suppress(Exception):
+                    self.logger.warning(f"help user-edit gagal: {e!r}")
+        await self._edit_inline_rich(event, msg.write(client=self.client.bot), None)
 
     async def _edit_inline_rich(self, event: CallbackQuery, rich, markup=None) -> None:
         from pyrogram.utils import unpack_inline_message_id
