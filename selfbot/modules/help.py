@@ -576,23 +576,44 @@ class Help(Module):
                 blocks.append(InputRichBlockParagraph(text=str(desc)))
         return blocks
 
-    async def _navigate(self, event: CallbackQuery, blocks, query: str) -> None:
-        """Edit via akun USER (MTProto, custom emoji utuh di grup) —
-        bug #880 downgrade emoji cuma kena jalur edit inline sisi BOT.
-        Kalau user-edit gagal, fallback ke edit inline bot."""
-        msg = types.InputRichMessage(blocks=blocks)
+    async def _is_private_chat(self, event: CallbackQuery) -> bool:
+        """True kalau kartu inline-nya ada di chat pribadi."""
+        try:
+            cid, mid = self.ids(event.inline_message_id)
+            app = self.client.app
+            if app is None:
+                return False
+            msgs = await app.get_messages(cid, mid)
+            if msgs and getattr(msgs.chat, "type", None) is not None:
+                t = str(msgs.chat.type)
+                return "PRIVATE" in t or msgs.chat.type == 1
+        except Exception:
+            pass
+        return False
+
+    async def _resend_inline(self, event: CallbackQuery, query: str) -> None:
+        """Kirim kartu BARU via inline (emoji utuh di grup) + hapus pesan lama."""
         app = self.client.app
-        if app is not None:
-            try:
-                cid, mid = self.ids(event.inline_message_id)
-                # kirim objek types.InputRichMessage mentah — edit_message_text
-                # yang .write(client=user) sendiri (bug #880 cuma jalur bot)
-                await app.edit_message_text(cid, mid, rich_message=msg)
-                return
-            except Exception as e:
-                with contextlib.suppress(Exception):
-                    self.logger.warning(f"help user-edit gagal: {e!r}")
-        await self._edit_inline_rich(event, msg.write(client=self.client.bot), None)
+        if app is None:
+            raise RuntimeError("app client tidak tersedia")
+        res = await app.get_inline_bot_results(self.client.bot.me.id, query)
+        if not res.results:
+            raise RuntimeError(f"inline results kosong utk query={query!r}")
+        cid, mid = self.ids(event.inline_message_id)
+        await app.send_inline_bot_result(cid, res.query_id, res.results[0].id)
+        await app.delete_messages(cid, mid)
+
+    async def _navigate(self, event: CallbackQuery, blocks, query: str) -> None:
+        """PM -> edit inline (emoji utuh). Grup -> Telegram larang edit user
+        (403 INLINE_BOT_REQUIRED) & edit bot downgrade emoji (bug #880),
+        jadi kirim kartu baru + hapus lama."""
+        msg = types.InputRichMessage(blocks=blocks)
+        if await self._is_private_chat(event):
+            await self._edit_inline_rich(
+                event, await msg.write(client=self.client.bot), None
+            )
+        else:
+            await self._resend_inline(event, query)
 
     async def _edit_inline_rich(self, event: CallbackQuery, rich, markup=None) -> None:
         from pyrogram.utils import unpack_inline_message_id
