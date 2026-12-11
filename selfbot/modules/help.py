@@ -587,8 +587,10 @@ class Help(Module):
                 await app.edit_message_text(cid, mid, rich_message=raw)
                 return
             except Exception as e:
-                with contextlib.suppress(Exception):
-                    self.logger.warning(f"help user-edit gagal: {e!r}")
+                import traceback as _tb
+                self.logger.warning(
+                    f"help user-edit gagal: {e!r}\n{_tb.format_exc()}"
+                )
         await self._edit_inline_rich(event, raw, None)
 
     async def _edit_inline_rich(self, event: CallbackQuery, rich, markup=None) -> None:
