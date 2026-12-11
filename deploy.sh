@@ -59,11 +59,17 @@ if ! command -v node &>/dev/null; then
 fi
 
 echo "==> [4c/6] Cek cookies YouTube..."
-COOKIE_PATH="${YTDLP_COOKIES:-$HOME/cookies.txt}"
+COOKIE_PATH="${YTDLP_COOKIES:-$APP_DIR/cookies.txt}"
 if [ ! -f "$COOKIE_PATH" ]; then
-    echo "⚠️  cookies.txt tidak ditemukan di $COOKIE_PATH"
-    echo "    Tanpa cookies, .song/.vsong YouTube bisa kena bot-check."
-    echo "    Salin cookies dari VPS lama: scp vps-lama:~/cookies.txt ~/cookies.txt"
+    # fallback path lama
+    if [ -f "$HOME/cookies.txt" ]; then
+        cp "$HOME/cookies.txt" "$COOKIE_PATH"
+        echo "✅ Cookies dipindah dari $HOME/cookies.txt ke $COOKIE_PATH"
+    else
+        echo "⚠️  cookies.txt tidak ditemukan di $COOKIE_PATH"
+        echo "    Tanpa cookies, .song/.vsong YouTube pasti kena bot-check."
+        echo "    Salin cookies dari VPS lama: scp vps-lama:$APP_DIR/cookies.txt $COOKIE_PATH"
+    fi
 else
     echo "✅ Cookies ditemukan: $COOKIE_PATH"
 fi
