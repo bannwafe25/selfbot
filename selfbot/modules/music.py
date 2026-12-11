@@ -220,7 +220,7 @@ async def _download_media(video_id: str, dest: str, video: bool, app=None) -> No
             if app is None:
                 raise RuntimeError("arc cdn t.me tapi app client tidak ada")
             username, mid = tg
-            msgs = await app.get_messages(username, ids=mid)
+            msgs = await app.get_messages(username, message_ids=mid)
             if not msgs:
                 raise RuntimeError("arc: pesan t.me tidak ditemukan")
             path = await app.download_media(msgs, file_name=dest)
