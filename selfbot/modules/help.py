@@ -583,7 +583,11 @@ class Help(Module):
         app = self.client.app
         if app is not None:
             try:
+                import inspect as _insp
                 cid, mid = self.ids(event.inline_message_id)
+                self.logger.warning(
+                    f"debug: mod={type(raw).__module__} sig={_insp.signature(type(raw).write)}"
+                )
                 await app.edit_message_text(cid, mid, rich_message=raw)
                 return
             except Exception as e:
