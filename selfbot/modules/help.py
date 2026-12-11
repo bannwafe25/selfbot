@@ -140,6 +140,25 @@ class Help(Module):
 
     @handler(filters.regex(pattern) & ~reply, 1)
     async def on_message_out(self, event: Message) -> None:
+        # Jalur #904: bot ada di grup -> kartu rich langsung sebagai REPLY ke
+        # perintah (editMessageText bot mempertahankan custom emoji utk pesan
+        # reply, tdlib/telegram-bot-api#904). Gak ada di grup -> jalur inline.
+        bot = self.client.bot
+        try:
+            await bot.get_chat_member(event.chat.id, bot.me.id)
+            quote = await self._get_quote()
+            await bot.send_rich_message(
+                event.chat.id,
+                rich_message=types.InputRichMessage(blocks=self._rich_blocks(quote)),
+                reply_parameters=types.ReplyParameters(message_id=event.id),
+            )
+            await event.delete()
+            return
+        except Exception as e:
+            with contextlib.suppress(Exception):
+                if "USER_NOT_PARTICIPANT" not in str(e) and "chat member" not in str(e).lower():
+                    self.logger.warning(f"help jalur bot-grup gagal: {e!r}")
+
         _, res = await asyncio.gather(
             self.respond(event, "<code>...</code>"),
             event._client.get_inline_bot_results(
@@ -438,8 +457,63 @@ class Help(Module):
             )
         )
 
+    async def _act_blocks(self, act: str, val: str):
+        """Blok rich utk tiap aksi tombol; None kalau aksi bukan kartu."""
+        if act == "mod":
+            return self._mod_rich_blocks(val)
+        if act == "catpage":
+            return self._blocks_category_index(await self._get_quote(), int(val))
+        if act == "cat":
+            quote = await self._get_quote()
+            if val == "back":
+                return self._rich_blocks(quote)
+            return self._rich_blocks(quote, category=val)
+        try:
+            page = int(val)
+        except ValueError:
+            return None
+        return self._rich_blocks(await self._get_quote(), page)
+
+    async def _edit_bot_rich(self, event: CallbackQuery, blocks) -> None:
+        """Edit kartu rich milik bot di grup (jalur #904, emoji utuh)."""
+        await event._client.edit_message_text(
+            event.message.chat.id,
+            event.message.id,
+            rich_message=types.InputRichMessage(blocks=blocks),
+        )
+
     @handler(filters.regex(pattern), 4)
     async def on_inline_callback(self, event: CallbackQuery) -> None:
+        act, val = pattern.match(event.data).groups()
+
+        # Kartu rich langsung dari bot di grup (jalur #904): edit via bot,
+        # custom emoji tetap utuh krn pesan asalnya reply
+        if (
+            event._client is self.client.bot
+            and getattr(event, "message", None) is not None
+        ):
+            await event.answer()
+            try:
+                if act == "info":
+                    await event.answer(
+                        (
+                            f"ℹ Selfbot v{__version__}\n"
+                            f"Pyrogram {pyrogram.__version__} · "
+                            f"Python {sys.version.split()[0]}\n"
+                            f"{len(self.client.modules)} Modul · "
+                            f"{len(self.ikbs)} Halaman"
+                        ),
+                        show_alert=True,
+                    )
+                    return
+                blocks = await self._act_blocks(act, val)
+                if blocks is not None:
+                    await self._edit_bot_rich(event, blocks)
+            except Exception as e:
+                with contextlib.suppress(Exception):
+                    self.logger.warning(f"help edit bot-grup gagal: {e!r}")
+            return
+
         act, val = pattern.match(event.data).groups()
 
         # Rich path: callback dari rich message (inline_message_id, event.message=None)
