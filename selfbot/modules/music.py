@@ -140,9 +140,74 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     raise last_err or RuntimeError("yt-dlp gagal")
 
 
+def _riteshyt_download(video_id: str, dest: str, video: bool) -> None:
+    """Download via API riteshyt.in — lebih cepet dari yt-dlp (~5s vs ~8s)."""
+    import urllib.parse
+    import urllib.request
+
+    key = os.getenv("RITESHYT_API_KEY")
+    if not key:
+        raise RuntimeError("RITESHYT_API_KEY kosong")
+    url = (
+        "https://api.riteshyt.in/download?query=" + urllib.parse.quote(video_id)
+        + f"&dl_type={'video' if video else 'audio'}&api_key={key}"
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as f:
+        while True:
+            chunk = r.read(1024 * 256)
+            if not chunk:
+                break
+            f.write(chunk)
+    if os.path.getsize(dest) < 10000:
+        raise RuntimeError(f"riteshyt file kecil: {os.path.getsize(dest)} bytes")
+
+
+CACHE_DIR = os.path.expanduser("~/apps/selfbot/cache/music")
+CACHE_MAX_BYTES = 500 * 1024 * 1024  # 500MB LRU
+
+
+def _cache_path(video_id: str, video: bool) -> str:
+    return os.path.join(CACHE_DIR, f"{video_id}.{'mp4' if video else 'm4a'}")
+
+
+def _cache_cleanup() -> None:
+    """Buang file cache terlama kalau total melebihi batas."""
+    try:
+        files = [
+            (os.path.getmtime(os.path.join(CACHE_DIR, f)), os.path.getsize(os.path.join(CACHE_DIR, f)), f)
+            for f in os.listdir(CACHE_DIR)
+        ]
+        total = sum(s for _, s, _ in files)
+        if total <= CACHE_MAX_BYTES:
+            return
+        for _, size, f in sorted(files):
+            if total <= CACHE_MAX_BYTES:
+                break
+            os.remove(os.path.join(CACHE_DIR, f))
+            total -= size
+    except Exception:
+        pass
+
+
 def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download media (sinkron): yt-dlp (cookies + rotasi client + self-healing 403)."""
-    _ytdlp_download(video_id, dest, video)
+    """Download (sinkron): cache lokal → API riteshyt → yt-dlp (cookies + self-healing 403)."""
+    import shutil
+
+    cached = _cache_path(video_id, video)
+    if os.path.exists(cached) and os.path.getsize(cached) >= 10000:
+        shutil.copyfile(cached, dest)
+        return
+    try:
+        _riteshyt_download(video_id, dest, video)
+    except Exception:
+        _ytdlp_download(video_id, dest, video)
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        shutil.copyfile(dest, cached)
+        _cache_cleanup()
+    except Exception:
+        pass
 
 
 class Music(Module):
