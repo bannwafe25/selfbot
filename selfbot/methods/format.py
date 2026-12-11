@@ -5,8 +5,6 @@ from pyrogram.errors import RPCError
 import datetime
 import html
 import logging
-import sys
-import traceback
 
 
 class Format:

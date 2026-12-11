@@ -14,7 +14,6 @@ from pyrogram.types import (
 )
 
 from selfbot.listener import handler, reply
-from selfbot.methods.format import ce
 from selfbot.module import Module
 
 pattern = re.compile(r"^p(?:ing)?$")

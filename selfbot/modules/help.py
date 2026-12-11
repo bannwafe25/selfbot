@@ -350,10 +350,10 @@ class Help(Module):
         import richpyro as rp
 
         groups = self._group_by_category()
-        target, icon, cname_real = None, "", category.title()
+        target, _icon, cname_real = None, "", category.title()
         for cname, (ic, mods) in groups.items():
             if cname.lower().replace(" ", "-").replace("&", "") == category:
-                target, icon, cname_real = mods, ic, cname
+                target, _icon, cname_real = mods, ic, cname
                 break
         if target is None:
             target, cname_real = [], category.title()

@@ -747,7 +747,7 @@ class Music(Module):
             await self._status(event, "<emoji id='5231012545799666522'>⏳</emoji>", revoke=2)
         try:
             # yt-dlp via executor (sync)
-            loop = asyncio.get_event_loop()
+            asyncio.get_event_loop()
             await _download_media(vid, dest, is_video, self.client.app)
         except Exception as e2:
             self.logger.warning(f"music download gagal ({info.get('title')}): {e2!r}")
