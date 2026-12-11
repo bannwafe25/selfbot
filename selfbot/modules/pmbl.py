@@ -295,7 +295,7 @@ class PMBL(Module):
             user = getattr(event, "from_user", None)
             if user and user.id != self.client.app.me.id:
                 with contextlib.suppress(Exception):
-                    await event.answer("Tombol ini cuma buat owner.", show_alert=True)
+                    await event.answer("Gua buntungin tangan lu memek", show_alert=True)
                 return
 
         if act == "pmbl_ok":
