@@ -213,6 +213,9 @@ async def _download_media(video_id: str, dest: str, video: bool, app=None) -> No
     """Download: API Arc → fallback yt-dlp (cookies + self-healing 403).
 
     cdn Arc bisa link t.me — diambil via akun userbot (app)."""
+    import time as _time
+
+    _t0 = _time.time()
     try:
         cdn = await asyncio.to_thread(_arc_resolve_cdn, video_id, video)
         tg = _tg_cdn_parts(cdn)
@@ -226,8 +229,16 @@ async def _download_media(video_id: str, dest: str, video: bool, app=None) -> No
             path = await app.download_media(msgs, file_name=dest)
             if not path or os.path.getsize(dest) < 10000:
                 raise RuntimeError("arc: download t.me gagal/kekecilan")
+            self_log = __import__("logging").getLogger("music")
+            self_log.info(
+                f"arc OK via t.me: {_time.time()-_t0:.1f}s, {os.path.getsize(dest)/1e6:.2f}MB"
+            )
             return
         await asyncio.to_thread(_http_download, cdn, dest)
+        self_log = __import__("logging").getLogger("music")
+        self_log.info(
+            f"arc OK via cdn: {_time.time()-_t0:.1f}s, {os.path.getsize(dest)/1e6:.2f}MB"
+        )
         return
     except Exception as e:
         with contextlib.suppress(Exception):
