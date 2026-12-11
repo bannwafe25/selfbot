@@ -86,6 +86,19 @@ def _yt_search(query: str) -> tuple[str, str, str] | None:
     return m.group(1), _clean(m.group(2)), _clean(m.group(3))
 
 
+def _flush_pot_cache() -> None:
+    """403 intermiten = integrity token YouTube dicabut duluan. Flush PO token bgutil biar minta ulang."""
+    import urllib.request
+
+    for path in ("/invalidate_it", "/invalidate_caches"):
+        try:
+            urllib.request.urlopen(
+                "http://127.0.0.1:4416" + path, data=b"{}", timeout=5
+            )
+        except Exception:
+            pass
+
+
 def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     """Download via yt-dlp (butuh deno runtime buat challenge solver YouTube)."""
     import shutil
@@ -116,13 +129,19 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
         [],  # default yt-dlp (tv ladder)
         ["--extractor-args", "youtube:player_client=mweb,web"],
         ["--extractor-args", "youtube:player_client=tv_samsung"],
+        ["--extractor-args", "youtube:player_client=web_embedded,web_safari"],
     ]
     last_err = None
+    no_cache = False
     for extra in client_sets:
+        if last_err and ("403" in str(last_err) or "forbidden" in str(last_err).lower()):
+            _flush_pot_cache()  # integrity token dicabut → minta PO token baru
+            no_cache = True     # yt-dlp cache bisa nyimpen format/url basi
         cmd = [
             ytdlp, *cookie_args, "-f", fmt, "--no-playlist", "--geo-bypass",
             "--no-warnings", "--quiet", "-N", "8", "-o", dest,
             *extra,
+            *(["--no-cache-dir"] if no_cache else []),
             f"https://www.youtube.com/watch?v={video_id}",
         ]
         try:
