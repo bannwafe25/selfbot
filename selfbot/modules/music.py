@@ -654,11 +654,13 @@ class Music(Module):
         if not isinstance(event, CallbackQuery):
             return
         user = getattr(event, "from_user", None)
-        if user and user.id != self.client.app.me.id:
-            with contextlib.suppress(Exception):
-                await event.answer("Tombol ini cuma buat owner.", show_alert=True)
-            return
         action = (event.data if isinstance(event.data, str) else event.data.decode()).split(":", 1)[1]
+        # tombol kontrol VC (stop/skip/loop) owner-only; sisanya bebas
+        if action in ("stop", "skip", "loop"):
+            if user and user.id != self.client.app.me.id:
+                with contextlib.suppress(Exception):
+                    await event.answer("Tombol ini cuma buat owner.", show_alert=True)
+                return
         if action == "stop":
             await self._do_stop(event)
         elif action == "skip":
