@@ -140,18 +140,30 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     raise last_err or RuntimeError("yt-dlp gagal")
 
 
-def _riteshyt_download(video_id: str, dest: str, video: bool) -> None:
-    """Download via API riteshyt.in — lebih cepet dari yt-dlp (~5s vs ~8s)."""
+ARCMUSIC_BASE = "https://api.arcmusic.fun"
+
+
+def _arc_request(path: str, params: dict, timeout: int = 30) -> dict:
+    """GET JSON dari Arc API; raise RuntimeError kalau gagal."""
+    import json
     import urllib.parse
     import urllib.request
 
-    key = os.getenv("RITESHYT_API_KEY")
+    key = os.getenv("ARCMUSIC_API_KEY")
     if not key:
-        raise RuntimeError("RITESHYT_API_KEY kosong")
-    url = (
-        "https://api.riteshyt.in/download?query=" + urllib.parse.quote(video_id)
-        + f"&dl_type={'video' if video else 'audio'}&api_key={key}"
+        raise RuntimeError("ARCMUSIC_API_KEY kosong")
+    url = f"{ARCMUSIC_BASE}{path}?" + urllib.parse.urlencode(
+        {**params, "api_key": key}
     )
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+def _http_download(url: str, dest: str) -> None:
+    """Download file HTTP langsung ke dest."""
+    import urllib.request
+
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as f:
         while True:
@@ -160,54 +172,68 @@ def _riteshyt_download(video_id: str, dest: str, video: bool) -> None:
                 break
             f.write(chunk)
     if os.path.getsize(dest) < 10000:
-        raise RuntimeError(f"riteshyt file kecil: {os.path.getsize(dest)} bytes")
+        raise RuntimeError(f"arc file kecil: {os.path.getsize(dest)} bytes")
 
 
-CACHE_DIR = os.path.expanduser("~/apps/selfbot/cache/music")
-CACHE_MAX_BYTES = 500 * 1024 * 1024  # 500MB LRU
+def _arc_resolve_cdn(video_id: str, video: bool) -> str:
+    """Mulai job Arc → poll sampai done → balikin URL cdn."""
+    import time
+
+    data = _arc_request(
+        "/youtube/v2/download",
+        {"query": video_id, "isVideo": "true" if video else "false"},
+    )
+    res = data.get("result") or {}
+    cdn = res.get("cdn")
+    job_id = data.get("job_id")
+    deadline = time.time() + 90
+    while cdn is None and job_id:
+        if time.time() > deadline:
+            raise RuntimeError("arc: job timeout")
+        time.sleep(3)
+        job = (_arc_request("/youtube/jobStatus", {"job_id": job_id}) or {}).get("job") or {}
+        if job.get("status") == "done":
+            cdn = (job.get("result") or {}).get("cdn")
+        elif job.get("status") == "error":
+            raise RuntimeError(f"arc job error: {str(job.get('error'))[:120]}")
+    if not cdn:
+        raise RuntimeError("arc: cdn kosong")
+    return cdn
 
 
-def _cache_path(video_id: str, video: bool) -> str:
-    return os.path.join(CACHE_DIR, f"{video_id}.{'mp4' if video else 'm4a'}")
+def _tg_cdn_parts(cdn: str):
+    """t.me/<user>/<id> → (username, msg_id); None kalau bukan t.me."""
+    import re as _re
+
+    m = _re.match(r"https?://t\.me/([\w]+)/(\d+)", cdn)
+    return (m.group(1), int(m.group(2))) if m else None
 
 
-def _cache_cleanup() -> None:
-    """Buang file cache terlama kalau total melebihi batas."""
+async def _download_media(video_id: str, dest: str, video: bool, app=None) -> None:
+    """Download: API Arc → fallback yt-dlp (cookies + self-healing 403).
+
+    cdn Arc bisa link t.me — diambil via akun userbot (app)."""
     try:
-        files = [
-            (os.path.getmtime(os.path.join(CACHE_DIR, f)), os.path.getsize(os.path.join(CACHE_DIR, f)), f)
-            for f in os.listdir(CACHE_DIR)
-        ]
-        total = sum(s for _, s, _ in files)
-        if total <= CACHE_MAX_BYTES:
+        cdn = await asyncio.to_thread(_arc_resolve_cdn, video_id, video)
+        tg = _tg_cdn_parts(cdn)
+        if tg:
+            if app is None:
+                raise RuntimeError("arc cdn t.me tapi app client tidak ada")
+            username, mid = tg
+            msgs = await app.get_messages(username, ids=mid)
+            if not msgs:
+                raise RuntimeError("arc: pesan t.me tidak ditemukan")
+            path = await app.download_media(msgs, file_name=dest)
+            if not path or os.path.getsize(dest) < 10000:
+                raise RuntimeError("arc: download t.me gagal/kekecilan")
             return
-        for _, size, f in sorted(files):
-            if total <= CACHE_MAX_BYTES:
-                break
-            os.remove(os.path.join(CACHE_DIR, f))
-            total -= size
-    except Exception:
-        pass
-
-
-def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download (sinkron): cache lokal → API riteshyt → yt-dlp (cookies + self-healing 403)."""
-    import shutil
-
-    cached = _cache_path(video_id, video)
-    if os.path.exists(cached) and os.path.getsize(cached) >= 10000:
-        shutil.copyfile(cached, dest)
+        await asyncio.to_thread(_http_download, cdn, dest)
         return
-    try:
-        _riteshyt_download(video_id, dest, video)
-    except Exception:
-        _ytdlp_download(video_id, dest, video)
-    try:
-        os.makedirs(CACHE_DIR, exist_ok=True)
-        shutil.copyfile(dest, cached)
-        _cache_cleanup()
-    except Exception:
-        pass
+    except Exception as e:
+        with contextlib.suppress(Exception):
+            self_log = __import__("logging").getLogger("music")
+            self_log.warning(f"arc gagal: {e!r}")
+    await asyncio.to_thread(_ytdlp_download, video_id, dest, video)
 
 
 class Music(Module):
@@ -472,7 +498,7 @@ class Music(Module):
         dest = os.path.join(tmp_dir, f"{vid}.{ext}")
         try:
             loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, _download_media, vid, dest, is_video)
+            await _download_media(vid, dest, is_video, self.client.app)
         except Exception as e:
             await self._status(event, f"Download gagal: <code>{e}</code>", revoke=2)
             return
@@ -703,7 +729,7 @@ class Music(Module):
         try:
             # yt-dlp via executor (sync)
             loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, _download_media, vid, dest, is_video)
+            await _download_media(vid, dest, is_video, self.client.app)
         except Exception as e2:
             self.logger.warning(f"music download gagal ({info.get('title')}): {e2!r}")
             await self._status(event, f"Download gagal: <code>{e2}</code>", revoke=2)
