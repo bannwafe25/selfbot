@@ -21,9 +21,27 @@ async def _music_cb_filter(flt, event):
 
 
 MUSIC_PATTERN = re.compile(
-    r"^(?:play|vplay|stop|skip|loop)(?:\s+([\s\S]+))?$",
+    r"^(?:play|vplay|stop|skip|loop|stream|radio)(?:\s+([\s\S]+))?$",
     re.IGNORECASE,
 )
+
+# ── Cache hasil search (port ArcMusic: search:<query> TTL) ──
+_SEARCH_CACHE = {}  # query.lower() -> (timestamp, (vid, title, author))
+_SEARCH_TTL = 6 * 3600
+
+
+def _yt_search_cached(query: str):
+    key = query.strip().lower()
+    hit = _SEARCH_CACHE.get(key)
+    import time as _t
+    if hit and _t.time() - hit[0] < _SEARCH_TTL:
+        return hit[1]
+    res = _yt_search(query)
+    if res:
+        if len(_SEARCH_CACHE) > 500:
+            _SEARCH_CACHE.clear()
+        _SEARCH_CACHE[key] = (_t.time(), res)
+    return res
 
 YT_SEARCH_URL = "https://www.youtube.com/results"
 
@@ -86,6 +104,29 @@ def _yt_search(query: str) -> tuple[str, str, str] | None:
     return m.group(1), _clean(m.group(2)), _clean(m.group(3))
 
 
+def _cookie_files() -> list[str]:
+    """Kumpulkan semua cookies*.txt di $APP_DIR; sinkronkan COOKIES_LINK remote (port ArcMusic)."""
+    import glob
+    import time as _t
+    import urllib.request
+
+    app_dir = os.path.expanduser("~/apps/selfbot")
+    remote = os.path.join(app_dir, "cookies_remote.txt")
+    link = os.getenv("COOKIES_LINK")
+    if link:
+        with contextlib.suppress(Exception):
+            stale = not os.path.exists(remote) or _t.time() - os.path.getmtime(remote) > 12 * 3600
+            if stale:
+                req = urllib.request.Request(link, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    body = r.read().decode("utf-8", "ignore")
+                if "# Netscape HTTP Cookie File" in body:
+                    with open(remote, "w") as f:
+                        f.write(body)
+    files = sorted(glob.glob(os.path.join(app_dir, "cookies*.txt")))
+    return files
+
+
 def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     """Download via yt-dlp (butuh deno runtime buat challenge solver YouTube)."""
     import shutil
@@ -108,9 +149,8 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
         if video
         else "bestaudio[ext=m4a]/bestaudio/best"
     )
-    cookie_file = os.path.expanduser("~/apps/selfbot/cookies.txt")
-    cookie_args = ["--cookies", cookie_file] if os.path.exists(cookie_file) else ["--no-cookies"]
-    # 403 intermiten: tiap attempt pakai client beda; kalau 403, retry tanpa cache yt-dlp
+    cookie_files = _cookie_files() or [os.path.expanduser("~/apps/selfbot/cookies.txt")]
+    # 403 intermiten: tiap attempt pakai client beda + rotasi cookies; kalau 403, retry tanpa cache yt-dlp
     client_sets = [
         [],  # default yt-dlp (tv ladder)
         ["--extractor-args", "youtube:player_client=mweb,web"],
@@ -118,7 +158,9 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
         ["--extractor-args", "youtube:player_client=web_embedded,web_safari"],
     ]
     last_err = None
-    for extra in client_sets:
+    for i, extra in enumerate(client_sets):
+        cf = cookie_files[i % len(cookie_files)]
+        cookie_args = ["--cookies", cf] if os.path.exists(cf) else ["--no-cookies"]
         no_cache = bool(last_err) and ("403" in str(last_err) or "forbidden" in str(last_err).lower())
         # aria2c 16 koneksi kalau terpasang; kalau gak ada → fragment native -N 8
         if shutil.which("aria2c"):
@@ -257,12 +299,28 @@ def _tg_cdn_parts(cdn: str):
 
 
 async def _download_media(video_id: str, dest: str, video: bool, app=None) -> None:
-    """Download: API Arc → fallback yt-dlp (cookies + self-healing 403).
+    """Download: file TG (reply) / API Arc / yt-dlp — semua error dikumpulin (verbose).
 
     cdn Arc bisa link t.me — diambil via akun userbot (app)."""
     import time as _time
 
     _t0 = _time.time()
+    # File Telegram: vid = 'tg:{chat_id}:{msg_id}' → langsung dari pesan TG
+    if video_id.startswith("tg:"):
+        if app is None:
+            raise RuntimeError("file TG butuh client akun utama")
+        _, cid_s, mid_s = video_id.split(":", 2)
+        msgs = await app.get_messages(int(cid_s), message_ids=int(mid_s))
+        if not msgs:
+            raise RuntimeError("pesan TG tidak ditemukan")
+        path = await app.download_media(msgs, file_name=dest)
+        if not path or os.path.getsize(dest) < 10000:
+            raise RuntimeError("download file TG gagal/kekecilan")
+        __import__("logging").getLogger("music").info(
+            f"tg file OK: {_time.time()-_t0:.1f}s, {os.path.getsize(dest)/1e6:.2f}MB"
+        )
+        return
+    errs: list[str] = []
     plat = _plat_split(video_id)
     if plat:
         # non-YouTube via Arc sinkron (spotify/soundcloud/jiosaavn)
@@ -313,15 +371,20 @@ async def _download_media(video_id: str, dest: str, video: bool, app=None) -> No
         )
         return
     except Exception as e:
+        errs.append(f"arc: {e!r}")
         with contextlib.suppress(Exception):
-            self_log = __import__("logging").getLogger("music")
-            self_log.warning(f"arc gagal: {e!r}")
-    await asyncio.to_thread(_ytdlp_download, video_id, dest, video)
+            __import__("logging").getLogger("music").warning(f"arc gagal: {e!r}")
+    try:
+        await asyncio.to_thread(_ytdlp_download, video_id, dest, video)
+        return
+    except Exception as e:
+        errs.append(f"yt-dlp: {e!r}")
+    raise RuntimeError(" | ".join(errs) or "download gagal")
 
 
 class Music(Module):
     name = "Music Assistant"
-    cmds = "play|vplay <judul> | skip | stop"
+    cmds = "play|vplay <judul> | play <link spotify/sc> | reply file + play | stream <url> | skip | stop | loop"
     desc = {
         "play <judul>": "Assistant join VC & putar AUDIO dari YouTube.",
         "vplay <judul>": "Assistant join VC & putar VIDEO dari YouTube.",
@@ -482,6 +545,32 @@ class Music(Module):
                 n = max(1, min(int(query.strip()), 10))
             self.loop_count = n
             return
+
+        # .stream / .radio: live stream langsung ke VC (m3u8/http URL), tanpa download
+        if action in ("stream", "radio"):
+            if not query or not query.startswith("http"):
+                return await self._status(event, "<b>Usage:</b> <code>.stream &lt;url radio/m3u8/stream&gt;</code>", revoke=2)
+            try:
+                chat_id = self._resolve_chat(event)
+            except RuntimeError as e:
+                return await self._status(event, f"<code>{e}</code>", revoke=2)
+            try:
+                from pytgcalls.types import MediaStream
+                call = await self._get_call()
+                stream = MediaStream(query, audio_flags=MediaStream.Flags.REQUIRED, video_flags=MediaStream.Flags.IGNORE)
+                await call.play(chat_id, stream)
+                self.current_chat = chat_id
+                self.play_token += 1
+                asyncio.ensure_future(self._wait_finish(chat_id, query, self.play_token))
+            except Exception as e:
+                return await self._status(event, f"Stream: <code>{e.__class__.__name__}: {e}</code>", revoke=2)
+            with contextlib.suppress(Exception):
+                await event.delete()
+            await self.client.app.send_message(
+                chat_id, "<b>📡 Live Stream</b>\n<blockquote>Streaming dimulai dari URL yang lu kasih</blockquote>",
+                disable_web_page_preview=True,
+            )
+            return
         # play / vplay
         is_video = action == "vplay"
         if not query:
@@ -505,7 +594,19 @@ class Music(Module):
 
         # 0. Link platform non-YouTube (Spotify/SoundCloud/JioSaavn) via Arc
         vid = title = author = None
-        if PLAT_URL_RE.match(query):
+        _rep = getattr(event, "reply_to_message", None)
+        _rep_media = _rep and (_rep.audio or _rep.video or _rep.document or _rep.voice)
+        if _rep_media:
+            # play file yang di-reply langsung dari Telegram (port ArcMusic telegram platform)
+            vid = f"tg:{_rep.chat.id}:{_rep.id}"
+            _fname = None
+            for _attr in (_rep.audio, _rep.video, _rep.document, _rep.voice):
+                if _attr and getattr(_attr, "file_name", None):
+                    _fname = _attr.file_name
+                    break
+            title = (_fname or "File Telegram").rsplit(".", 1)[0]
+            author = "Telegram · file"
+        elif PLAT_URL_RE.match(query):
             try:
                 name, _cdn = await asyncio.to_thread(_arc_platform_resolve, query)
             except Exception as e:
@@ -519,10 +620,10 @@ class Music(Module):
                 vid = f"plat:jiosaavn:{query}"
             title, author = name, "Arc · " + ("Spotify" if "spotify" in query else "SoundCloud" if "soundcloud" in query else "JioSaavn")
         else:
-            # 1. Search
+            # 1. Search (dengan cache TTL 6 jam)
             try:
                 loop = asyncio.get_event_loop()
-                result = await loop.run_in_executor(None, _yt_search, query)
+                result = await loop.run_in_executor(None, _yt_search_cached, query)
             except Exception as e:
                 await self._status(event, f"Search gagal: <code>{e}</code>", revoke=2)
                 return
@@ -722,7 +823,7 @@ class Music(Module):
                     # kirim sebagai BOT — akun user gak bisa bawa tombol di
                     # pesan biasa (markup dibuang server)
                     snd = self.client.bot
-                    _thumb = None if _plat_split(vid) else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                    _thumb = None if (_plat_split(vid) or vid.startswith("tg:")) else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
                     if _thumb:
                         await snd.send_photo(event.chat.id, _thumb, caption=cap, reply_markup=kb)
                     else:
@@ -966,7 +1067,7 @@ class Music(Module):
                 target_chat = self.current_chat if event is None else event.chat.id
                 snd = self.client.bot
                 self.logger.info(f"NP fallback: chat={target_chat} vid={vid}")
-                _thumb = None if _plat_split(vid) else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                _thumb = None if (_plat_split(vid) or vid.startswith("tg:")) else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
                 if _thumb:
                     sent_np = await snd.send_photo(
                         target_chat, _thumb, caption=cap, reply_markup=kb,
