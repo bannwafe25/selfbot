@@ -120,9 +120,17 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     last_err = None
     for extra in client_sets:
         no_cache = bool(last_err) and ("403" in str(last_err) or "forbidden" in str(last_err).lower())
+        # aria2c 16 koneksi kalau terpasang; kalau gak ada → fragment native -N 8
+        if shutil.which("aria2c"):
+            dl_args = [
+                "--external-downloader", "aria2c",
+                "--external-downloader-args", "aria2c:--max-connection-per-server=16;--split=16;--min-split-size=1M;--auto-file-renaming=false;--allow-overwrite=true;--summary-interval=0",
+            ]
+        else:
+            dl_args = ["-N", "8"]
         cmd = [
             ytdlp, *cookie_args, "-f", fmt, "--no-playlist", "--geo-bypass",
-            "--no-warnings", "--quiet", "-N", "8", "-o", dest,
+            "--no-warnings", "--quiet", *dl_args, "-o", dest,
             *extra,
             *(["--no-cache-dir"] if no_cache else []),
             f"https://www.youtube.com/watch?v={video_id}",
@@ -141,6 +149,45 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
 
 
 ARCMUSIC_BASE = "https://api.arcmusic.fun"
+
+# Link platform non-YouTube yang didukung Arc (download sinkron)
+PLAT_URL_RE = re.compile(
+    r"^https?://(?:open\.spotify\.com/track/|soundcloud\.com/|www\.jiosaavn\.com/song/)[\w\-./?=&%]+",
+    re.IGNORECASE,
+)
+
+_PLAT_RESOLVED = {}  # link -> (name, cdn)
+
+
+def _plat_split(video_id: str):
+    """'plat:spotify:https://...' → ('spotify', 'https://...'); None kalau bukan."""
+    if not video_id.startswith("plat:"):
+        return None
+    rest = video_id[len("plat:"):]
+    platform, _, link = rest.partition(":")
+    return platform, link
+
+
+def _arc_platform_resolve(link: str):
+    """Resolve link platform non-YouTube via Arc → (nama, cdn_url). Sinkron."""
+    if link in _PLAT_RESOLVED:
+        return _PLAT_RESOLVED[link]
+    if "spotify.com" in link:
+        path, params = "/spotify/download", {"link": link}
+    elif "soundcloud.com" in link:
+        path, params = "/soundcloud/download", {"query": link}
+    elif "jiosaavn.com" in link:
+        path, params = "/jiosaavn/download", {"query": link}
+    else:
+        raise RuntimeError(f"platform gak didukung: {link[:60]}")
+    data = _arc_request(path, params, timeout=60)
+    res = data.get("result") or data  # soundcloud bungkus 'result', spotify tidak
+    cdn = res.get("cdn")
+    name = res.get("song_name") or res.get("name") or res.get("title") or link
+    if not cdn:
+        raise RuntimeError("arc: cdn kosong (platform)")
+    _PLAT_RESOLVED[link] = (str(name), cdn)
+    return _PLAT_RESOLVED[link]
 
 
 def _arc_request(path: str, params: dict, timeout: int = 30) -> dict:
@@ -216,6 +263,31 @@ async def _download_media(video_id: str, dest: str, video: bool, app=None) -> No
     import time as _time
 
     _t0 = _time.time()
+    plat = _plat_split(video_id)
+    if plat:
+        # non-YouTube via Arc sinkron (spotify/soundcloud/jiosaavn)
+        platform, link = plat
+        try:
+            name, cdn = await asyncio.to_thread(_arc_platform_resolve, link)
+            tg = _tg_cdn_parts(cdn)
+            if tg:
+                if app is None:
+                    raise RuntimeError("arc cdn t.me tapi app client tidak ada")
+                username, mid = tg
+                msgs = await app.get_messages(username, message_ids=mid)
+                if not msgs:
+                    raise RuntimeError("arc: pesan t.me tidak ditemukan")
+                path = await app.download_media(msgs, file_name=dest)
+                if not path or os.path.getsize(dest) < 10000:
+                    raise RuntimeError("arc: download t.me gagal/kekecilan")
+            else:
+                await asyncio.to_thread(_http_download, cdn, dest)
+            __import__("logging").getLogger("music").info(
+                f"arc {platform} OK: {_time.time()-_t0:.1f}s, {os.path.getsize(dest)/1e6:.2f}MB, {name[:40]}"
+            )
+            return
+        except Exception as e:
+            raise RuntimeError(f"arc platform gagal: {e}") from e
     try:
         cdn = await asyncio.to_thread(_arc_resolve_cdn, video_id, video)
         tg = _tg_cdn_parts(cdn)
@@ -431,17 +503,33 @@ class Music(Module):
 
         await self._status(event, "<emoji id='5231012545799666522'>⏳</emoji>", revoke=2)
 
-        # 1. Search
-        try:
-            loop = asyncio.get_event_loop()
-            result = await loop.run_in_executor(None, _yt_search, query)
-        except Exception as e:
-            await self._status(event, f"Search gagal: <code>{e}</code>", revoke=2)
-            return
-        if not result:
-            await self._status(event, "<code>Lagu tidak ditemukan.</code>", revoke=2)
-            return
-        vid, title, author = result
+        # 0. Link platform non-YouTube (Spotify/SoundCloud/JioSaavn) via Arc
+        vid = title = author = None
+        if PLAT_URL_RE.match(query):
+            try:
+                name, _cdn = await asyncio.to_thread(_arc_platform_resolve, query)
+            except Exception as e:
+                await self._status(event, f"Arc resolve gagal: <code>{e}</code>", revoke=2)
+                return
+            if "spotify" in query:
+                vid = f"plat:spotify:{query}"
+            elif "soundcloud" in query:
+                vid = f"plat:soundcloud:{query}"
+            else:
+                vid = f"plat:jiosaavn:{query}"
+            title, author = name, "Arc · " + ("Spotify" if "spotify" in query else "SoundCloud" if "soundcloud" in query else "JioSaavn")
+        else:
+            # 1. Search
+            try:
+                loop = asyncio.get_event_loop()
+                result = await loop.run_in_executor(None, _yt_search, query)
+            except Exception as e:
+                await self._status(event, f"Search gagal: <code>{e}</code>", revoke=2)
+                return
+            if not result:
+                await self._status(event, "<code>Lagu tidak ditemukan.</code>", revoke=2)
+                return
+            vid, title, author = result
 
         # 2. Resolve chat
         try:
@@ -460,7 +548,8 @@ class Music(Module):
         # 3. Download
         # Kalau VC lagi jalan di chat ini → masuk antrian, bukan main langsung
         if self.current_chat == chat_id and self.queue:
-            url = f"https://www.youtube.com/watch?v={vid}"
+            plat = _plat_split(vid)
+            url = plat[1] if plat else f"https://www.youtube.com/watch?v={vid}"
             req_by = getattr(getattr(event, "from_user", None), "first_name", None) or "Assistant"
             self.queue.append({"vid": vid, "title": title, "author": author,
                                "is_video": is_video, "url": url,
@@ -633,10 +722,11 @@ class Music(Module):
                     # kirim sebagai BOT — akun user gak bisa bawa tombol di
                     # pesan biasa (markup dibuang server)
                     snd = self.client.bot
-                    await snd.send_photo(
-                        event.chat.id, f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
-                        caption=cap, reply_markup=kb,
-                    )
+                    _thumb = None if _plat_split(vid) else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                    if _thumb:
+                        await snd.send_photo(event.chat.id, _thumb, caption=cap, reply_markup=kb)
+                    else:
+                        await snd.send_message(event.chat.id, cap, reply_markup=kb)
                     rich_done = True
                 except Exception as e:
                     with contextlib.suppress(Exception):
@@ -876,10 +966,15 @@ class Music(Module):
                 target_chat = self.current_chat if event is None else event.chat.id
                 snd = self.client.bot
                 self.logger.info(f"NP fallback: chat={target_chat} vid={vid}")
-                sent_np = await snd.send_photo(
-                    target_chat, f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
-                    caption=cap, reply_markup=kb,
-                )
+                _thumb = None if _plat_split(vid) else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                if _thumb:
+                    sent_np = await snd.send_photo(
+                        target_chat, _thumb, caption=cap, reply_markup=kb,
+                    )
+                else:
+                    sent_np = await snd.send_message(
+                        target_chat, cap, reply_markup=kb,
+                    )
                 self.logger.info(f"NP sent: {type(sent_np).__name__}")
                 if event is not None:
                     with contextlib.suppress(Exception):
