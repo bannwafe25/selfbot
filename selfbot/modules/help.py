@@ -576,9 +576,20 @@ class Help(Module):
         return blocks
 
     async def _navigate(self, event: CallbackQuery, blocks, query: str) -> None:
-        """Edit inline langsung (di grup emoji turun unicode, bug Telegram #880 — disengaja)."""
-        rich_raw = await InputRichMessage(blocks=blocks).write(client=self.client.bot)
-        await self._edit_inline_rich(event, rich_raw, None)
+        """Edit via akun USER (MTProto, custom emoji utuh di grup) —
+        bug #880 downgrade emoji cuma kena jalur edit inline sisi BOT.
+        Kalau user-edit gagal, fallback ke edit inline bot."""
+        raw = await InputRichMessage(blocks=blocks).write(client=self.client.bot)
+        app = self.client.app
+        if app is not None:
+            try:
+                cid, mid = self.ids(event.inline_message_id)
+                await app.edit_message_text(cid, mid, rich_message=raw)
+                return
+            except Exception as e:
+                with contextlib.suppress(Exception):
+                    self.logger.warning(f"help user-edit gagal: {e!r}")
+        await self._edit_inline_rich(event, raw, None)
 
     async def _edit_inline_rich(self, event: CallbackQuery, rich, markup=None) -> None:
         from pyrogram.utils import unpack_inline_message_id
