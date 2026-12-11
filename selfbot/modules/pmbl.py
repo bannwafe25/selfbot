@@ -290,6 +290,14 @@ class PMBL(Module):
             data = data.decode(errors="ignore")
         act, _, uid = data.partition(":")
 
+        # tombol approve/admin PMBL owner-only
+        if act in ("pmbl_ok", "pmbl_no", "pmbl_rev", "pmbl_rev_all"):
+            user = getattr(event, "from_user", None)
+            if user and user.id != self.client.app.me.id:
+                with contextlib.suppress(Exception):
+                    await event.answer("Tombol ini cuma buat owner.", show_alert=True)
+                return
+
         if act == "pmbl_ok":
             if uid.isdigit():
                 await self._appr_add(int(uid))
