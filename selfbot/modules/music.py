@@ -138,8 +138,36 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     raise last_err or RuntimeError("yt-dlp gagal")
 
 
+def _riteshyt_download(video_id: str, dest: str, video: bool) -> None:
+    """Download via API riteshyt.in (audio mp4 / video mp4), tanpa yt-dlp."""
+    import urllib.parse
+    import urllib.request
+
+    key = os.getenv("RITESHYT_API_KEY")
+    if not key:
+        raise RuntimeError("RITESHYT_API_KEY kosong")
+    url = (
+        "https://api.riteshyt.in/download?query=" + urllib.parse.quote(video_id)
+        + f"&dl_type={'video' if video else 'audio'}&api_key={key}"
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as f:
+        while True:
+            chunk = r.read(1024 * 256)
+            if not chunk:
+                break
+            f.write(chunk)
+    if os.path.getsize(dest) < 10000:
+        raise RuntimeError(f"riteshyt file kecil: {os.path.getsize(dest)} bytes")
+
+
 def _download_media(video_id: str, dest: str, video: bool) -> None:
-    """Download media (sinkron): yt-dlp (cookies + rotasi client)."""
+    """Download media (sinkron): API riteshyt dulu, fallback yt-dlp (cookies + rotasi client)."""
+    try:
+        _riteshyt_download(video_id, dest, video)
+        return
+    except Exception:
+        pass
     _ytdlp_download(video_id, dest, video)
 
 
