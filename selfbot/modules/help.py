@@ -440,6 +440,12 @@ class Help(Module):
 
     @handler(filters.regex(pattern), 4)
     async def on_inline_callback(self, event: CallbackQuery) -> None:
+        with contextlib.suppress(Exception):
+            self.logger.info(
+                f"cb-help: client={'bot' if event._client is self.client.bot else 'app'} "
+                f"user={getattr(getattr(event, 'from_user', None), 'id', None)} "
+                f"data={event.data!r}"
+            )
         act, val = pattern.match(event.data).groups()
 
         # Rich path: callback dari rich message (inline_message_id, event.message=None)

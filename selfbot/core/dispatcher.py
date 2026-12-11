@@ -16,19 +16,11 @@ class Dispatcher(abc.ABC):
         super().__init__(**kwargs)
 
     async def dispatch(self, event: str, *args, **kwargs) -> None:
-        from pyrogram.types import CallbackQuery
-
         for listener in self.listeners.get(event, []):
             try:
                 if listener.filters and args and isinstance(args[0], Update):
                     if not await listener.filters(args[0]._client, args[0]):
                         continue
-
-                # Tombol inline khusus owner: selain akun selfbot → diam total, tanpa respon
-                if args and isinstance(args[0], CallbackQuery):
-                    with contextlib.suppress(Exception):
-                        if args[0].from_user and args[0].from_user.id != self.app.me.id:
-                            continue
 
                 await listener.func(*args, **kwargs)
             except Exception as e:

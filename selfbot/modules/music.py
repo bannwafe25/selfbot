@@ -653,6 +653,12 @@ class Music(Module):
 
         if not isinstance(event, CallbackQuery):
             return
+        with contextlib.suppress(Exception):
+            self.logger.info(
+                f"cb-music: client={'bot' if event._client is self.client.bot else 'app'} "
+                f"user={getattr(getattr(event, 'from_user', None), 'id', None)} "
+                f"data={event.data!r}"
+            )
         user = getattr(event, "from_user", None)
         action = (event.data if isinstance(event.data, str) else event.data.decode()).split(":", 1)[1]
         # tombol kontrol VC (stop/skip/loop) owner-only; sisanya bebas
