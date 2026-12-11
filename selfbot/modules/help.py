@@ -156,6 +156,37 @@ class Help(Module):
     @handler(filters.regex(pattern), 2)
     async def on_inline_query(self, event: InlineQuery) -> None:
         parts = event.query.split("/")
+        # help/mod/<nama> / help/catpage/<n> / help/page/<n> -> kartu rich utk
+        # resend di grup (bug #880: edit inline di grup downgrade emoji)
+        rich_dispatch = None
+        if len(parts) == 3 and parts[1] == "mod":
+            name = parts[2].strip().lower()
+            if name in self.client.modules or any(
+                k.lower() == name for k in self.client.modules
+            ):
+                rich_dispatch = self._mod_rich_blocks(name)
+                title = f"Bantuan: {name.title()}"
+        elif len(parts) == 3 and parts[1] == "catpage":
+            rich_dispatch = self._blocks_category_index(
+                await self._get_quote(), int(parts[2])
+            )
+            title = "Bantuan: Kategori"
+        elif len(parts) == 3 and parts[1] == "page":
+            rich_dispatch = self._rich_blocks(
+                await self._get_quote(), int(parts[2])
+            )
+            title = "Menu Bantuan Selfbot"
+        if rich_dispatch is not None:
+            try:
+                await self._answer_rich(
+                    event, "", blocks=rich_dispatch, title=title
+                )
+                return
+            except Exception as e:
+                with contextlib.suppress(Exception):
+                    self.logger.warning(f"help rich dispatch failed: {e!r}")
+                return
+
         # help/cat/<nama_kategori> -> daftar modul di kategori itu
         if len(parts) == 3 and parts[1] == "cat":
             cat_key = parts[2].strip().lower()
@@ -378,15 +409,16 @@ class Help(Module):
         return blocks
 
     async def _answer_rich(
-        self, event: InlineQuery, quote: str, category: str = ""
+        self, event: InlineQuery, quote: str, category: str = "", blocks=None, title=None
     ) -> None:
         bot = self.client.bot
-        blocks = self._rich_blocks(quote, category=category)
-        title = (
-            "Menu Bantuan Selfbot"
-            if not category
-            else f"Bantuan: {category.title()}"
-        )
+        blocks = blocks if blocks is not None else self._rich_blocks(quote, category=category)
+        if title is None:
+            title = (
+                "Menu Bantuan Selfbot"
+                if not category
+                else f"Bantuan: {category.title()}"
+            )
         rich_raw = await InputRichMessage(blocks=blocks).write(client=bot)
         await bot.invoke(
             rawfn.messages.SetInlineBotResults(
@@ -416,42 +448,30 @@ class Help(Module):
             await event.answer()
             try:
                 if act == "info":
-                    await event.answer()
-                    with contextlib.suppress(Exception):
-                        import pyrogram as _pg
-                        await self._edit_inline_rich(
-                            event,
-                            await InputRichMessage(
-                                blocks=[
-                                    InputRichBlockParagraph(
-                                        text=RichTextBold(f"ℹSelfbot v{__version__}")
-                                    ),
-                                    InputRichBlockParagraph(
-                                        text=(
-                                            f"Pyrogram {_pg.__version__} · "
-                                            f"Python {sys.version.split()[0]} · "
-                                            f"{len(self.client.modules)} Modul · "
-                                            f"{len(self.ikbs)} Halaman"
-                                        )
-                                    ),
-                                ]
-                            ).write(client=self.client.bot),
-                            None,
-                        )
+                    await event.answer(
+                        (
+                            f"ℹ Selfbot v{__version__}\n"
+                            f"Pyrogram {pyrogram.__version__} · "
+                            f"Python {sys.version.split()[0]}\n"
+                            f"{len(self.client.modules)} Modul · "
+                            f"{len(self.ikbs)} Halaman"
+                        ),
+                        show_alert=True,
+                    )
                     return
                 if act == "mod":
-                    rich_raw = await InputRichMessage(
-                        blocks=self._mod_rich_blocks(val)
-                    ).write(client=self.client.bot)
                     # Detail modul polos: tanpa tombol apa pun
-                    await self._edit_inline_rich(event, rich_raw, None)
+                    await self._navigate(
+                        event, self._mod_rich_blocks(val), f"help/mod/{val}"
+                    )
                     return
                 if act == "catpage":
                     quote = await self._get_quote()
-                    rich_raw = await InputRichMessage(
-                        blocks=self._blocks_category_index(quote, int(val))
-                    ).write(client=self.client.bot)
-                    await self._edit_inline_rich(event, rich_raw, None)
+                    await self._navigate(
+                        event,
+                        self._blocks_category_index(quote, int(val)),
+                        f"help/catpage/{int(val)}",
+                    )
                     return
                 if act == "cat":
                     if val == "back":
@@ -473,10 +493,9 @@ class Help(Module):
                     return
                 page = int(val)
                 quote = await self._get_quote()
-                rich_raw = await InputRichMessage(
-                    blocks=self._rich_blocks(quote, page)
-                ).write(client=self.client.bot)
-                await self._edit_inline_rich(event, rich_raw, None)
+                await self._navigate(
+                    event, self._rich_blocks(quote, page), f"help/page/{page}"
+                )
                 return
             except Exception as e:
                 with contextlib.suppress(Exception):
