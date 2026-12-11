@@ -86,19 +86,6 @@ def _yt_search(query: str) -> tuple[str, str, str] | None:
     return m.group(1), _clean(m.group(2)), _clean(m.group(3))
 
 
-def _flush_pot_cache() -> None:
-    """403 intermiten = integrity token YouTube dicabut duluan. Flush PO token bgutil biar minta ulang."""
-    import urllib.request
-
-    for path in ("/invalidate_it", "/invalidate_caches"):
-        try:
-            urllib.request.urlopen(
-                "http://127.0.0.1:4416" + path, data=b"{}", timeout=5
-            )
-        except Exception:
-            pass
-
-
 def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     """Download via yt-dlp (butuh deno runtime buat challenge solver YouTube)."""
     import shutil
@@ -123,8 +110,7 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
     )
     cookie_file = os.path.expanduser("~/apps/selfbot/cookies.txt")
     cookie_args = ["--cookies", cookie_file] if os.path.exists(cookie_file) else ["--no-cookies"]
-    # 403 googlevideo intermiten: tiap attempt pakai client beda
-    # (PO token otomatis dari bgutil-pot service di 127.0.0.1:4416)
+    # 403 intermiten: tiap attempt pakai client beda; kalau 403, retry tanpa cache yt-dlp
     client_sets = [
         [],  # default yt-dlp (tv ladder)
         ["--extractor-args", "youtube:player_client=mweb,web"],
@@ -132,11 +118,8 @@ def _ytdlp_download(video_id: str, dest: str, video: bool) -> None:
         ["--extractor-args", "youtube:player_client=web_embedded,web_safari"],
     ]
     last_err = None
-    no_cache = False
     for extra in client_sets:
-        if last_err and ("403" in str(last_err) or "forbidden" in str(last_err).lower()):
-            _flush_pot_cache()  # integrity token dicabut → minta PO token baru
-            no_cache = True     # yt-dlp cache bisa nyimpen format/url basi
+        no_cache = bool(last_err) and ("403" in str(last_err) or "forbidden" in str(last_err).lower())
         cmd = [
             ytdlp, *cookie_args, "-f", fmt, "--no-playlist", "--geo-bypass",
             "--no-warnings", "--quiet", "-N", "8", "-o", dest,
