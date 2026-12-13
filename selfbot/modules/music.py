@@ -730,10 +730,15 @@ class Music(Module):
 
             if is_video:
                 # Video + audio REQUIRED (jangan sampai video-only)
+                # SD 480p + encoder ultrafast: kurangi beban CPU 2-core &
+                # stutter/lag di VC (720p30 bikin patah-patah di server ini)
+                from pytgcalls.types.stream import video_quality as _vq
                 stream = MediaStream(
                     dest,
                     audio_flags=MediaStream.Flags.REQUIRED,
                     video_flags=MediaStream.Flags.REQUIRED,
+                    video_parameters=_vq.VideoQuality.SD_480p,
+                    ffmpeg_parameters="-preset ultrafast -tune zerolatency",
                 )
             else:
                 # Audio mode: file m4a murni audio → IGNORE video (kalau tidak, VC menampilkan video)
