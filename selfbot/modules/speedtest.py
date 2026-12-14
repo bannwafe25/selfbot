@@ -47,8 +47,7 @@ class Speedtest(Module):
                 from pyrogram.enums import ButtonStyle as _BS
 
                 blocks = [
-                    rp.heading([ce("emo_speed", "⚡"), " ", rp.bold("Speedtest Results")], size=1),
-                    rp.para(rp.italic(" ")),  # spacer
+                    rp.heading([ce("emo_speed", "⚡"), " ", rp.bold("Speedtest Results")], size=2),
                     rp.table(
                         [[
                             rp.table_cell(rp.bold("Metrik"), is_header=True, align="left"),

@@ -93,8 +93,7 @@ class Ping(Module):
                                            .strftime("%H:%M:%S WIB"), align="center")],
                 ]
                 blocks = [
-                    rp.heading([ce("emo_ping", "⚡"), " ", rp.bold("PING")], size=1),
-                    rp.para(rp.italic(" ")),  # spacer
+                    rp.heading([ce("emo_ping", "⚡"), " ", rp.bold("PING")], size=2),
                     rp.table(trows, bordered=True, striped=True, compact=False),
                     rp.buttons(
                         rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=ButtonStyle.DANGER)
