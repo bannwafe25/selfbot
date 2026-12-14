@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import os
 import re
+import shutil
 import tempfile
 
 from pyrogram import filters
@@ -17,11 +18,11 @@ async def _music_cb_filter(flt, event):
     if not isinstance(event, CallbackQuery):
         return False
     data = event.data if isinstance(event.data, str) else (event.data or b"").decode()
-    return bool(re.match(r"^music:(stop|skip|loop|playnow:\d+)$", data))
+    return bool(re.match(r"^music:(stop|skip|close|qclose|playnow:\d+)$", data))
 
 
 MUSIC_PATTERN = re.compile(
-    r"^(?:play|vplay|stop|skip|loop|stream|radio)(?:\s+([\s\S]+))?$",
+    r"^(?:play|vplay|stop|skip|pause|resume|end|stream|radio)(?:\s+([\s\S]+))?$",
     re.IGNORECASE,
 )
 
@@ -383,71 +384,50 @@ async def _download_media(video_id: str, dest: str, video: bool, app=None) -> No
 
 
 class Music(Module):
+    """Music VC module — arsitektur mengikuti MusicSp (queue per-chat, kartu
+    Now Playing dengan tombol kontrol, playlist per-user di Mongo)."""
+
     name = "Music Assistant"
-    cmds = "play|vplay <judul> | play <link spotify/sc> | reply file + play | stream <url> | skip | stop | loop"
+    cmds = "play|vplay <judul> | skip | stop"
     desc = {
-        "play <judul>": "Assistant join VC & putar AUDIO dari YouTube.",
-        "vplay <judul>": "Assistant join VC & putar VIDEO dari YouTube.",
-        "skip": "Lewati lagu, putar berikutnya di queue.",
-        "loop <1-10>": "Ulangi lagu sekarang (default 5x).",
+        "play <judul>": "Assistant join VC & putar AUDIO (YouTube/Spotify/SoundCloud).",
+        "vplay <judul>": "Assistant join VC & putar VIDEO.",
+        "skip": "Lewati lagu.",
         "stop": "Stop lagu & assistant keluar VC.",
         "e.g.": "play melukis senja",
     }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.call = None          # PyTgCalls instance (milik assistant)
-        self.current_chat = None  # chat_id VC aktif
-        self.play_token = 0       # naik setiap play baru (batal watcher lama)
-        self.queue = []           # antrian: list f_info dict
-        self.loop_count = 0       # loop lagu saat ini (1-10, 0 = off)
+        self.call = None            # PyTgCalls instance (milik assistant)
+        self.current_chat = None    # chat_id VC aktif
+        self.play_token = 0         # naik setiap play baru (batal watcher lama)
+        self.queues = {}            # chat_id -> list of dict (index 0 = now playing)
+        self.loop_count = {}        # chat_id -> sisa loop (0 = off)
+        self.paused = set()         # chat_id yang lagi pause
+        self.np_msgs = {}           # chat_id -> kartu Now Playing terakhir
 
-    async def _wait_finish(self, chat_id: int, dest: str, token: int) -> None:
-        """Tunggu durasi media habis (ffprobe) lalu assistant keluar VC."""
-        dur = None
-        with contextlib.suppress(Exception):
-            proc = await asyncio.create_subprocess_exec(
-                "ffprobe", "-v", "error", "-show_entries", "format=duration",
-                "-of", "csv=p=0", dest,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-            )
-            out, _ = await proc.communicate()
-            dur = float(out.decode().strip())
-        if dur and dur > 0:
-            await asyncio.sleep(dur + 5)
-        else:
-            await asyncio.sleep(240)  # fallback
-        # Kalau sudah ada play baru manual (token beda), watcher ini batal
-        if self.play_token != token:
-            with contextlib.suppress(Exception):
-                import shutil
-                shutil.rmtree(os.path.dirname(dest), ignore_errors=True)
+    # ------------------------------------------------------
+    # State queue per-chat (gaya MusicSp: db[chat_id], index 0 = playing)
+    # ------------------------------------------------------
+
+    def _queue(self, chat_id: int | None) -> list:
+        if chat_id is None:
+            return []
+        return self.queues.setdefault(chat_id, [])
+
+    def _loop(self, chat_id: int | None) -> int:
+        return self.loop_count.get(chat_id, 0) if chat_id else 0
+
+    @staticmethod
+    def _cleanup(dest: str | None) -> None:
+        """Hapus tmp dir file yang sudah selesai (aman kalau None)."""
+        if not dest:
             return
-      
-        if self.loop_count > 0 and self.queue and self.current_chat == chat_id:
-            self.loop_count -= 1
-            with contextlib.suppress(Exception):
-                await self._play_file(None, self.queue[0])
-            return
-        # Hapus lagu ini dari queue head
         with contextlib.suppress(Exception):
-            if self.queue and self.queue[0].get("vid") and self.queue:
-                self.queue.pop(0)
-        # Masih ada antrian → auto-next, jangan keluar VC
-        if self.queue and self.current_chat == chat_id:
-            nxt = self.queue[0]
-            with contextlib.suppress(Exception):
-                await self._play_file(None, nxt)
-            return
-        # Assistant keluar VC
-        if self.current_chat == chat_id:
-            call = self.call
-            with contextlib.suppress(Exception):
-                await call.leave_call(chat_id)
-            self.current_chat = None
-        with contextlib.suppress(Exception):
-            import shutil
-            shutil.rmtree(os.path.dirname(dest), ignore_errors=True)
+            d = os.path.dirname(dest)
+            if "music_" in os.path.basename(d):
+                shutil.rmtree(d, ignore_errors=True)
 
     # ------------------------------------------------------
     # PyTgCalls milik ASSISTANT
@@ -487,16 +467,9 @@ class Music(Module):
                     await edited.delete()
             return edited
         with contextlib.suppress(Exception):
-            edited = await event.edit_message_text(text)
-            if revoke and edited:
-                await asyncio.sleep(revoke)
-                with contextlib.suppress(Exception):
-                    await edited.delete()
-            return edited
-        with contextlib.suppress(Exception):
-            cid = getattr(getattr(event, "message", None), "chat", None) or getattr(event, "chat", None)
+            cid = getattr(getattr(event, "chat", None), "id", None)
             if cid:
-                sent = await self.client.app.send_message(cid.id, text)
+                sent = await self.client.app.send_message(cid, text)
                 if revoke and sent:
                     await asyncio.sleep(revoke)
                     with contextlib.suppress(Exception):
@@ -515,69 +488,437 @@ class Music(Module):
             "Command harus dari dalam grup, atau pakai: play @grup <judul>"
         )
 
+    @staticmethod
+    async def _ffprobe_dur(dest: str) -> str:
+        """Durasi via ffprobe → 'm:ss' atau '-'."""
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                "-of", "csv=p=0", dest,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            )
+            out, _ = await proc.communicate()
+            dur_s = int(float(out.decode().strip() or 0))
+            return f"{dur_s // 60}:{dur_s % 60:02d}" if dur_s else "-"
+        except Exception:
+            return "-"
+
+    @staticmethod
+    def _build_stream(dest: str, video: bool):
+        """MediaStream gaya MusicSp._build_stream (video=SD 480p ultrafast)."""
+        from pytgcalls.types import MediaStream
+
+        if video:
+            from pytgcalls.types.stream import video_quality as _vq
+
+            return MediaStream(
+                dest,
+                audio_flags=MediaStream.Flags.REQUIRED,
+                video_flags=MediaStream.Flags.REQUIRED,
+                video_parameters=_vq.VideoQuality.SD_480p,
+                ffmpeg_parameters="-preset ultrafast -tune zerolatency",
+            )
+        return MediaStream(
+            dest,
+            audio_flags=MediaStream.Flags.REQUIRED,
+            video_flags=MediaStream.Flags.IGNORE,
+        )
+
     # ------------------------------------------------------
-    # Handler
+    # Watcher selesai lagu (reuse _wait_finish lama) → auto-next / loop
+    # ------------------------------------------------------
+
+    async def _wait_finish(self, chat_id: int, token: int) -> None:
+        dur = None
+        q = self._queue(chat_id)
+        dest = q[0].get("dest") if q else None
+        if dest and os.path.exists(dest):
+            with contextlib.suppress(Exception):
+                proc = await asyncio.create_subprocess_exec(
+                    "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                    "-of", "csv=p=0", dest,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                )
+                out, _ = await proc.communicate()
+                dur = float(out.decode().strip())
+        if dur and dur > 0:
+            await asyncio.sleep(dur + 5)
+        else:
+            await asyncio.sleep(240)  # fallback
+
+        # Kalau sudah ada play baru manual (token beda), watcher ini batal
+        if self.play_token != token:
+            return
+        if self.current_chat != chat_id:
+            return
+
+        q = self._queue(chat_id)
+        if not q:
+            return
+        # Loop: ulangi lagu sekarang, jangan pop
+        loop_n = self._loop(chat_id)
+        if loop_n > 0:
+            self.loop_count[chat_id] = loop_n - 1
+            asyncio.ensure_future(self._play_file(None, chat_id, q[0]))
+            return
+        # Hapus lagu selesai dari head, lanjut berikutnya
+        popped = q.pop(0)
+        self._cleanup(popped.get("dest"))
+        if q:
+            asyncio.ensure_future(self._play_file(None, chat_id, q[0]))
+            return
+        # Queue habis → assistant keluar VC
+        self.queues.pop(chat_id, None)
+        self.paused.discard(chat_id)
+        with contextlib.suppress(Exception):
+            call = await self._get_call()
+            await call.leave_call(chat_id)
+        if self.current_chat == chat_id:
+            self.current_chat = None
+
+    # ------------------------------------------------------
+    # Putar satu item queue + kartu Now Playing
+    # ------------------------------------------------------
+
+    async def _play_file(self, event, chat_id: int, info: dict) -> None:
+        """Download (kalau perlu) + play sebuah item queue via assistant."""
+        vid = info["vid"]
+        is_video = info.get("is_video", False)
+        self.paused.discard(chat_id)
+
+        dest = info.get("dest")
+        if not dest or not os.path.exists(dest):
+            tmp_dir = tempfile.mkdtemp(prefix="music_")
+            dest = os.path.join(tmp_dir, f"{vid}.{'mp4' if is_video else 'm4a'}")
+            if event is not None:
+                await self._status(event, "<emoji id='5231012545799666522'>⏳</emoji>", revoke=2)
+            try:
+                await _download_media(vid, dest, is_video, self.client.app)
+            except Exception as e:
+                self.logger.warning(f"download gagal ({info.get('title')}): {e!r}")
+                await self._status(event, f"Download gagal: <code>{e}</code>", revoke=2)
+                # Antrean jangan mati: lanjut ke lagu berikutnya
+                q = self._queue(chat_id)
+                with contextlib.suppress(Exception):
+                    if q and q[0] is info:
+                        q.pop(0)
+                    if q:
+                        await self._play_file(None, chat_id, q[0])
+                    else:
+                        await self._leave(chat_id)
+                return
+            if not is_video:
+                # Audio mode: extract track audio → file m4a murni
+                audio_dest = os.path.join(tmp_dir, f"{vid}_a.m4a")  # beda nama dari dest!
+                with contextlib.suppress(Exception):
+                    proc = await asyncio.create_subprocess_exec(
+                        "ffmpeg", "-y", "-i", dest, "-vn", "-acodec", "copy", audio_dest,
+                        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+                    await proc.wait()
+                    if os.path.exists(audio_dest) and os.path.getsize(audio_dest) > 10000:
+                        with contextlib.suppress(Exception):
+                            os.remove(dest)  # hapus file asli saja, JANGAN dir (audio_dest masih di situ)
+                        dest = audio_dest
+            info["dest"] = dest
+
+        try:
+            call = await self._get_call()
+            await call.play(chat_id, self._build_stream(dest, is_video))
+            self.current_chat = chat_id
+            self.play_token += 1
+            asyncio.ensure_future(self._wait_finish(chat_id, self.play_token))
+        except Exception as e:
+            import traceback as _tb
+            self.logger.warning(f"pytgcalls gagal ({info.get('title')}): {e!r}\n{_tb.format_exc()}\ndest={dest!r} exists={os.path.exists(dest)}")
+            await self._status(event, f"PyTgCalls: <code>{e}</code>", revoke=2)
+            q = self._queue(chat_id)
+            with contextlib.suppress(Exception):
+                if q and q[0] is info:
+                    q.pop(0)
+                if q:
+                    await self._play_file(None, chat_id, q[0])
+                else:
+                    await self._leave(chat_id)
+            return
+
+        if not info.get("dur") or info.get("dur") == "-":
+            info["dur"] = await self._ffprobe_dur(dest)
+        q = self._queue(chat_id)
+        if q and q[0] is info:
+            q[0] = info
+        await self._send_np_card(event, chat_id, info)
+
+    async def _leave(self, chat_id: int) -> None:
+        """Assistant keluar VC + reset state chat."""
+        with contextlib.suppress(Exception):
+            call = await self._get_call()
+            await call.leave_call(chat_id)
+        self.queues.pop(chat_id, None)
+        self.paused.discard(chat_id)
+        self.loop_count.pop(chat_id, None)
+        if self.current_chat == chat_id:
+            self.current_chat = None
+        await self._delete_now_playing(chat_id)
+
+    # ------------------------------------------------------
+    # Kartu Now Playing (rich blocks → fallback bot photo + tombol)
+    # ------------------------------------------------------
+
+    def _np_text(self, info: dict, chat_id: int) -> str:
+        q = self._queue(chat_id)
+        loop_n = self._loop(chat_id)
+        return (
+            "<b>♪ Now Playing</b>\n"
+            f"<blockquote><b>{info.get('title', '?')}</b>\n"
+            f"⏱ {info.get('dur', '-')}  •  {info.get('author', '-')}\n"
+            f"🎧 {'Video' if info.get('is_video') else 'Audio'}"
+            + (f"  •  🔁 Loop: {loop_n}x" if loop_n else "")
+            + "</blockquote>"
+        )
+
+    async def _send_np_card(self, event, chat_id: int, info: dict) -> None:
+        # Hapus kartu sebelumnya biar chat gak numpuk
+        await self._delete_now_playing(chat_id)
+
+        rich_done = False
+        try:
+            import richpyro as rp
+            from pyrogram.enums import ButtonStyle as _BS
+
+            trows = [
+                [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
+                 rp.table_cell(info.get("title", "?"), align="left")],
+                [rp.table_cell([ce("emo_uptime", "⏱"), " Duration"], align="left"),
+                 rp.table_cell(info.get("dur", "-"), align="left")],
+                [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
+                 rp.table_cell(info.get("author", "-"), align="left")],
+                [rp.table_cell([ce("emo_mode", "⚙️"), " Mode"], align="left"),
+                 rp.table_cell("Video" if info.get("is_video") else "Audio", align="left")],
+            ]
+            blocks = [
+                rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Now Playing")], size=1),
+                rp.table(trows, bordered=True, striped=True, compact=False),
+                rp.buttons(
+                    rp.btn("⏭", callback_data=b"music:skip", style=_BS.SUCCESS),
+                    rp.btn("⏹", callback_data=b"music:stop", style=_BS.DANGER),
+                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=_BS.DANGER),
+                ),
+            ]
+            rich_done = await self.send_rich_blocks(
+                event, blocks, query_prefix="music", chat_id=chat_id
+            )
+        except Exception as e:
+            with contextlib.suppress(Exception):
+                self.logger.warning(f"music rich failed: {e!r}")
+
+        if rich_done:
+            if event is not None:
+                with contextlib.suppress(Exception):
+                    await event.delete()
+            return
+
+        # Fallback: thumbnail + caption biasa via BOT (userbot gak bisa bawa tombol)
+        vid = info.get("vid", "")
+        try:
+            from pyrogram.types import InlineKeyboardButton as _IKB, InlineKeyboardMarkup as _IKM
+
+            kb = _IKM([
+                [
+                    _IKB("⏭", callback_data="music:skip"),
+                    _IKB("⏹", callback_data="music:stop"),
+                    _IKB("✕ Tutup", callback_data="music:close"),
+                ],
+            ])
+            snd = self.client.bot
+            target = chat_id if event is None else event.chat.id
+            _thumb = (
+                None
+                if (_plat_split(vid) or vid.startswith("tg:"))
+                else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+            )
+            if _thumb:
+                sent = await snd.send_photo(
+                    target, _thumb, caption=self._np_text(info, chat_id), reply_markup=kb
+                )
+            else:
+                sent = await snd.send_message(
+                    target, self._np_text(info, chat_id), reply_markup=kb
+                )
+            self.np_msgs[chat_id] = sent
+            if event is not None:
+                with contextlib.suppress(Exception):
+                    await event.delete()
+        except Exception as e:
+            with contextlib.suppress(Exception):
+                self.logger.warning(f"music card failed: {e!r}")
+
+    async def _delete_now_playing(self, chat_id: int | None = None) -> None:
+        """Hapus kartu Now Playing yang nyangkut di chat VC."""
+        msg = self.np_msgs.pop(chat_id, None) if chat_id else None
+        if msg and chat_id:
+            with contextlib.suppress(Exception):
+                await self.client.app.delete_messages(chat_id, [msg.id], revoke=True)
+
+    # ------------------------------------------------------
+    # Handler command (text sudah TANPA prefix)
     # ------------------------------------------------------
 
     @handler(filters.regex(MUSIC_PATTERN), 1)
     async def on_message_out(self, event: Message) -> None:
-        m = MUSIC_PATTERN.match(str(event.content).strip())
+        text = self.message_text(event).strip()
+        m = MUSIC_PATTERN.match(text)
         if not m:
             return
-
-        action = str(event.content).strip().split()[0].lower()
+        action = text.split()[0].lower()
         query = (m.group(1) or "").strip()
 
-        if action == "stop":
-            await self._do_stop(event)
-            return
+        # ── Kontrol playback (semua butuh VC aktif) ──
+        if action in ("pause", "resume", "skip", "stop", "end"):
+            return await self._handle_control(event, action, query)
 
-        # kontrol VC simpel
-        if action == "skip":
-            await self._do_skip(event)
-            return
-        if action == "loop":
-            if self.current_chat is None:
-                await self._status(event, "<code>Gak ada lagu yang diputar.</code>", revoke=2)
-                return
-            n = 5
-            if query and query.strip().isdigit():
-                n = max(1, min(int(query.strip()), 10))
-            self.loop_count = n
-            return
+        # ── play / vplay ──
+        if action in ("play", "vplay"):
+            return await self._handle_play(event, action, query)
 
-        # .stream / .radio: live stream langsung ke VC (m3u8/http URL), tanpa download
-        if action in ("stream", "radio"):
-            if not query or not query.startswith("http"):
-                return await self._status(event, "<b>Usage:</b> <code>.stream &lt;url radio/m3u8/stream&gt;</code>", revoke=2)
+    async def _handle_control(self, event: Message, action: str, query: str) -> None:
+        chat_id = self.current_chat
+        if action in ("play", "vplay") or chat_id is None:
+            # kontrol harus tahu chat VC; stop/end boleh dari grup mana pun
             try:
                 chat_id = self._resolve_chat(event)
             except RuntimeError as e:
-                return await self._status(event, f"<code>{e}</code>", revoke=2)
+                if action in ("stop", "end", "skip"):
+                    return await self._status(event, f"<code>{e}</code>", revoke=2)
+                return await self._status(event, "<code>Gak ada lagu yang diputar.</code>", revoke=2)
+
+        if action in ("stop", "end"):
+            return await self._do_stop(event, chat_id)
+
+        q = self._queue(chat_id)
+        if not q or self.current_chat != chat_id:
+            return await self._status(event, "<code>Gak ada lagu yang diputar.</code>", revoke=2)
+
+
+        elif action == "resume":
+            if chat_id not in self.paused:
+                return await self._status(event, "<code>Lagu lagi jalan, gak di-pause.</code>", revoke=2)
             try:
-                from pytgcalls.types import MediaStream
                 call = await self._get_call()
-                stream = MediaStream(query, audio_flags=MediaStream.Flags.REQUIRED, video_flags=MediaStream.Flags.IGNORE)
-                await call.play(chat_id, stream)
-                self.current_chat = chat_id
-                self.play_token += 1
-                asyncio.ensure_future(self._wait_finish(chat_id, query, self.play_token))
+                await call.resume(chat_id)
+                self.paused.discard(chat_id)
+                await self._status(event, "▶️ <b>Resumed</b>", revoke=2)
             except Exception as e:
-                return await self._status(event, f"Stream: <code>{e.__class__.__name__}: {e}</code>", revoke=2)
-            with contextlib.suppress(Exception):
-                await event.delete()
-            await self.client.app.send_message(
-                chat_id, "<b>📡 Live Stream</b>\n<blockquote>Streaming dimulai dari URL yang lu kasih</blockquote>",
-                disable_web_page_preview=True,
-            )
+                await self._status(event, f"Resume: <code>{e}</code>", revoke=2)
+
+        elif action == "skip":
+            await self._do_skip(event, chat_id)
+
+        if not q:
+            return await self._status(event, "<code>Queue kosong.</code>", revoke=2)
+        self.play_token += 1  # batalin watcher lagu lama biar gak pop dobel
+        popped = q.pop(0)
+        self._cleanup(popped.get("dest"))
+        if not q:
+            return await self._do_stop(event, chat_id)
+        await self._status(event, "⏭ <b>Skipped</b>", revoke=2)
+        await self._play_file(None, chat_id, q[0])
+
+    async def _do_stop(self, event, chat_id: int) -> None:
+        try:
+            self.play_token += 1
+            q = self._queue(chat_id)
+            for item in q:
+                self._cleanup(item.get("dest"))
+            if self.current_chat == chat_id or q:
+                await self._leave(chat_id)
+            self.queues.pop(chat_id, None)
+            self.paused.discard(chat_id)
+            await self._delete_now_playing(chat_id)
+            await self._status(event, "⏹ <b>Stopped</b> — assistant keluar VC.", revoke=3)
+        except Exception as e:
+            await self._status(event, f"<code>{e}</code>", revoke=2)
+
+    async def _do_skip(self, event, chat_id: int) -> None:
+        q = self._queue(chat_id)
+        if not q:
+            return await self._status(event, "<code>Gak ada lagu yang diputar.</code>", revoke=2)
+        self.play_token += 1  # batalin watcher lagu lama
+        popped = q.pop(0)
+        self._cleanup(popped.get("dest"))
+        if not q:
+            await self._leave(chat_id)
+            await self._status(event, "⏭ <b>Skipped</b> — antrean habis, assistant keluar.", revoke=3)
+        else:
+            asyncio.ensure_future(self._play_file(None, chat_id, q[0]))
+            await self._status(event, "⏭ <b>Skipped</b>", revoke=2)
+
+    async def _handle_playlist(self, event: Message, query: str) -> None:
+        col = self.client.db["music_playlist"]
+        uid = event.sender_id
+        if not query or query.lower() in ("show", "list"):
+            docs = [d async for d in col.find({"user_id": uid}).sort("pos", 1).limit(15)]
+            if not docs:
+                return await self._status(event, "<code>Playlist kosong. Tambah: playlist add &lt;judul&gt;</code>", revoke=5)
+            lines = [f"<b>{d['pos']}.</b> {d['title']} — <i>{d.get('author', '')}</i>" for d in docs]
+            return await self._status(event, "💽 <b>Playlist kamu:</b>\n" + "\n".join(lines), revoke=15)
+
+        sub = query.split(None, 1)
+        verb = sub[0].lower()
+        rest = sub[1].strip() if len(sub) > 1 else ""
+
+        if verb == "add":
+            if not rest:
+                return await self._status(event, "<b>Usage:</b> <code>playlist add &lt;judul&gt;</code>", revoke=3)
+            meta = await asyncio.to_thread(_yt_search_cached, rest)
+            if not meta:
+                return await self._status(event, "<code>Lagu gak ketemu.</code>", revoke=3)
+            vid, title, author = meta
+            last = await col.find_one({"user_id": uid}, sort=[("pos", -1)])
+            pos = (last["pos"] + 1) if last else 1
+            await col.insert_one({"user_id": uid, "pos": pos, "vid": vid, "title": title, "author": author})
+            return await self._status(event, f"✅ Ditambahkan ke playlist: <b>{title}</b>", revoke=5)
+
+        if verb == "del":
+            n = int(rest) if rest.isdigit() else None
+            if not n:
+                return await self._status(event, "<b>Usage:</b> <code>playlist del &lt;nomor&gt;</code>", revoke=3)
+            await col.delete_one({"user_id": uid, "pos": n})
+            return await self._status(event, f"🗑️ Item #{n} dihapus.", revoke=3)
+
+        if verb == "clear":
+            await col.delete_many({"user_id": uid})
+            return await self._status(event, "🧹 Playlist dikosongkan.", revoke=3)
+
+        if verb == "play":
+            # Enqueue semua isi playlist ke VC aktif
+            chat_id = self.current_chat
+            if chat_id is None:
+                try:
+                    chat_id = self._resolve_chat(event)
+                except RuntimeError as e:
+                    return await self._status(event, f"<code>{e}</code>", revoke=3)
+            docs = [d async for d in col.find({"user_id": uid}).sort("pos", 1)]
+            if not docs:
+                return await self._status(event, "<code>Playlist kosong.</code>", revoke=3)
+            q = self._queue(chat_id)
+            empty = not q
+            for d in docs:
+                q.append({"vid": d["vid"], "title": d["title"], "author": d.get("author", "")})
+            await self._status(event, f"💽 {len(docs)} lagu playlist masuk queue ✅", revoke=5)
+            if empty:
+                await self._play_file(None, chat_id, q[0])
             return
-        # play / vplay
+
+        return await self._status(event, "<b>Usage:</b> playlist [list|add|del|clear|play]", revoke=3)
+
+    # ------------------------------------------------------
+    # play / vplay (file TG, link platform, YouTube search)
+    # ------------------------------------------------------
+
+    async def _handle_play(self, event: Message, action: str, query: str) -> None:
         is_video = action == "vplay"
         if not query:
-            await self._status(
-                event, f"<b>Usage:</b> <code>{action} &lt;judul lagu&gt;</code>"
-            )
-            return
+            return await self._status(event, f"<b>Usage:</b> <code>{action} &lt;judul lagu&gt;</code>")
 
         # DM: first token bisa @grup
         chat_override = None
@@ -587,17 +928,15 @@ class Music(Module):
                 chat_override = parts[0]
                 query = parts[1] if len(parts) > 1 else ""
             if not query:
-                await self._status(event, f"<code>{action} @grup &lt;judul&gt;</code>", revoke=2)
-                return
+                return await self._status(event, f"<code>{action} @grup &lt;judul&gt;</code>", revoke=2)
 
         await self._status(event, "<emoji id='5231012545799666522'>⏳</emoji>", revoke=2)
 
-        # 0. Link platform non-YouTube (Spotify/SoundCloud/JioSaavn) via Arc
+        # 0. File TG di-reply / link platform non-YouTube / YouTube search
         vid = title = author = None
         _rep = getattr(event, "reply_to_message", None)
         _rep_media = _rep and (_rep.audio or _rep.video or _rep.document or _rep.voice)
         if _rep_media:
-            # play file yang di-reply langsung dari Telegram (port ArcMusic telegram platform)
             vid = f"tg:{_rep.chat.id}:{_rep.id}"
             _fname = None
             for _attr in (_rep.audio, _rep.video, _rep.document, _rep.voice):
@@ -610,29 +949,26 @@ class Music(Module):
             try:
                 name, _cdn = await asyncio.to_thread(_arc_platform_resolve, query)
             except Exception as e:
-                await self._status(event, f"Arc resolve gagal: <code>{e}</code>", revoke=2)
-                return
+                return await self._status(event, f"Arc resolve gagal: <code>{e}</code>", revoke=2)
             if "spotify" in query:
                 vid = f"plat:spotify:{query}"
             elif "soundcloud" in query:
                 vid = f"plat:soundcloud:{query}"
             else:
                 vid = f"plat:jiosaavn:{query}"
-            title, author = name, "Arc · " + ("Spotify" if "spotify" in query else "SoundCloud" if "soundcloud" in query else "JioSaavn")
+            title, author = name, "Arc · " + (
+                "Spotify" if "spotify" in query else "SoundCloud" if "soundcloud" in query else "JioSaavn"
+            )
         else:
-            # 1. Search (dengan cache TTL 6 jam)
             try:
-                loop = asyncio.get_event_loop()
-                result = await loop.run_in_executor(None, _yt_search_cached, query)
+                result = await asyncio.to_thread(_yt_search_cached, query)
             except Exception as e:
-                await self._status(event, f"Search gagal: <code>{e}</code>", revoke=2)
-                return
+                return await self._status(event, f"Search gagal: <code>{e}</code>", revoke=2)
             if not result:
-                await self._status(event, "<code>Lagu tidak ditemukan.</code>", revoke=2)
-                return
+                return await self._status(event, "<code>Lagu tidak ditemukan.</code>", revoke=2)
             vid, title, author = result
 
-        # 2. Resolve chat
+        # 1. Resolve chat tujuan
         try:
             if chat_override:
                 c = await self.client.app.get_chat(chat_override)
@@ -640,446 +976,170 @@ class Music(Module):
             else:
                 chat_id = self._resolve_chat(event)
         except RuntimeError as e:
-            await self._status(event, f"<code>{e}</code>", revoke=2)
-            return
+            return await self._status(event, f"<code>{e}</code>", revoke=2)
         except Exception as e:
-            await self._status(event, f"{e.__class__.__name__}: <code>{e}</code>", revoke=2)
-            return
+            return await self._status(event, f"{e.__class__.__name__}: <code>{e}</code>", revoke=2)
 
-        # 3. Download
-        # Kalau VC lagi jalan di chat ini → masuk antrian, bukan main langsung
-        if self.current_chat == chat_id and self.queue:
-            plat = _plat_split(vid)
-            url = plat[1] if plat else f"https://www.youtube.com/watch?v={vid}"
-            req_by = getattr(getattr(event, "from_user", None), "first_name", None) or "Assistant"
-            self.queue.append({"vid": vid, "title": title, "author": author,
-                               "is_video": is_video, "url": url,
-                               "dur": "-", "req_by": req_by})
-            pos = len(self.queue)
+        req_by = getattr(getattr(event, "from_user", None), "first_name", None) or "Assistant"
+        plat = _plat_split(vid)
+        url = plat[1] if plat else f"https://www.youtube.com/watch?v={vid}"
+        info = {"vid": vid, "title": title, "author": author, "is_video": is_video,
+                "url": url, "dur": "-", "req_by": req_by, "dest": None}
+
+        # 2. VC lagi jalan di chat ini → masuk antrian (gaya MusicSp: append ke queue)
+        q = self._queue(chat_id)
+        if q and self.current_chat == chat_id:
+            q.append(info)
+            pos = len(q)
+            # Kartu rich "Masuk Antrian" (gaya MusicSp) — tombol tutup biar bisa ditutup
             rich_ok = False
             try:
                 import richpyro as rp
                 from pyrogram.enums import ButtonStyle as _BS
-                trows = [
+
+                qrows = [
                     [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
                      rp.table_cell(title, align="left")],
-                    [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
-                     rp.table_cell(author, align="left")],
-                    [rp.table_cell([ce("emo_speed", "📍"), " Posisi"], align="left"),
+                    [rp.table_cell([ce("emo_uptime", "⏱"), " Posisi"], align="left"),
                      rp.table_cell(f"#{pos}", align="left")],
+                    [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
+                     rp.table_cell(author or "-", align="left")],
                 ]
-                blocks = [
-                    rp.heading([ce("emo_klip", "🎵"), " ", rp.bold("Masuk Antrian")], size=1),
-                    rp.table(trows, bordered=True, striped=True),
+                qblocks = [
+                    rp.heading([ce("emo_net", "➕"), " ", rp.bold("Masuk Antrian")], size=1),
+                    rp.table(qrows, bordered=True, striped=True, compact=False),
                     rp.buttons(
-                        rp.btn("Play Now", callback_data=f"music:playnow:{pos-1}".encode(), style=_BS.SUCCESS),
-                        rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
+                        rp.btn("▶️", callback_data=f"music:playnow:{pos-1}".encode(), style=_BS.SUCCESS),
+                        rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:qclose", style=_BS.DANGER),
                     ),
                 ]
-                rich_ok = await self.send_rich_blocks(event, blocks, query_prefix="antrian")
-                self.logger.warning(f"antrian rich: ok={rich_ok}")
+                rich_ok = await self.send_rich_blocks(
+                    event, qblocks, query_prefix="music", chat_id=chat_id
+                )
             except Exception as e:
                 with contextlib.suppress(Exception):
-                    self.logger.warning(f"antrian rich failed: {e!r}")
-            if not rich_ok:
-                cap = (
-                    "<b>➕ Masuk Antrian</b>\n"
-                    f"<blockquote><b>{title}</b>\n"
-                    f"Posisi: #{pos}  •  {author}</blockquote>"
-                )
-                await self.client.app.send_message(
-                    event.chat.id, cap, disable_web_page_preview=True,
-                )
-            with contextlib.suppress(Exception):
-                await event.delete()
-            return
-
-        tmp_dir = tempfile.mkdtemp(prefix="music_")
-        ext = "mp4" if is_video else "m4a"
-        dest = os.path.join(tmp_dir, f"{vid}.{ext}")
-        try:
-            loop = asyncio.get_event_loop()
-            await _download_media(vid, dest, is_video, self.client.app)
-        except Exception as e:
-            await self._status(event, f"Download gagal: <code>{e}</code>", revoke=2)
-            return
-
-        if not os.path.exists(dest) or os.path.getsize(dest) < 10000:
-            await self._status(event, "<code>Media kosong / terlalu kecil.</code>", revoke=2)
-            return
-
-        # 3b. Mode audio: extract track audio dari MP4 → file murni audio
-        if not is_video:
-            audio_dest = os.path.join(tmp_dir, f"{vid}.m4a")
-            try:
-                proc = await asyncio.create_subprocess_exec(
-                    "ffmpeg", "-y", "-i", dest, "-vn", "-acodec", "copy", audio_dest,
-                    stdout=asyncio.subprocess.DEVNULL,
-                    stderr=asyncio.subprocess.DEVNULL,
-                )
-                await proc.wait()
-                if os.path.exists(audio_dest) and os.path.getsize(audio_dest) > 10000:
-                    dest = audio_dest
-            except Exception:
-                pass  # pakai MP4 saja kalau ffmpeg gagal
-
-        # 4. Assistant join & play
-        try:
-            call = await self._get_call()
-            from pytgcalls.types import MediaStream
-
-            if is_video:
-                # Video + audio REQUIRED (jangan sampai video-only)
-                stream = MediaStream(
-                    dest,
-                    audio_flags=MediaStream.Flags.REQUIRED,
-                    video_flags=MediaStream.Flags.REQUIRED,
-                )
-            else:
-                # Audio mode: file m4a murni audio → IGNORE video (kalau tidak, VC menampilkan video)
-                stream = MediaStream(
-                    dest,
-                    audio_flags=MediaStream.Flags.REQUIRED,
-                    video_flags=MediaStream.Flags.IGNORE,
-                )
-            await call.play(chat_id, stream)
-            self.current_chat = chat_id
-            self.play_token += 1
-            asyncio.ensure_future(self._wait_finish(chat_id, dest, self.play_token))
-        except Exception as e:
-            await self._status(
-                event, f"PyTgCalls: <code>{e.__class__.__name__}: {e}</code>"
+                    self.logger.warning(f"queue card failed: {e!r}")
+            if rich_ok:
+                with contextlib.suppress(Exception):
+                    await event.delete()
+                return
+            cap = (
+                "<b>➕ Masuk Antrian</b>\n"
+                f"<blockquote><b>{title}</b>\n"
+                f"Posisi: #{pos}  •  {author}</blockquote>"
             )
-            return
-
-        yt_link = f"https://www.youtube.com/watch?v={vid}"
-
-        # Durasi via ffprobe
-        proc = await asyncio.create_subprocess_exec(
-            "ffprobe", "-v", "error", "-show_entries", "format=duration",
-            "-of", "csv=p=0", dest,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-        )
-        out, _ = await proc.communicate()
-        dur_s = int(float(out.decode().strip() or 0))
-        dur_txt = f"{dur_s // 60}:{dur_s % 60:02d}" if dur_s else "-"
-
-        # Daftarkan sebagai "now playing" (queue[0])
-        req_by = getattr(getattr(event, "from_user", None), "first_name", None) or "Assistant"
-        self.queue.insert(0, {"vid": vid, "title": title, "author": author,
-                              "is_video": is_video, "url": yt_link, "dur": dur_txt,
-                              "req_by": req_by})
-
-        # Kartu "Now Playing" — RICH: thumbnail + table + tombol (gaya animepic)
-        rich_done = False
-        if isinstance(event, Message):
-            try:
-                import richpyro as rp
-                from pyrogram.enums import ButtonStyle as _BS
-
-                trows = [
-                    [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
-                     rp.table_cell(title, align="left")],
-                    [rp.table_cell([ce("emo_uptime", "⏱"), " Duration"], align="left"),
-                     rp.table_cell(dur_txt, align="left")],
-                    [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
-                     rp.table_cell(author, align="left")],
-                    [rp.table_cell([ce("emo_mode", "⚙️"), " Mode"], align="left"),
-                     rp.table_cell("Video" if is_video else "Audio", align="left")],
-                ]
-                blocks = [
-                    rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Now Playing")], size=1),
-                    rp.table(trows, bordered=True, striped=True, compact=False),
-                ]
-                blocks.append(rp.buttons(
-                    rp.btn([ce("emo_stop", "⛔️")], callback_data=b"music:stop", style=_BS.DANGER),
-                    rp.btn([ce("emo_direct", "➡️")], callback_data=b"music:skip", style=_BS.PRIMARY),
-                    rp.btn([ce("emo_uptime", "⌛")], callback_data=b"music:loop", style=_BS.DEFAULT),
-                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
-                ))
-                rich_done = await self.send_rich_blocks(event, blocks, query_prefix="music")
-            except Exception as e:
-                with contextlib.suppress(Exception):
-                    self.logger.warning(f"music rich failed: {e!r}")
-
-            if not rich_done:
-                # Fallback: thumbnail + caption biasa
-                try:
-                    from pyrogram.types import InlineKeyboardButton as _IKB, InlineKeyboardMarkup as _IKM
-                    cap = (
-                        "<b>♪ Sekarang Diputar</b>\n"
-                        f"<blockquote><b>{title}</b>\n"
-                        f"⏱ {dur_txt}  •  {author}\n"
-                        f"🎧 {'Video' if is_video else 'Audio'}</blockquote>"
-                    )
-                    kb = _IKM([
-                        [
-                            _IKB("⏹ Stop", callback_data=b"music:stop"),
-                            _IKB("⏭ Skip", callback_data=b"music:skip"),
-                            _IKB("🔁 Loop", callback_data=b"music:loop"),
-                        ],
-                        [_IKB("✕ Tutup", callback_data=b"0")],
-                    ])
-                    # kirim sebagai BOT — akun user gak bisa bawa tombol di
-                    # pesan biasa (markup dibuang server)
-                    snd = self.client.bot
-                    _thumb = None if (_plat_split(vid) or vid.startswith("tg:")) else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
-                    if _thumb:
-                        await snd.send_photo(event.chat.id, _thumb, caption=cap, reply_markup=kb)
-                    else:
-                        await snd.send_message(event.chat.id, cap, reply_markup=kb)
-                    rich_done = True
-                except Exception as e:
-                    with contextlib.suppress(Exception):
-                        self.logger.warning(f"music card failed: {e!r}")
-
-        if rich_done:
+            with contextlib.suppress(Exception):
+                await self.client.app.send_message(event.chat.id, cap, disable_web_page_preview=True)
             with contextlib.suppress(Exception):
                 await event.delete()
+            return
+
+        # 3. Play langsung
+        q.insert(0, info)
+        await self._play_file(event, chat_id, info)
+
+    # ------------------------------------------------------
+    # Callback tombol kartu Now Playing
+    # ------------------------------------------------------
 
     @handler(_music_cb_filter, 1)
     async def on_inline_callback(self, event) -> None:
-        """Callback tombol rich dari kartu Now Playing."""
+        """Callback tombol dari kartu Now Playing."""
         from pyrogram.types import CallbackQuery
 
         if not isinstance(event, CallbackQuery):
             return
-        with contextlib.suppress(Exception):
-            self.logger.info(
-                f"cb-music: client={'bot' if event._client is self.client.bot else 'app'} "
-                f"user={getattr(getattr(event, 'from_user', None), 'id', None)} "
-                f"data={event.data!r}"
-            )
-        user = getattr(event, "from_user", None)
-        action = (event.data if isinstance(event.data, str) else event.data.decode()).split(":", 1)[1]
-        # tombol kontrol VC (stop/skip/loop) owner-only; sisanya bebas
-        if action in ("stop", "skip", "loop"):
-            if user and user.id != self.client.app.me.id:
-                with contextlib.suppress(Exception):
-                    await event.answer("Gua buntungin tangan lu memek", show_alert=True)
-                return
-        if action == "stop":
-            await self._do_stop(event)
-        elif action == "skip":
-            await self._do_skip(event)
-        elif action == "loop":
-            if self.current_chat is None:
-                with contextlib.suppress(Exception):
-                    await event.answer("Gak ada lagu.", show_alert=True)
-                return
-            self.loop_count = self.loop_count + 5 if self.loop_count < 10 else 0
-            n = self.loop_count
+        data = event.data if isinstance(event.data, str) else (event.data or b"").decode()
+        action = data.split(":", 1)[1]
+
+        if action == "qclose":
             with contextlib.suppress(Exception):
-                await event.answer(f"Loop {'OFF' if n == 0 else str(n) + 'x'}")
-        elif action.startswith("playnow:"):
+                await event.answer()
+            with contextlib.suppress(Exception):
+                from pyrogram.utils import unpack_inline_message_id
+                ids = unpack_inline_message_id(event.inline_message_id).id
+                await self.client.app.delete_messages(self.current_chat or self.client.app.me.id, ids)
+            with contextlib.suppress(Exception):
+                msg = getattr(event, "message", None)
+                if msg:
+                    await msg.delete()
+            return
+        chat_id = self.current_chat
+
+
+        if action.startswith("playnow:"):
             idx = int(action.split(":", 1)[1])
-            if not (0 <= idx < len(self.queue)):
+            q = self._queue(chat_id) if chat_id is not None else None
+            if not q or idx >= len(q):
                 with contextlib.suppress(Exception):
-                    await event.answer("Lagu gak ada di antrian.", show_alert=True)
+                    await event.answer("Lagu gak ada di queue.", show_alert=True)
                 return
-            # Naikin ke posisi 1 (setelah lagu yang sedang jalan), lalu skip
-            item = self.queue.pop(idx)
-            self.queue.insert(1, item)
             with contextlib.suppress(Exception):
-                await event.answer("▶ Memutar sekarang...")
-            # event=None → kartu & status dikirim ke chat VC (callback query gak bisa dipakai lama)
-            await self._do_skip(None)
-
-    async def _delete_now_playing(self) -> None:
-        """Hapus kartu Now Playing yang nyangkut di chat VC."""
-        msg = getattr(self, "np_msg", None)
-        if msg and self.current_chat:
+                await event.answer("▶️ Playing now...")
+            item = q.pop(idx)
+            q.insert(0, item)
             with contextlib.suppress(Exception):
-                await self.client.app.delete_messages(
-                    self.current_chat, [msg.id], revoke=True
-                )
-            self.np_msg = None
-
-    async def _do_stop(self, event) -> None:
-        try:
-            if self.current_chat:
-                self.play_token += 1
                 call = await self._get_call()
-                with contextlib.suppress(Exception):
-                    await call.leave_call(self.current_chat)
-                self.current_chat = None
-            self.loop_count = 0
-            self.queue.clear()
-            # hapus kartu Now Playing yang nyangkut
-            with contextlib.suppress(Exception):
-                await self._delete_now_playing()
-        except Exception as e:
-            await self._status(event, f"<code>{e}</code>", revoke=2)
-
-    # ------------------------------------------------------
-    # Queue & kontrol
-    # ------------------------------------------------------
-
-    async def _do_skip(self, event) -> None:
-        if not self.queue:
-            return await self._status(event, "<code>Queue kosong.</code>", revoke=2)
-        self.queue.pop(0)
-        # Batalin watcher lagu lama SEKARANG (token naik), biar gak nge-pop queue dobel
-        self.play_token += 1
-        if not self.queue:
-            await self._do_stop(event)
-            return
-        nxt = self.queue[0]
-        await self._play_file(event, nxt)
-
-    async def _play_file(self, event, info: dict) -> None:
-        """Download + play sebuah item queue (dict dengan vid/title/author/is_video)."""
-        vid = info["vid"]
-        is_video = info.get("is_video", False)
-        tmp_dir = tempfile.mkdtemp(prefix="music_")
-        ext = "mp4" if is_video else "m4a"
-        dest = os.path.join(tmp_dir, f"{vid}.{ext}")
-        with contextlib.suppress(Exception):
-            await self._status(event, "<emoji id='5231012545799666522'>⏳</emoji>", revoke=2)
-        try:
-            # yt-dlp via executor (sync)
-            asyncio.get_event_loop()
-            await _download_media(vid, dest, is_video, self.client.app)
-        except Exception as e2:
-            self.logger.warning(f"music download gagal ({info.get('title')}): {e2!r}")
-            await self._status(event, f"Download gagal: <code>{e2}</code>", revoke=2)
-            # Antrean jangan mati: lanjut ke lagu berikutnya
-            with contextlib.suppress(Exception):
-                if self.queue and self.current_chat:
-                    self.queue.pop(0)
-                if self.queue and self.current_chat:
-                    await self._play_file(None, self.queue[0])
-                elif self.current_chat:
-                    with contextlib.suppress(Exception):
-                        await self.call.leave_call(self.current_chat)
-                    self.current_chat = None
-            return
-        if not is_video:
-            audio_dest = os.path.join(tmp_dir, f"{vid}.m4a")
-            with contextlib.suppress(Exception):
-                proc = await asyncio.create_subprocess_exec(
-                    "ffmpeg", "-y", "-i", dest, "-vn", "-acodec", "copy", audio_dest,
-                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-                await proc.wait()
-                if os.path.exists(audio_dest) and os.path.getsize(audio_dest) > 10000:
-                    dest = audio_dest
-        try:
-            from pytgcalls.types import MediaStream
-            call = await self._get_call()
-            stream = MediaStream(
-                dest,
-                audio_flags=MediaStream.Flags.REQUIRED,
-                video_flags=MediaStream.Flags.REQUIRED if is_video else MediaStream.Flags.IGNORE,
-            )
-            await call.play(self.current_chat, stream)
-            self.play_token += 1
-            asyncio.ensure_future(self._wait_finish(self.current_chat, dest, self.play_token))
-        except Exception as e:
-            self.logger.warning(f"music pytgcalls gagal ({info.get('title')}): {e!r}")
-            await self._status(event, f"PyTgCalls: <code>{e}</code>", revoke=2)
-            # Antrean jangan mati: lanjut ke lagu berikutnya
-            with contextlib.suppress(Exception):
-                if self.queue:
-                    self.queue.pop(0)
-                if self.queue and self.current_chat:
-                    await self._play_file(None, self.queue[0])
-                elif self.current_chat:
-                    with contextlib.suppress(Exception):
-                        await self.call.leave_call(self.current_chat)
-                    self.current_chat = None
+                await self._play_file(None, chat_id, item)
             return
 
-        # Update durasi hasil ffprobe
-        dur_txt = info.get("dur", "-")
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                "ffprobe", "-v", "error", "-show_entries", "format=duration",
-                "-of", "csv=p=0", dest,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
-            )
-            out, _ = await proc.communicate()
-            dur_s = int(float(out.decode().strip() or 0))
-            if dur_s:
-                dur_txt = f"{dur_s // 60}:{dur_s % 60:02d}"
-                info["dur"] = dur_txt
-        except Exception:
-            pass
-        if self.queue and self.queue[0].get("vid") == vid:
-            self.queue[0] = info
-
-        # Kartu "Now Playing" — RICH photo_block + table (auto-next via event=None)
-        rich_done = False
-        try:
-            import richpyro as rp
-
-            from pyrogram.enums import ButtonStyle as _BS
-            trows = [
-                [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
-                 rp.table_cell(info["title"], align="left")],
-                [rp.table_cell([ce("emo_uptime", "⏱"), " Duration"], align="left"),
-                 rp.table_cell(dur_txt, align="left")],
-                [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
-                 rp.table_cell(info.get("author", "-"), align="left")],
-                [rp.table_cell([ce("emo_mode", "⚙️"), " Mode"], align="left"),
-                 rp.table_cell("Video" if is_video else "Audio", align="left")],
-                [rp.table_cell([ce("emo_klip", "📚"), " Queue"], align="left"),
-                 rp.table_cell(str(len(self.queue)), align="left")],
-            ]
-            blocks = [
-                rp.table([
-                    [rp.table_cell([ce("emo_speed", "🎶"), rp.bold("Now Playing")], is_header=True,
-                                   colspan=2, align="center")],
-                ], bordered=False, compact=False),
-                rp.table(trows, bordered=True, striped=True, compact=False),
-            ]
-            blocks.append(rp.buttons(
-                rp.btn([ce("emo_stop", "⛔️")], callback_data=b"music:stop", style=_BS.DANGER),
-                rp.btn([ce("emo_direct", "➡️")], callback_data=b"music:skip", style=_BS.PRIMARY),
-                rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
-            ))
-            rich_done = await self.send_rich_blocks(
-                event, blocks, query_prefix="music", chat_id=self.current_chat
-            )
-            if rich_done and event is not None:
-                with contextlib.suppress(Exception):
-                    await event.delete()
-        except Exception as e:
+        # kontrol playback owner-only
+        user = getattr(event, "from_user", None)
+        if user and user.id != self.client.app.me.id:
             with contextlib.suppress(Exception):
-                self.logger.warning(f"music rich failed: {e!r}")
-        if not rich_done:
-            # Fallback: thumbnail + caption biasa
-            try:
-                from pyrogram.types import InlineKeyboardButton as _IKB, InlineKeyboardMarkup as _IKM
-                cap = (
-                    "<b>♪ Sekarang Diputar</b>\n"
-                    f"<blockquote><b>{info['title']}</b>\n"
-                    f"⏱ {dur_txt}  •  {info.get('author', '-')}\n"
-                    f"🎧 {'Video' if is_video else 'Audio'}</blockquote>"
-                )
-                kb = _IKM([
-                    [
-                        _IKB("⏹ Stop", callback_data=b"music:stop"),
-                        _IKB("⏭ Skip", callback_data=b"music:skip"),
-                        _IKB("🔁 Loop", callback_data=b"music:loop"),
-                    ],
-                    [_IKB("✕ Tutup", callback_data=b"0")],
-                ])
-                target_chat = self.current_chat if event is None else event.chat.id
-                snd = self.client.bot
-                self.logger.info(f"NP fallback: chat={target_chat} vid={vid}")
-                _thumb = None if (_plat_split(vid) or vid.startswith("tg:")) else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
-                if _thumb:
-                    sent_np = await snd.send_photo(
-                        target_chat, _thumb, caption=cap, reply_markup=kb,
-                    )
-                else:
-                    sent_np = await snd.send_message(
-                        target_chat, cap, reply_markup=kb,
-                    )
-                self.logger.info(f"NP sent: {type(sent_np).__name__}")
-                if event is not None:
-                    with contextlib.suppress(Exception):
-                        await event.delete()
-            except Exception as e:
+                await event.answer("Bukan tombol lu 😌", show_alert=True)
+            return
+
+        if action == "close":
+            done = False
+            with contextlib.suppress(Exception):
+                await event.answer()
+            # Kartu inline: hapus via akun utama (pemilik pesan) pakai inline_message_id
+            with contextlib.suppress(Exception):
+                from pyrogram.utils import unpack_inline_message_id
+                ids = unpack_inline_message_id(event.inline_message_id).id
+                chat = self.current_chat or self.client.app.me.id
+                await self.client.app.delete_messages(chat, ids)
+                done = True
+            if not done:
                 with contextlib.suppress(Exception):
-                    self.logger.warning(f"music card failed: {e!r}")
+                    msg = getattr(event, "message", None)
+                    if msg:
+                        await msg.delete()
+                        done = True
+            if not done:
+                with contextlib.suppress(Exception):
+                    await event.edit_message_text("<i>❌ Kartu ditutup.</i>")
+            return
+
+        if chat_id is None:
+            with contextlib.suppress(Exception):
+                await event.answer("Gak ada lagu yang diputar.", show_alert=True)
+            return
+
+        if action == "pause":
+            if chat_id in self.paused:
+                with contextlib.suppress(Exception):
+                    await event.answer("Udah pause.", show_alert=True)
+                return
+            with contextlib.suppress(Exception):
+                call = await self._get_call()
+                await call.pause(chat_id)
+                self.paused.add(chat_id)
+                await event.answer("⏸ Paused")
+        elif action == "resume":
+            if chat_id not in self.paused:
+                with contextlib.suppress(Exception):
+                    await event.answer("Lagi jalan.", show_alert=True)
+                return
+            with contextlib.suppress(Exception):
+                call = await self._get_call()
+                await call.resume(chat_id)
+                self.paused.discard(chat_id)
+                await event.answer("▶️ Resumed")
+        elif action == "skip":
+            with contextlib.suppress(Exception):
+                await event.answer("⏭ Skip...")
+            await self._do_skip(None, chat_id)
+        elif action == "stop":
+            await self._do_stop(None, chat_id)

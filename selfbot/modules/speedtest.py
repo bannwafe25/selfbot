@@ -48,7 +48,7 @@ class Speedtest(Module):
 
                 blocks = [
                     rp.heading([ce("emo_speed", "⚡"), " ", rp.bold("Speedtest Results")], size=1),
-                    rp.divider(),
+                    rp.para(rp.italic(" ")),  # spacer
                     rp.table(
                         [[
                             rp.table_cell(rp.bold("Metrik"), is_header=True, align="left"),

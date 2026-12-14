@@ -301,7 +301,7 @@ class Help(Module):
 
         blocks = [
             rp.heading([ce("emo_robot", "🤖"), " ", rp.bold("Menu Bantuan Selfbot")], size=1),
-            rp.divider(),
+            rp.para(rp.italic(" ")),  # spacer
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.details(
                 [ce("emo_msg", "💬"), " ", rp.bold("Silakan pilih kategori di bawah ini:")],
@@ -610,10 +610,10 @@ class Help(Module):
         header = (
             f"<b>Selfbot Modules</b>\n\n"
             f"<blockquote>"
-            f"<code>Version </code> : <code>{__version__}</code>\n"
-            f"<code>Pyrogram</code> : <code>{pyrogram.__version__}</code>\n"
-            f"<code>Python  </code> : <code>{sys.version.split()[0]}</code>\n"
-            f"<code>Modules </code> : <code>{len(self.client.modules)}</code>"
+            f"<code>Version\u00a0</code>\u00a0: <code>{__version__}</code>\n"
+            f"<code>Pyrogram</code>\u00a0: <code>{pyrogram.__version__}</code>\n"
+            f"<code>Python\u00a0\u00a0</code>\u00a0: <code>{sys.version.split()[0]}</code>\n"
+            f"<code>Modules\u00a0</code>\u00a0: <code>{len(self.client.modules)}</code>"
             f"</blockquote>"
         )
         if quote:
