@@ -22,6 +22,7 @@ Batasan Telegram (terverifikasi di starbot):
 
 import asyncio
 import datetime as _dt
+import logging
 
 from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 
@@ -85,7 +86,7 @@ class _RichDispatch:
                             ),
                         )
                     except Exception as exc:
-                        print(f"[richsend] dispatch {prefix} failed: {exc!r}")
+                        logging.getLogger(__name__).warning(f"[richsend] dispatch {prefix} failed: {exc!r}")
                     return
 
         handler = RawUpdateHandler(_answer)
