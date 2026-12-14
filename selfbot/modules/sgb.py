@@ -77,7 +77,7 @@ class SGB(Module):
             )
 
             blocks = [
-                rp.heading([ce("emo_profil", "👤"), " ", rp.bold("SangMata — History")], size=2),
+                rp.heading([ce("emo_profil", "👤"), " ", rp.bold("SangMata — History")], size=1),
                 rp.para(result.strip()[:3600]),
             ]
 

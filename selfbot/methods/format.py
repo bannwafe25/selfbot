@@ -267,7 +267,7 @@ class Format:
 
             blocks = [
                 rp.heading([_ce("emo_robot", "🤖"), " ", rp.bold(title)], size=1),
-
+                rp.para(rp.italic(" ")),  # spacer biar judul gak nempel ke tabel
             ]
             # Blok media (video/foto) di atas tabel kalau ada
             if media_file:

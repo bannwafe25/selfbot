@@ -300,7 +300,8 @@ class Help(Module):
         ]
 
         blocks = [
-            rp.heading([ce("emo_robot", "🤖"), " ", rp.bold("Menu Bantuan Selfbot")], size=2),
+            rp.heading([ce("emo_robot", "🤖"), " ", rp.bold("Menu Bantuan Selfbot")], size=1),
+            rp.para(rp.italic(" ")),  # spacer
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.details(
                 [ce("emo_msg", "💬"), " ", rp.bold("Silakan pilih kategori di bawah ini:")],
@@ -368,7 +369,7 @@ class Help(Module):
         emo_key, emo_fb = _cat_emo.get(cname_real, ("emo_klip", "📂"))
         head_emo = self._ce(emo_key, emo_fb)
         blocks = [
-            rp.heading([head_emo, " ", rp.bold(cname_real)], size=2),
+            rp.heading([head_emo, " ", rp.bold(cname_real)], size=1),
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
 

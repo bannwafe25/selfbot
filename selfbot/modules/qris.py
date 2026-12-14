@@ -89,7 +89,7 @@ class Qris(Module):
             rich = InputRichMessage(
                 blocks=[
                     photo,
-                    rp.heading([ce('emo_klip', '💳'), rp.bold(" QRIS Payment")], size=2),
+                    rp.heading([ce('emo_klip', '💳'), rp.bold(" QRIS Payment")], size=1),
                     table,
                     buttons,
                 ]

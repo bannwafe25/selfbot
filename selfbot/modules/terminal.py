@@ -75,7 +75,7 @@ class Terminal(Module):
                     from selfbot.methods.format import ce
 
                     blocks = [
-                        rp.heading([ce("emo_proses", "⌨"), " ", rp.bold("Terminal")], size=2),
+                        rp.heading([ce("emo_proses", "⌨"), " ", rp.bold("Terminal")], size=1),
                         rp.divider(),
                         rp.para(f"$ {command}"),
                         rp.divider(),
