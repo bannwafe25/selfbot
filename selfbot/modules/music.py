@@ -696,7 +696,7 @@ class Music(Module):
                  rp.table_cell("Video" if info.get("is_video") else "Audio", align="left")],
             ]
             blocks = [
-                rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Now Playing")], size=1),
+                rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Now Playing")], size=2),
                 rp.table(trows, bordered=True, striped=True, compact=False),
                 rp.buttons(
                     rp.btn("⏭", callback_data=b"music:skip", style=_BS.SUCCESS),
@@ -1006,7 +1006,7 @@ class Music(Module):
                      rp.table_cell(author or "-", align="left")],
                 ]
                 qblocks = [
-                    rp.heading([ce("emo_net", "➕"), " ", rp.bold("Masuk Antrian")], size=1),
+                    rp.heading([ce("emo_net", "➕"), " ", rp.bold("Masuk Antrian")], size=2),
                     rp.table(qrows, bordered=True, striped=True, compact=False),
                     rp.buttons(
                         rp.btn("▶️", callback_data=f"music:playnow:{pos-1}".encode(), style=_BS.SUCCESS),

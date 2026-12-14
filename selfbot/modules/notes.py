@@ -214,7 +214,7 @@ class Notes(Module):
             from pyrogram.enums import ButtonStyle as _BS
 
             blocks = [
-                rp.heading([rp.bold("Available Notes")], size=1),
+                rp.heading([rp.bold("Available Notes")], size=2),
                 rp.para(rp.italic(f"{len(rows)} note tersimpan — buka pakai .note <nama>")),
                 rp.divider(),
             ]
