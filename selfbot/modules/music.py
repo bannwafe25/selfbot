@@ -658,7 +658,8 @@ class Music(Module):
                         _IKB("✕ Tutup", callback_data="music:close")]])
             snd = self.client.bot
             target = chat_id if event is None else event.chat.id
-            _thumb = None if vid.startswith("tg:") else f"https://i.ytimg.com/vi/{info.get('vid','')}/hqdefault.jpg"
+            _vid = info.get("vid", "")
+            _thumb = None if _vid.startswith(("tg:", "plat:")) else f"https://i.ytimg.com/vi/{_vid}/hqdefault.jpg"
             if _thumb and _thumb.startswith("https://i.ytimg.com"):
                 sent = await snd.send_photo(target, _thumb, caption=self._np_text(info, chat_id), reply_markup=kb)
             else:
