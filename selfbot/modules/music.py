@@ -323,6 +323,26 @@ async def _download_media(video_id: str, dest: str, video: bool, app=None) -> No
         return
     errs: list[str] = []
     plat = _plat_split(video_id)
+    # Sparrow: endpoint utama (YouTube id / query) — stream langsung
+    key = os.getenv("SPARROW_API_KEY")
+    if key:
+        try:
+            import urllib.parse as _up
+            if video:
+                url = f"https://apisparrow.site/stream?id={_up.quote(video_id)}&type=video&api_key={key}"
+            else:
+                url = f"https://apisparrow.site/sparrow/play?id={_up.quote(video_id)}&api_key={key}"
+            await asyncio.to_thread(_http_download, url, dest)
+            if os.path.getsize(dest) < 10000:
+                raise RuntimeError("sparrow: file kekecilan")
+            __import__("logging").getLogger("music").info(
+                f"sparrow OK: {_time.time()-_t0:.1f}s, {os.path.getsize(dest)/1e6:.2f}MB"
+            )
+            return
+        except Exception as e:
+            errs.append(f"sparrow: {e!r}")
+            with contextlib.suppress(Exception):
+                __import__("logging").getLogger("music").warning(f"sparrow gagal: {e!r}")
     if plat:
         # non-YouTube via Arc sinkron (spotify/soundcloud/jiosaavn)
         platform, link = plat
@@ -386,7 +406,7 @@ async def _download_media(video_id: str, dest: str, video: bool, app=None) -> No
 
 class Music(Module):
     """Music VC module — arsitektur ala AloneMusic (event-driven StreamEnded,
-    autoend) dengan engine Arc API.
+    autoend) dengan engine Sparrow API (fallback Arc).
 
     Command (tanpa prefix, di grup):
         play <judul> / vplay <judul> | skip | stop
