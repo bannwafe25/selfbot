@@ -410,6 +410,14 @@ class Music(Module):
         elif action.startswith("playnow:"):
             # PlayNow ala Shrutix: cabut dr pending, langsung muter (timpa current)
             qid = action.split(":", 1)[1]
+            # hapus kartu queue ini (rich inline: event.message=None)
+            if getattr(event, "inline_message_id", None):
+                with contextlib.suppress(Exception):
+                    cid, mid = self.ids(event.inline_message_id)
+                    await self.client.app.delete_messages(cid, mid)
+            elif getattr(event, "message", None):
+                with contextlib.suppress(Exception):
+                    await event.message.delete()
             q = self.queues.get(chat_id) or []
             idx = next((i for i, it in enumerate(q) if it.get("qid") == qid), None)
             if idx is None:
