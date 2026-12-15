@@ -141,10 +141,6 @@ class Music(Module):
         if q:
             q.pop(0)
         if not q:
-            if by != "auto":
-                with contextlib.suppress(Exception):
-                    await self.client.app.send_message(
-                        chat_id, "➻ sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ 🥺\n\n**» ɴᴏ ᴍᴏʀᴇ ǫᴜᴇᴜᴇᴅ ᴛʀᴀᴄᴋs, ʟᴇᴀᴠɪɴɢ ᴠɪᴅᴇᴏᴄʜᴀᴛ.**")
             with contextlib.suppress(Exception):
                 if self.call:
                     await self.call.leave_call(chat_id)
