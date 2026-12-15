@@ -145,7 +145,7 @@ class RestrictedSaver(Module):
                     f"{jenis} • {size_mb:.1f} MB",
                 ]
                 if media:
-                    blocks = [media, rp.divider(), rp.para(info), rp.footer("@zpselfbot")]
+                    blocks = [media, rp.divider(), rp.para(info), rp.footer("@zpfuckappbot")]
                     rich_raw = await rp.blocks_message(*blocks).write(client=self.client.bot)
                     return await self._dispatch_rich(event, rich_raw, "saver")
                 return False
