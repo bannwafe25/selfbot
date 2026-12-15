@@ -21,6 +21,7 @@ from selfbot.module import Module
 MUSIC_PATTERN = re.compile(r"^(?:play|vplay|skip|stop|end)(?:\s+([\s\S]+))?$", re.IGNORECASE)
 DURATION_LIMIT = 90  # menit
 SHRUTI = "https://api.shrutibots.in"
+CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "downloads")
 
 # Tombol ala FallenMusic.Helpers.inline.buttons
 KEYBOARD = IKM([
@@ -54,7 +55,12 @@ def _search(query):
 
 
 def _download(vid, dest, video):
-    """ShrutiAPI — GET /download?url={id}&type={audio|video} (ala ShrutixMusic)."""
+    """ShrutiAPI ala ShrutixMusic.Youtube._download_media: cache lokal
+    downloads/{id}.{m4a|mp4} — kalau file udah ada, gak didownload ulang."""
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    cache = os.path.join(CACHE_DIR, f"{vid}.{('mp4' if video else 'm4a')}")
+    if os.path.exists(cache) and os.path.getsize(cache) > 0:
+        return cache
     key = os.getenv("SHRUTI_API_KEY", "")
     if not key:
         raise RuntimeError("SHRUTI_API_KEY kosong")
@@ -62,10 +68,13 @@ def _download(vid, dest, video):
 
     url = f"{SHRUTI}/download?url={vid}&type={'video' if video else 'audio'}&api_key={key}"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as f:
+    with urllib.request.urlopen(req, timeout=300) as r, open(cache, "wb") as f:
         shutil.copyfileobj(r, f)
-    if os.path.getsize(dest) < 10000:
+    if os.path.getsize(cache) < 10000:
+        with contextlib.suppress(Exception):
+            os.remove(cache)
         raise RuntimeError("shruti: file kekecilan")
+    return cache
 
 
 class Music(Module):
@@ -115,10 +124,9 @@ class Music(Module):
 
     @staticmethod
     def _rm(dest):
-        if dest:
+        if dest and "music_" in os.path.dirname(dest or ""):
             with contextlib.suppress(Exception):
-                d = os.path.dirname(dest)
-                shutil.rmtree(d, ignore_errors=True) if "music_" in os.path.basename(d) else os.remove(dest)
+                shutil.rmtree(os.path.dirname(dest), ignore_errors=True)
 
     async def _clear(self, chat_id):
         """_clear_ ala Fallen: buang semua antrian + file."""
@@ -156,10 +164,8 @@ class Music(Module):
     async def _stream(self, event, chat_id, info):
         dest = info.get("dest")
         if not dest or not os.path.exists(dest):
-            tmp = tempfile.mkdtemp(prefix="music_")
-            dest = os.path.join(tmp, info["vid"].replace(":", "_") + (".mp4" if info["video"] else ".m4a"))
             try:
-                await asyncio.to_thread(_download, info["vid"], dest, info["video"])
+                dest = await asyncio.to_thread(_download, info["vid"], None, info["video"])
             except Exception as e:
                 self.logger.warning(f"download gagal: {e!r}")
                 await self._status(event, f"❌ Download gagal: <code>{e}</code>")
@@ -196,9 +202,7 @@ class Music(Module):
 
     async def _prefetch(self, info):
         with contextlib.suppress(Exception):
-            tmp = tempfile.mkdtemp(prefix="music_")
-            dest = os.path.join(tmp, info["vid"].replace(":", "_") + ".m4a")
-            await asyncio.to_thread(_download, info["vid"], dest, False)
+            dest = await asyncio.to_thread(_download, info["vid"], None, False)
             info["dest"] = dest
             self.logger.info(f"music: prefetch OK ({info['title'][:40]})")
 
