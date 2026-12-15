@@ -100,6 +100,10 @@ class RestrictedSaver(Module):
                 ),
             ]
             done = await self.send_rich_blocks(event, blocks, query_prefix="saver")
+            if done:
+                # kartu rich = pesan terpisah → hapus pesan command biar gak dobel
+                with contextlib.suppress(Exception):
+                    await event.delete()
         except Exception as e:
             with contextlib.suppress(Exception):
                 self.logger.warning(f"rich card gagal: {e!r}")
