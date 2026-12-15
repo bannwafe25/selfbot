@@ -4,6 +4,8 @@ Flow ala plugins/play/play.py + utils/stream/stream.py:
   searching → (queue card rich + PlayNow) | download dulu → join VC → NP rich card
 Engine download: ShrutiAPI + cache lokal downloads/{id}.m4a (ala Youtube.py).
 Auto-next via pytgcalls StreamEnded (core/call.py).
+Model queue ala Shrutix misc.db: db[chat_id][0] = now playing, sisanya pending.
+
 Command (di grup, tanpa prefix): play <judul> | vplay <judul> | skip | stop
 """
 import asyncio
@@ -13,7 +15,7 @@ import re
 import shutil
 
 from pyrogram import filters
-from pyrogram.types import CallbackQuery, InputMediaPhoto, Message
+from pyrogram.types import CallbackQuery, Message
 
 from selfbot.listener import handler
 from selfbot.module import Module
@@ -90,10 +92,16 @@ class Music(Module):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.call = None
-        self.chat = None
-        self.queues = {}   # chat_id -> [info, ...] (index 0 = now playing)
-        self.cards = {}    # chat_id -> Message kartu
-        self.np_msg = None
+        self.chat = None      # chat_id VC aktif
+        self.current = {}     # chat_id -> info now playing (ala db[chat_id][0])
+        self.queues = {}      # chat_id -> [info, ...] PENDING aja
+        self.cards = {}       # chat_id -> Message kartu fallback
+        self.np_msg = None    # kartu rich inline terakhir
+
+    # ── chat aktif: VC aktif ATAU ada lagu lagi diproses di chat itu ──
+
+    def _active(self, chat_id):
+        return self.chat == chat_id or chat_id in self.current or chat_id in self.queues
 
     # ── core/call.py: pytgcalls + StreamEnded → auto-next ──────
 
@@ -113,8 +121,7 @@ class Music(Module):
                     pt.ChatUpdate.Status.LEFT_GROUP,
                     pt.ChatUpdate.Status.CLOSED_VOICE_CHAT,
                 ):
-                    self.queues.pop(update.chat_id, None)
-                    self.chat = None if self.chat == update.chat_id else self.chat
+                    self._reset(update.chat_id)
                     await self._del_card(update.chat_id)
 
             await self.call.start()
@@ -122,39 +129,41 @@ class Music(Module):
 
     # ── utils/stream/queue.py: put_queue / clear ───────────────
 
-    async def put_queue(self, chat_id, info, position=None):
-        q = self.queues.setdefault(chat_id, [])
+    def put_queue(self, chat_id, info):
         info["qid"] = os.urandom(4).hex()
+        q = self.queues.setdefault(chat_id, [])
         q.append(info)
         return len(q)
 
-    async def _clear(self, chat_id):
+    def _reset(self, chat_id):
         self.queues.pop(chat_id, None)
+        self.current.pop(chat_id, None)
         if self.chat == chat_id:
             self.chat = None
-        await self._del_card(chat_id)
 
     # ── skip / stop (ala admins/callback.py) ───────────────────
 
     async def _skip(self, chat_id, by=None):
+        self.current.pop(chat_id, None)
         q = self.queues.get(chat_id) or []
-        if q:
-            q.pop(0)
         if not q:
+            # queue habis → keluar VC diam-diam
             with contextlib.suppress(Exception):
                 if self.call:
                     await self.call.leave_call(chat_id)
-            await self._clear(chat_id)
+            self._reset(chat_id)
+            await self._del_card(chat_id)
             return
-        await self._stream(None, chat_id, q[0])
+        await self._stream(None, chat_id, q.pop(0))
 
     async def _leave(self, chat_id):
         with contextlib.suppress(Exception):
             if self.call:
                 await self.call.leave_call(chat_id)
-        await self._clear(chat_id)
+        self._reset(chat_id)
+        await self._del_card(chat_id)
 
-    # ── utils/stream/stream.py: fetch + join_call + put_queue ──
+    # ── utils/stream/stream.py: fetch + join_call ──────────────
 
     async def _stream(self, event, chat_id, info):
         # _fetch: download DULU sebelum join call (ala Shrutix)
@@ -164,13 +173,10 @@ class Music(Module):
             self.logger.warning(f"download gagal: {e!r}")
             await self._edit(event, f"» ᴅᴏᴡɴʟᴏᴀᴅ ғᴀɪʟᴇᴅ\n**ᴇʀʀᴏʀ :** `{e}`")
             q = self.queues.get(chat_id) or []
-            with contextlib.suppress(Exception):
-                if q and q[0] is info:
-                    q.pop(0)
-                if q:
-                    await self._stream(None, chat_id, q[0])
-                else:
-                    await self._leave(chat_id)
+            if q:
+                await self._stream(None, chat_id, q.pop(0))
+            else:
+                await self._leave(chat_id)
             return
         info["path"] = dest
 
@@ -185,16 +191,20 @@ class Music(Module):
         except Exception as e:
             self.logger.warning(f"play gagal: {e!r}")
             await self._edit(event, f"❌ VC: <code>{e}</code>")
-            await self._leave(chat_id)
+            q = self.queues.get(chat_id) or []
+            if q:
+                await self._stream(None, chat_id, q.pop(0))
+            else:
+                await self._leave(chat_id)
             return
 
         self.chat = chat_id
-        q = self.queues.get(chat_id) or []
+        self.current[chat_id] = info
         await self._np_card(chat_id, info, event)
         # prefetch: download lagu berikutnya di belakang
-        nxt = q[1] if len(q) > 1 else None
-        if nxt and not nxt.get("path"):
-            asyncio.ensure_future(self._prefetch(nxt))
+        q = self.queues.get(chat_id) or []
+        if q and not q[0].get("path"):
+            asyncio.ensure_future(self._prefetch(q[0]))
 
     async def _prefetch(self, info):
         with contextlib.suppress(Exception):
@@ -206,8 +216,8 @@ class Music(Module):
 
     async def _np_card(self, chat_id, info, event):
         await self._del_card(chat_id)
-        q = self.queues.get(chat_id, [])
-        pos = f" • antrian: {len(q) - 1}" if len(q) > 1 else ""
+        pending = len(self.queues.get(chat_id, []))
+        pos = f" • antrian: {pending}" if pending else ""
         done = False
         try:
             import richpyro as rp
@@ -320,7 +330,7 @@ class Music(Module):
         query = (m.group(1) or "").strip() if m else ""
         chat_id = event.chat.id
         if action == "skip":
-            if self.chat != chat_id:
+            if not self._active(chat_id):
                 return await self._status(event, "» ɢᴀᴋ ᴀᴅᴀ ʏɢ ᴅɪᴘᴜᴛᴀʀ.")
             return await self._skip(chat_id)
         if action in ("stop", "end"):
@@ -341,10 +351,9 @@ class Music(Module):
         info["video"] = action == "vplay"
         info["req"] = event.from_user.first_name if event.from_user else "-"
 
-        q = self.queues.get(chat_id) or []
-        if q or self.chat == chat_id:
+        if self._active(chat_id):
             # put_queue + send_queue_rich (ala _announce_queue)
-            position = await self.put_queue(chat_id, info)
+            position = self.put_queue(chat_id, info)
             await self._edit(mystic, f"➻ ᴀᴅᴅᴇᴅ ᴛᴏ ǫᴜᴇᴜᴇ ᴀᴛ {position}")
             await self._queue_card(chat_id, info, position)
             return
@@ -359,13 +368,21 @@ class Music(Module):
     async def on_inline_callback(self, event):
         data = event.data.decode() if isinstance(event.data, bytes) else (event.data or "")
         action = data.split(":", 1)[1]
-        chat_id = self.chat
+        # chat dari kartu (pesan normal) dulu, fallback ke VC aktif
+        chat_id = None
+        if getattr(event, "message", None) and getattr(event.message, "chat", None):
+            chat_id = event.message.chat.id
+        chat_id = chat_id or self.chat
 
         if action == "close":
             with contextlib.suppress(Exception):
                 await event.answer()
             with contextlib.suppress(Exception):
                 await event.message.delete()
+            if chat_id:
+                self.cards.pop(chat_id, None)
+                if self.np_msg:
+                    self.np_msg = None
             return
         if chat_id is None:
             return await self._answer(event, "Gak ada lagu yang diputar.")
@@ -377,14 +394,13 @@ class Music(Module):
             await self._answer(event, "sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ ❄")
             await self._leave(chat_id)
         elif action.startswith("playnow:"):
-            # PlayNow|chat_qid ala Shrutix: langsung muter lagu dr antrian
+            # PlayNow ala Shrutix: cabut dr pending, langsung muter (timpa current)
             qid = action.split(":", 1)[1]
             q = self.queues.get(chat_id) or []
             idx = next((i for i, it in enumerate(q) if it.get("qid") == qid), None)
-            if idx is None or idx == 0:
-                return await self._answer(event, "Lagu udah playing." if idx == 0 else "Lagu gak ketemu.", alert=True)
+            if idx is None:
+                return await self._answer(event, "Lagu gak ketemu di antrian.", alert=True)
             item = q.pop(idx)
-            q.insert(0, item)
             await self._answer(event, "▶️ Playing now...")
             await self._stream(None, chat_id, item)
 
