@@ -324,8 +324,7 @@ class Music(Module):
                 return await self._status(event, "» ɢᴀᴋ ᴀᴅᴀ ʏɢ ᴅɪᴘᴜᴛᴀʀ.")
             return await self._skip(chat_id)
         if action in ("stop", "end"):
-            await self._leave(chat_id)
-            return await self._status(event, "➻ sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ/sᴛᴏᴘᴘᴇᴅ ❄\n└ ᴀssɪsᴛᴀɴᴛ ᴋᴇʟᴜᴀʀ ᴠᴄ.")
+            return await self._leave(chat_id)
         # play / vplay
         if not query:
             return await self._status(event, "» ᴡʜᴀᴛ ᴅᴏ ʏᴏᴜ ᴡᴀɴɴᴀ ᴘʟᴀʏ ?")
@@ -377,8 +376,6 @@ class Music(Module):
         elif action == "stop":
             await self._answer(event, "sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ ❄")
             await self._leave(chat_id)
-            with contextlib.suppress(Exception):
-                await self.client.app.send_message(chat_id, "➻ sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ/sᴛᴏᴘᴘᴇᴅ ❄\n└ ᴀssɪsᴛᴀɴᴛ ᴋᴇʟᴜᴀʀ ᴠᴄ.")
         elif action.startswith("playnow:"):
             # PlayNow|chat_qid ala Shrutix: langsung muter lagu dr antrian
             qid = action.split(":", 1)[1]
