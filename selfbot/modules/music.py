@@ -22,7 +22,7 @@ async def _music_cb_filter(flt, event):
 
 
 MUSIC_PATTERN = re.compile(
-    r"^(?:play|vplay|stop|skip|pause|resume|replay|volume|joinvc|rejoin|end|stream|radio)(?:\s+([\s\S]+))?$",
+    r"^(?:play|vplay|skip|stop|end)(?:\s+([\s\S]+))?$",
     re.IGNORECASE,
 )
 
@@ -386,23 +386,19 @@ async def _download_media(video_id: str, dest: str, video: bool, app=None) -> No
 
 class Music(Module):
     """Music VC module — arsitektur ala AloneMusic (event-driven StreamEnded,
-    tombol kontrol lengkap, replay, autoend) dengan engine Arc API.
+    autoend) dengan engine Arc API.
 
     Command (tanpa prefix, di grup):
-        play <judul> / vplay <judul> | skip | stop | pause | resume
-        replay | volume <1-200> | joinvc [@grup] | rejoin
+        play <judul> / vplay <judul> | skip | stop
     """
 
     name = "Music Assistant"
-    cmds = "play|vplay <judul> | skip | stop | pause | resume | replay | volume | joinvc | rejoin"
+    cmds = "play|vplay <judul> | skip | stop"
     desc = {
         "play <judul>": "Assistant join VC & putar AUDIO.",
         "vplay <judul>": "Assistant join VC & putar VIDEO.",
-        "pause / resume": "Jeda / lanjut playback.",
-        "replay": "Ulangi lagu dari awal.",
         "skip": "Lewati lagu.",
         "stop": "Stop & assistant keluar VC.",
-        "volume <n>": "Set volume 1–200.",
         "e.g.": "play melukis senja",
     }
 
@@ -619,26 +615,6 @@ class Music(Module):
             video_flags=MediaStream.Flags.IGNORE,
         )
 
-    async def _silent_stream(self):
-        path = "/tmp/music_silent.mp3"
-        if not os.path.exists(path) or os.path.getsize(path) < 1000:
-            proc = await asyncio.create_subprocess_exec(
-                "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
-                "-t", "3600", "-b:a", "32k", path,
-                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-            await proc.wait()
-        return self._build_stream(path, False)
-
-    # ── kartu (rich gaya lama + fallback) ──────────────────────
-
-    def _np_text(self, info, chat_id):
-        return (
-            "<b>♪ Now Playing</b>\n"
-            f"<blockquote><b>{info.get('title', '?')}</b>\n"
-            f"⏱ {info.get('dur', '-')}  •  {info.get('author', '-')}\n"
-            f"🎧 {'Video' if info.get('is_video') else 'Audio'}</blockquote>"
-        )
-
     async def _send_np_card(self, event, chat_id, info):
         await self._delete_now_playing(chat_id)
         rich_done = False
@@ -660,9 +636,6 @@ class Music(Module):
                 rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Now Playing")], size=2),
                 rp.table(trows, bordered=True, striped=True, compact=False),
                 rp.buttons(
-                    rp.btn("▶️", callback_data=b"music:resume", style=_BS.SUCCESS),
-                    rp.btn("⏸", callback_data=b"music:pause", style=_BS.SUCCESS),
-                    rp.btn("↻", callback_data=b"music:replay", style=_BS.SUCCESS),
                     rp.btn("⏭", callback_data=b"music:skip", style=_BS.SUCCESS),
                     rp.btn("⏹", callback_data=b"music:stop", style=_BS.DANGER),
                     rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=_BS.DANGER),
@@ -685,10 +658,7 @@ class Music(Module):
             from pyrogram.types import InlineKeyboardButton as _IKB, InlineKeyboardMarkup as _IKM
 
             kb = _IKM([
-                [_IKB("▶️", callback_data="music:resume"),
-                 _IKB("⏸", callback_data="music:pause"),
-                 _IKB("↻", callback_data="music:replay"),
-                 _IKB("⏭", callback_data="music:skip"),
+                [_IKB("⏭", callback_data="music:skip"),
                  _IKB("⏹", callback_data="music:stop")],
                 [_IKB("✕ Tutup", callback_data="music:close")],
             ])
@@ -724,14 +694,8 @@ class Music(Module):
             return
         action = text.split()[0].lower()
         query = (m.group(1) or "").strip()
-        if action in ("skip", "stop", "pause", "resume", "replay"):
-            return await self._handle_control(event, action)
-        if action == "volume":
-            return await self._handle_volume(event, query)
-        if action == "joinvc":
-            return await self._handle_joinvc(event, query)
-        if action == "rejoin":
-            return await self._handle_rejoin(event)
+        if action in ("skip", "stop", "end"):
+            return await self._handle_control(event, "stop" if action in ("stop", "end") else "skip")
         if action in ("play", "vplay"):
             return await self._handle_play(event, action, query)
 
@@ -762,55 +726,6 @@ class Music(Module):
                 self._cleanup(item.get("dest"))
             await self._leave(chat_id)
             await self._status(event, "⏹ <b>Stopped</b> — assistant keluar VC.", revoke=3)
-        elif action == "pause":
-            with contextlib.suppress(Exception):
-                await call.pause(chat_id)
-            await self._status(event, "⏸ <b>Paused</b>", revoke=3)
-        elif action == "resume":
-            with contextlib.suppress(Exception):
-                await call.resume(chat_id)
-            await self._status(event, "▶️ <b>Resumed</b>", revoke=3)
-        elif action == "replay":
-            await self._play_item(None, chat_id, q[0])
-            await self._status(event, "↻ <b>Replaying</b>", revoke=3)
-
-    async def _handle_volume(self, event, query):
-        if not query or not query.strip().isdigit():
-            return await self._status(event, "<b>Usage:</b> <code>volume 50</code> (1–200)", revoke=3)
-        vol = max(1, min(200, int(query.strip())))
-        if self.current_chat is None:
-            return await self._status(event, "<code>Gak ada VC aktif.</code>", revoke=2)
-        try:
-            call = await self._get_call()
-            await call.change_volume_call(self.current_chat, vol)
-            await self._status(event, f"🔊 <b>Volume: {vol}</b>", revoke=3)
-        except Exception as e:
-            await self._status(event, f"Volume: <code>{e}</code>", revoke=3)
-
-    async def _handle_joinvc(self, event, query):
-        try:
-            chat_id = await self.client.app.get_chat(query).id if query.startswith("@") else None
-        except Exception as e:
-            return await self._status(event, f"Chat gak ketemu: <code>{e}</code>", revoke=3)
-        chat_id = chat_id or self._resolve_chat(event)
-        try:
-            call = await self._get_call()
-            await call.play(chat_id, await self._silent_stream())
-        except Exception as e:
-            return await self._status(event, f"Join VC: <code>{e}</code>", revoke=3)
-        self.current_chat = chat_id
-        self._queue(chat_id)
-        await self._status(event, "✅ <b>Assistant masuk VC</b>", revoke=3)
-
-    async def _handle_rejoin(self, event):
-        if self.current_chat is None:
-            return await self._status(event, "<code>Gak ada VC aktif.</code>", revoke=2)
-        try:
-            call = await self._get_call()
-            await call.play(self.current_chat, await self._silent_stream())
-            await self._status(event, "🔄 <b>Rejoined</b>", revoke=3)
-        except Exception as e:
-            await self._status(event, f"Rejoin: <code>{e}</code>", revoke=3)
 
     async def _handle_play(self, event, action, query):
         is_video = action == "vplay"
@@ -964,25 +879,9 @@ class Music(Module):
                     await self.client.app.delete_messages(self.current_chat, ids)
             return
 
-        if action in ("skip", "stop", "pause", "resume", "replay"):
+        if action in ("skip", "stop"):
             if action in ("skip", "stop"):
                 with contextlib.suppress(Exception):
                     await event.answer("⏭ Skip..." if action == "skip" else "⏹ Stop...")
                 await self._handle_control(None, action)
                 return
-            try:
-                call = await self._get_call()
-                if action == "pause":
-                    await call.pause(chat_id)
-                    await event.answer("⏸ Paused")
-                elif action == "resume":
-                    await call.resume(chat_id)
-                    await event.answer("▶️ Resumed")
-                else:  # replay
-                    q = self._queue(chat_id)
-                    if q:
-                        await self._play_item(None, chat_id, q[0])
-                        await event.answer("↻ Replaying")
-            except Exception as e:
-                with contextlib.suppress(Exception):
-                    await event.answer(f"❌ {e}", show_alert=True)
