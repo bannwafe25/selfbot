@@ -552,6 +552,23 @@ class Music(Module):
         if q and q[0] is info:
             q[0] = info
         await self._send_np_card(event, chat_id, info)
+        # Prefetch: download lagu berikutnya di belakang biar auto-next instan
+        nxt = q[1] if len(q) > 1 else None
+        if nxt and not nxt.get("dest"):
+            asyncio.ensure_future(self._prefetch(chat_id, nxt))
+
+    async def _prefetch(self, chat_id, info):
+        try:
+            vid = info["vid"]
+            tmp_dir = tempfile.mkdtemp(prefix="music_")
+            safe = vid.replace(":", "_").replace("/", "_")
+            dest = os.path.join(tmp_dir, f"{safe}.m4a")
+            await _download_media(vid, dest, False, self.client.app)
+            info["dest"] = dest
+            self.logger.info(f"music: prefetch OK ({info.get('title', '')[:40]})")
+        except Exception as e:
+            with contextlib.suppress(Exception):
+                self.logger.warning(f"prefetch gagal: {e!r}")
 
     async def _leave(self, chat_id, announce: bool = False):
         with contextlib.suppress(Exception):
