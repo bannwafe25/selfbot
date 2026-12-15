@@ -377,6 +377,21 @@ class Music(Module):
         if action == "close":
             with contextlib.suppress(Exception):
                 await event.answer()
+            # Rich inline: event.message=None → delete via inline_message_id
+            if not getattr(event, "message", None) and getattr(
+                event, "inline_message_id", None
+            ):
+                try:
+                    cid, mid = self.ids(event.inline_message_id)
+                except Exception:
+                    cid, mid = chat_id, None
+                if cid and mid:
+                    with contextlib.suppress(Exception):
+                        await self.client.app.delete_messages(cid, mid)
+                if chat_id:
+                    self.cards.pop(chat_id, None)
+                    self.np_msg = None
+                return
             with contextlib.suppress(Exception):
                 await event.message.delete()
             if chat_id:
