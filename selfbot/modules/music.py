@@ -353,7 +353,9 @@ class Music(Module):
         if self._active(chat_id):
             # put_queue + send_queue_rich (ala _announce_queue)
             position = self.put_queue(chat_id, info)
-            await self._edit(mystic, f"➻ ᴀᴅᴅᴇᴅ ᴛᴏ ǫᴜᴇᴜᴇ ᴀᴛ {position}")
+            if mystic:
+                with contextlib.suppress(Exception):
+                    await mystic.delete()
             await self._queue_card(chat_id, info, position)
             return
         if mystic:
