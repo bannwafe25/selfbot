@@ -70,7 +70,7 @@ class Help(Module):
         "purge": ("", "Admin"),
         "delete": ("", "Admin"),
         "pmbl": ("", "Admin"),
-        "ttl": ("", "Admin"),
+        "ttlguard": ("", "Admin"),
         "broadcast": ("", "Chat"),
         "notes": ("", "Chat"),
         "quotly": ("", "Chat"),
