@@ -16,7 +16,7 @@ from selfbot.listener import handler
 from selfbot.module import Module
 
 DL_PATTERN = re.compile(
-    r"^\.?dl(?:\s+((?:https?://)?t\.me/[^\s]+(?:\s+(?:https?://)?t\.me/[^\s]+)*))?\s*$",
+    r"^\.?dl\s+(?:https?://)?t\.me/[\s\S]+$",
     re.IGNORECASE,
 )
 
