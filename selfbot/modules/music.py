@@ -24,8 +24,7 @@ SPARROW = "https://apisparrow.site"
 
 # Tombol ala FallenMusic.Helpers.inline.buttons
 KEYBOARD = IKM([
-    [IKB("▷", callback_data="music:resume"), IKB("II", callback_data="music:pause"),
-     IKB("‣‣I", callback_data="music:skip"), IKB("▢", callback_data="music:stop")],
+    [IKB("‣‣I", callback_data="music:skip"), IKB("▢", callback_data="music:stop")],
     [IKB("❄ ᴄʟᴏsᴇ ❄", callback_data="music:close")],
 ])
 
@@ -34,7 +33,7 @@ def _cb(flt, event):
     if not isinstance(event, CallbackQuery):
         return False
     data = event.data.decode() if isinstance(event.data, bytes) else (event.data or "")
-    return bool(re.match(r"^music:(resume|pause|skip|stop|close)$", data))
+    return bool(re.match(r"^music:(skip|stop|close)$", data))
 
 
 def _search(query):
@@ -230,8 +229,6 @@ class Music(Module):
                 rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Started Streaming")], size=2),
                 rp.table(rows, bordered=True, striped=True, compact=False),
                 rp.buttons(
-                    rp.btn("▷", callback_data=b"music:resume", style=BS.SUCCESS),
-                    rp.btn("II", callback_data=b"music:pause", style=BS.SUCCESS),
                     rp.btn("‣‣I", callback_data=b"music:skip", style=BS.SUCCESS),
                     rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
                     rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
@@ -352,18 +349,6 @@ class Music(Module):
             await self._leave(chat_id)
             with contextlib.suppress(Exception):
                 await self.client.app.send_message(chat_id, "➻ sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ/sᴛᴏᴘᴘᴇᴅ ❄\n└ ᴀssɪsᴛᴀɴᴛ ᴋᴇʟᴜᴀʀ ᴠᴄ.")
-        elif action == "pause":
-            try:
-                await (await self._call()).pause(chat_id)
-                await self._answer(event, "sᴛʀᴇᴀᴍ ᴘᴀᴜsᴇᴅ 🥺")
-            except Exception as e:
-                await self._answer(event, f"❌ {e}", alert=True)
-        elif action == "resume":
-            try:
-                await (await self._call()).resume(chat_id)
-                await self._answer(event, "sᴛʀᴇᴀᴍ ʀᴇsᴜᴍᴇᴅ 💫")
-            except Exception as e:
-                await self._answer(event, f"❌ {e}", alert=True)
 
     @staticmethod
     async def _answer(event, text, alert=False):
