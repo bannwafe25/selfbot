@@ -200,7 +200,7 @@ class Music(Module):
             IKB("❌", callback_data="music:close"),
         ]])
         try:
-            sent = await self.client.bot.send_message(chat_id, text, reply_markup=kb)
+            sent = await self.client.app.send_message(chat_id, text, reply_markup=kb)
             self.np_msgs[chat_id] = sent
         except Exception as e:
             self.logger.warning(f"card gagal: {e!r}")
