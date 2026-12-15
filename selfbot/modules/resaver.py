@@ -5,12 +5,14 @@
 Support: t.me/channel/123 (public) & t.me/c/1234567/123 (private).
 """
 import asyncio
+import contextlib
+import html
 import os
 import re
 import tempfile
 
 from pyrogram import filters
-from pyrogram.types import Message
+from pyrogram.types import CallbackQuery, Message
 
 from selfbot.listener import handler
 from selfbot.module import Module
@@ -21,6 +23,13 @@ DL_PATTERN = re.compile(
 )
 
 LINK_RE = re.compile(r"(?:https?://)?t\.me/(c/(\d+)|([A-Za-z0-9_]{4,}))/(\d+)", re.IGNORECASE)
+
+
+async def _cb(flt, event):
+    if not isinstance(event, CallbackQuery):
+        return False
+    data = event.data.decode() if isinstance(event.data, bytes) else (event.data or "")
+    return data == "saver:close"
 
 
 class RestrictedSaver(Module):
@@ -65,10 +74,55 @@ class RestrictedSaver(Module):
                 ok += 1
             except Exception as e:
                 fail.append(f"{mid}: {type(e).__name__}")
-        text = f"<b>📥 Restricted Saver</b>\n‣ Berhasil: <b>{ok}</b>"
-        if fail:
-            text += f"\n‣ Gagal: {' • '.join(fail[:5])}"
-        await event.edit_text(text)
+        await self._card(event, ok, fail)
+
+    async def _card(self, event, ok, fail):
+        try:
+            import richpyro as rp
+            from pyrogram.enums import ButtonStyle as BS
+            from selfbot.methods.format import ce
+
+            rows = [[
+                rp.table_cell([ce("emo_klip", "📥"), " Berhasil"], align="left"),
+                rp.table_cell(rp.bold(str(ok)), align="left"),
+            ]]
+            if fail:
+                rows.append([
+                    rp.table_cell([ce("emo_tutup", "⚠️"), " Gagal"], align="left"),
+                    rp.table_cell(html.escape(" • ".join(fail[:4])), align="left"),
+                ])
+            blocks = [
+                rp.heading([ce("emo_now", "📥"), " ", rp.bold("Restricted Saver")], size=2),
+                rp.para([ce("emo_klip", "🔗"), " ", rp.bold(f"{ok + len(fail)} pesan diproses")]),
+                rp.table(rows, bordered=True),
+                rp.buttons(
+                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"saver:close", style=BS.DANGER),
+                ),
+            ]
+            done = await self.send_rich_blocks(event, blocks, query_prefix="saver")
+        except Exception as e:
+            with contextlib.suppress(Exception):
+                self.logger.warning(f"rich card gagal: {e!r}")
+            done = False
+        if not done:
+            text = f"<b>📥 Restricted Saver</b>\n‣ Berhasil: <b>{ok}</b>"
+            if fail:
+                text += f"\n‣ Gagal: {' • '.join(fail[:5])}"
+            with contextlib.suppress(Exception):
+                await event.edit_text(text)
+
+    @handler(_cb, 2)
+    async def on_inline_callback(self, event) -> None:
+        data = event.data.decode() if isinstance(event.data, bytes) else (event.data or "")
+        if data != "saver:close":
+            return
+        if getattr(event, "message", None):
+            await event.message.delete()
+        elif getattr(event, "inline_message_id", None):
+            cid, mid = self.ids(event.inline_message_id)
+            await self.client.app.delete_messages(cid, mid)
+        with contextlib.suppress(Exception):
+            await event.answer()
 
     async def _send_media(self, chat_id, msg):
         media = (msg.photo or msg.video or msg.audio or msg.voice or msg.video_note
