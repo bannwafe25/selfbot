@@ -14,6 +14,7 @@ from pyrogram.types import CallbackQuery, InlineKeyboardButton as IKB, InlineKey
 from pyrogram.types import Message
 
 from selfbot.listener import handler
+from selfbot.methods.format import ce
 from selfbot.module import Module
 
 MUSIC_PATTERN = re.compile(r"^(?:play|vplay|skip|stop|end)(?:\s+([\s\S]+))?$", re.IGNORECASE)
@@ -192,18 +193,38 @@ class Music(Module):
         await self._del_card(chat_id)
         q = self.queues.get(chat_id) or []
         pos = f" • antrian: {len(q) - 1}" if len(q) > 1 else ""
-        text = (f"<b>🎵 Now Playing</b>\n<blockquote><b>{info['title']}</b>\n"
-                f"👤 {info['author']}  •  {'Video' if info['video'] else 'Audio'}{pos}</blockquote>")
-        kb = IKM([[
-            IKB("⏭", callback_data="music:skip"),
-            IKB("⏹", callback_data="music:stop"),
-            IKB("❌", callback_data="music:close"),
-        ]])
+        done = False
         try:
-            sent = await self.client.app.send_message(chat_id, text, reply_markup=kb)
-            self.np_msgs[chat_id] = sent
+            import richpyro as rp
+            from pyrogram.enums import ButtonStyle as BS
+
+            blocks = [
+                rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Now Playing")], size=2),
+                rp.para([rp.bold(info["title"])]),
+                rp.para([f"👤 {info['author']}  •  {'Video' if info['video'] else 'Audio'}{pos}"]),
+                rp.buttons(
+                    rp.btn("⏭", callback_data=b"music:skip", style=BS.SUCCESS),
+                    rp.btn("⏹", callback_data=b"music:stop", style=BS.DANGER),
+                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
+                ),
+            ]
+            done = await self.send_rich_blocks(event, blocks, query_prefix="music", chat_id=chat_id)
         except Exception as e:
-            self.logger.warning(f"card gagal: {e!r}")
+            with contextlib.suppress(Exception):
+                self.logger.warning(f"rich card gagal: {e!r}")
+        if not done:
+            text = (f"<b>🎵 Now Playing</b>\n<blockquote><b>{info['title']}</b>\n"
+                    f"👤 {info['author']}  •  {'Video' if info['video'] else 'Audio'}{pos}</blockquote>")
+            kb = IKM([[
+                IKB("⏭", callback_data="music:skip"),
+                IKB("⏹", callback_data="music:stop"),
+                IKB("❌", callback_data="music:close"),
+            ]])
+            try:
+                sent = await self.client.app.send_message(chat_id, text, reply_markup=kb)
+                self.np_msgs[chat_id] = sent
+            except Exception as e:
+                self.logger.warning(f"card gagal: {e!r}")
         if event is not None:
             with contextlib.suppress(Exception):
                 await event.delete()
