@@ -22,7 +22,7 @@ async def _music_cb_filter(flt, event):
 
 
 MUSIC_PATTERN = re.compile(
-    r"^(?:play|vplay|stop|skip|pause|resume|end|stream|radio)(?:\s+([\s\S]+))?$",
+    r"^(?:play|vplay|stop|skip|pause|resume|joinvc|rejoin|volume|end|endvc|leavevc|stopvc)(?:\s+([\s\S]+))?$",
     re.IGNORECASE,
 )
 
@@ -688,8 +688,16 @@ class Music(Module):
             return
         action = text.split()[0].lower()
         query = (m.group(1) or "").strip()
-        if action in ("skip", "stop"):
-            return await self._handle_control(event, action)
+        if action in ("skip", "stop", "end", "endvc", "leavevc", "stopvc"):
+            return await self._handle_control(event, "stop" if action != "skip" else "skip")
+        if action == "joinvc":
+            return await self._handle_joinvc(event, query)
+        if action == "rejoin":
+            return await self._handle_rejoin(event)
+        if action == "volume":
+            return await self._handle_volume(event, query)
+        if action in ("pause", "resume"):
+            return await self._handle_pause(event, action)
         if action in ("play", "vplay"):
             return await self._handle_play(event, action, query)
 
@@ -710,6 +718,72 @@ class Music(Module):
             return
         await self._status(event, "⏭ <b>Skipped</b>", revoke=2)
         await self._play_file(None, chat_id, q[0])
+
+    async def _silent_stream(self):
+        """Stream hening 1 jam buat joinvc/rejoin (file silent di-cache)."""
+        import os as _os
+
+        path = "/tmp/music_silent.mp3"
+        if not _os.path.exists(path) or _os.path.getsize(path) < 1000:
+            proc = await asyncio.create_subprocess_exec(
+                "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+                "-t", "3600", "-b:a", "32k", path,
+                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+            await proc.wait()
+        return self._build_stream(path, False)
+
+    async def _handle_joinvc(self, event, query):
+        """joinvc [@chat] — assistant masuk VC tanpa mainkan lagu."""
+        try:
+            chat_id = await self.client.app.get_chat(query).id if query.startswith("@") else None
+        except Exception as e:
+            return await self._status(event, f"Chat gak ketemu: <code>{e}</code>", revoke=3)
+        chat_id = chat_id or self._resolve_chat(event)
+        try:
+            call = await self._get_call()
+            await call.play(chat_id, await self._silent_stream())
+        except Exception as e:
+            return await self._status(event, f"Join VC: <code>{e}</code>", revoke=3)
+        self.current_chat = chat_id
+        self._queue(chat_id)
+        await self._status(event, "✅ <b>Assistant masuk VC</b>", revoke=3)
+
+    async def _handle_rejoin(self, event):
+        if self.current_chat is None:
+            return await self._status(event, "<code>Gak ada VC aktif.</code>", revoke=2)
+        try:
+            call = await self._get_call()
+            await call.play(self.current_chat, await self._silent_stream())
+            await self._status(event, "🔄 <b>Rejoined</b>", revoke=3)
+        except Exception as e:
+            await self._status(event, f"Rejoin: <code>{e}</code>", revoke=3)
+
+    async def _handle_volume(self, event, query):
+        if not query or not query.strip().isdigit():
+            return await self._status(event, "<b>Usage:</b> <code>volume 50</code> (1–200)", revoke=3)
+        vol = max(1, min(200, int(query.strip())))
+        if self.current_chat is None:
+            return await self._status(event, "<code>Gak ada VC aktif.</code>", revoke=2)
+        try:
+            call = await self._get_call()
+            await call.change_volume_call(self.current_chat, vol)
+            await self._status(event, f"🔊 <b>Volume: {vol}</b>", revoke=3)
+        except Exception as e:
+            await self._status(event, f"Volume: <code>{e}</code>", revoke=3)
+
+    async def _handle_pause(self, event, action):
+        if self.current_chat is None:
+            return await self._status(event, "<code>Gak ada VC aktif.</code>", revoke=2)
+        try:
+            call = await self._get_call()
+            if action == "pause":
+                await call.pause(self.current_chat)
+                await self._status(event, "⏸ <b>Paused</b>", revoke=3)
+            else:
+                await call.resume(self.current_chat)
+                await self._status(event, "▶️ <b>Resumed</b>", revoke=3)
+        except Exception as e:
+            await self._status(event, f"{action}: <code>{e}</code>", revoke=3)
 
     async def _handle_play(self, event, action, query):
         is_video = action == "vplay"
