@@ -118,7 +118,7 @@ class AntiDelete(Module):
 
     # ── delete → lapor ke grup log ─────────────────────────────
 
-    async def on_deleted(self, client, messages: list) -> None:
+    async def on_deleted(self, messages: list) -> None:
         if not _enabled():
             return
         for m in messages or []:
