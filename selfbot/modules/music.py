@@ -1,5 +1,7 @@
-"""Music module — ringkas. Engine Sparrow API (apisparrow.site).
+"""Music module — port arsitektur FallenMusic (AnonymousX1025).
 
+Flow: processing → search → (queue card | streaming card foto + tombol ▷ II ‣‣I ▢)
+Auto-next via pytgcalls StreamEnded. Engine download: Sparrow API.
 Command (di grup, tanpa prefix): play <judul> | vplay <judul> | skip | stop
 """
 import asyncio
@@ -14,22 +16,29 @@ from pyrogram.types import CallbackQuery, InlineKeyboardButton as IKB, InlineKey
 from pyrogram.types import Message
 
 from selfbot.listener import handler
-from selfbot.methods.format import ce
 from selfbot.module import Module
 
 MUSIC_PATTERN = re.compile(r"^(?:play|vplay|skip|stop|end)(?:\s+([\s\S]+))?$", re.IGNORECASE)
+DURATION_LIMIT = 90  # menit
 SPARROW = "https://apisparrow.site"
+
+# Tombol ala FallenMusic.Helpers.inline.buttons
+KEYBOARD = IKM([
+    [IKB("▷", callback_data="music:resume"), IKB("II", callback_data="music:pause"),
+     IKB("‣‣I", callback_data="music:skip"), IKB("▢", callback_data="music:stop")],
+    [IKB("❄ ᴄʟᴏsᴇ ❄", callback_data="music:close")],
+])
 
 
 def _cb(flt, event):
     if not isinstance(event, CallbackQuery):
         return False
     data = event.data.decode() if isinstance(event.data, bytes) else (event.data or "")
-    return bool(re.match(r"^music:(skip|stop|close|qclose|playnow:\d+)$", data))
+    return bool(re.match(r"^music:(resume|pause|skip|stop|close)$", data))
 
 
 def _search(query):
-    """YouTube search via yt-dlp → (vid, title, author)."""
+    """YouTube search via yt-dlp (flat) → (vid, title, author, duration_sec)."""
     import yt_dlp
 
     opts = {"quiet": True, "default_search": "ytsearch1",
@@ -40,10 +49,13 @@ def _search(query):
     if not entries:
         return None
     e = entries[0]
-    return e.get("id"), e.get("title", "?"), e.get("uploader") or e.get("channel") or "-"
+    dur = e.get("duration") or 0
+    return (e.get("id"), e.get("title", "?"), e.get("uploader") or e.get("channel") or "-",
+            int(dur or 0))
 
 
 def _download(vid, dest, video):
+    """Sparrow API — stream langsung ke dest."""
     key = os.getenv("SPARROW_API_KEY", "")
     if not key:
         raise RuntimeError("SPARROW_API_KEY kosong")
@@ -65,8 +77,8 @@ class Music(Module):
     name = "Music Assistant"
     cmds = "play|vplay <judul> | skip | stop"
     desc = {
-        "play <judul>": "Assistant join VC & putar audio.",
-        "vplay <judul>": "Putar video di VC.",
+        "play <judul>": "Putar AUDIO di VC.",
+        "vplay <judul>": "Putar VIDEO di VC.",
         "skip": "Lewati lagu.",
         "stop": "Stop & keluar VC.",
         "e.g.": "play melukis senja",
@@ -77,9 +89,9 @@ class Music(Module):
         self.call = None
         self.chat = None          # chat_id VC aktif
         self.queues = {}          # chat_id -> [info, ...] (index 0 = now playing)
-        self.np_msgs = {}         # chat_id -> Message kartu
+        self.cards = {}           # chat_id -> Message kartu
 
-    # ── pytgcalls ──────────────────────────────────────────────
+    # ── pytgcalls + auto-next ──────────────────────────────────
 
     async def _call(self):
         if self.call is None:
@@ -91,7 +103,7 @@ class Music(Module):
             @self.call.on_update()
             async def _on_update(_, update):
                 if isinstance(update, pt.StreamEnded):
-                    await self._next(update.chat_id, announce=False)
+                    await self._skip(update.chat_id, by="auto")
                 elif isinstance(update, pt.ChatUpdate) and update.status in (
                     pt.ChatUpdate.Status.KICKED,
                     pt.ChatUpdate.Status.LEFT_GROUP,
@@ -104,30 +116,7 @@ class Music(Module):
             await self.call.start()
         return self.call
 
-    async def _next(self, chat_id, announce=True):
-        q = self.queues.get(chat_id) or []
-        if q:
-            head = q.pop(0)
-            self._rm(head.get("dest"))
-        if q and q[0].get("dest"):
-            await self._play(None, chat_id, q[0])   # prefetch siap → instan
-        elif q:
-            await self._play(None, chat_id, q[0])
-        else:
-            await self._leave(chat_id, "🎵 <b>Queue habis</b> — assistant keluar VC.")
-
-    async def _leave(self, chat_id, text=None):
-        with contextlib.suppress(Exception):
-            if self.call:
-                await self.call.leave_call(chat_id)
-        for it in self.queues.pop(chat_id, []):
-            self._rm(it.get("dest"))
-        if self.chat == chat_id:
-            self.chat = None
-        await self._del_card(chat_id)
-        if text:
-            with contextlib.suppress(Exception):
-                await self.client.app.send_message(chat_id, text)
+    # ── queue ops (ala FallenMusic.Helpers.queue) ──────────────
 
     @staticmethod
     def _rm(dest):
@@ -136,9 +125,40 @@ class Music(Module):
                 d = os.path.dirname(dest)
                 shutil.rmtree(d, ignore_errors=True) if "music_" in os.path.basename(d) else os.remove(dest)
 
+    async def _clear(self, chat_id):
+        """_clear_ ala Fallen: buang semua antrian + file."""
+        for it in self.queues.pop(chat_id, []):
+            self._rm(it.get("dest"))
+        if self.chat == chat_id:
+            self.chat = None
+        await self._del_card(chat_id)
+
+    async def _skip(self, chat_id, by=None):
+        q = self.queues.get(chat_id) or []
+        if q:
+            head = q.pop(0)
+            self._rm(head.get("dest"))
+        if not q:
+            if by != "auto":
+                with contextlib.suppress(Exception):
+                    await self.client.app.send_message(
+                        chat_id, f"➻ sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ 🥺\n\n**» ɴᴏ ᴍᴏʀᴇ ǫᴜᴇᴜᴇᴅ ᴛʀᴀᴄᴋs ɪɴ, ʟᴇᴀᴠɪɴɢ ᴠɪᴅᴇᴏᴄʜᴀᴛ.**")
+            with contextlib.suppress(Exception):
+                if self.call:
+                    await self.call.leave_call(chat_id)
+            await self._clear(chat_id)
+            return
+        await self._stream(None, chat_id, q[0])
+
+    async def _leave(self, chat_id):
+        with contextlib.suppress(Exception):
+            if self.call:
+                await self.call.leave_call(chat_id)
+        await self._clear(chat_id)
+
     # ── playback ───────────────────────────────────────────────
 
-    async def _play(self, event, chat_id, info):
+    async def _stream(self, event, chat_id, info):
         dest = info.get("dest")
         if not dest or not os.path.exists(dest):
             tmp = tempfile.mkdtemp(prefix="music_")
@@ -153,7 +173,7 @@ class Music(Module):
                     if q and q[0] is info:
                         q.pop(0)
                     if q:
-                        await self._play(None, chat_id, q[0])
+                        await self._stream(None, chat_id, q[0])
                     else:
                         await self._leave(chat_id)
                 return
@@ -176,7 +196,7 @@ class Music(Module):
         self.chat = chat_id
         q = self.queues.get(chat_id) or []
         await self._card(chat_id, info, event)
-        if len(q) > 1 and not q[1].get("dest"):        # prefetch lagu berikutnya
+        if len(q) > 1 and not q[1].get("dest"):
             asyncio.ensure_future(self._prefetch(q[1]))
 
     async def _prefetch(self, info):
@@ -187,50 +207,32 @@ class Music(Module):
             info["dest"] = dest
             self.logger.info(f"music: prefetch OK ({info['title'][:40]})")
 
-    # ── kartu ──────────────────────────────────────────────────
+    # ── kartu ala FallenMusic (foto thumbnail + tombol) ────────
 
     async def _card(self, chat_id, info, event):
         await self._del_card(chat_id)
-        q = self.queues.get(chat_id) or []
-        pos = f" • antrian: {len(q) - 1}" if len(q) > 1 else ""
-        done = False
+        pos = f" • antrian: {len(self.queues.get(chat_id, [])) - 1}" if len(self.queues.get(chat_id, [])) > 1 else ""
+        caption = (f"➻ sᴛᴀʀᴛᴇᴅ sᴛʀᴇᴀᴍɪɴɢ\n\n"
+                   f"‣ **ᴛɪᴛʟᴇ :** {info['title'][:40]}\n"
+                   f"‣ **ᴄʜᴀɴɴᴇʟ :** {info['author']}\n"
+                   f"‣ **ᴍᴏᴅᴇ :** {'Video' if info['video'] else 'Audio'}{pos}")
+        thumb = f"https://i.ytimg.com/vi/{info['vid']}/hqdefault.jpg"
         try:
-            import richpyro as rp
-            from pyrogram.enums import ButtonStyle as BS
-
-            blocks = [
-                rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Now Playing")], size=2),
-                rp.para([rp.bold(info["title"])]),
-                rp.para([f"👤 {info['author']}  •  {'Video' if info['video'] else 'Audio'}{pos}"]),
-                rp.buttons(
-                    rp.btn("⏭", callback_data=b"music:skip", style=BS.SUCCESS),
-                    rp.btn("⏹", callback_data=b"music:stop", style=BS.DANGER),
-                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
-                ),
-            ]
-            done = await self.send_rich_blocks(event, blocks, query_prefix="music", chat_id=chat_id)
+            sent = await self.client.app.send_photo(chat_id, thumb, caption=caption, reply_markup=KEYBOARD)
+            self.cards[chat_id] = sent
         except Exception as e:
-            with contextlib.suppress(Exception):
-                self.logger.warning(f"rich card gagal: {e!r}")
-        if not done:
-            text = (f"<b>🎵 Now Playing</b>\n<blockquote><b>{info['title']}</b>\n"
-                    f"👤 {info['author']}  •  {'Video' if info['video'] else 'Audio'}{pos}</blockquote>")
-            kb = IKM([[
-                IKB("⏭", callback_data="music:skip"),
-                IKB("⏹", callback_data="music:stop"),
-                IKB("❌", callback_data="music:close"),
-            ]])
+            self.logger.warning(f"card foto gagal: {e!r}")
             try:
-                sent = await self.client.app.send_message(chat_id, text, reply_markup=kb)
-                self.np_msgs[chat_id] = sent
-            except Exception as e:
-                self.logger.warning(f"card gagal: {e!r}")
+                sent = await self.client.app.send_message(chat_id, caption, reply_markup=KEYBOARD)
+                self.cards[chat_id] = sent
+            except Exception as e2:
+                self.logger.warning(f"card teks gagal: {e2!r}")
         if event is not None:
             with contextlib.suppress(Exception):
                 await event.delete()
 
     async def _del_card(self, chat_id):
-        msg = self.np_msgs.pop(chat_id, None)
+        msg = self.cards.pop(chat_id, None)
         if msg:
             with contextlib.suppress(Exception):
                 await self.client.app.delete_messages(chat_id, [msg.id], revoke=True)
@@ -241,72 +243,95 @@ class Music(Module):
         with contextlib.suppress(Exception):
             await event.reply(text)
 
-    # ── handler ────────────────────────────────────────────────
+    # ── handler command (ala FallenMusic.Modules.play) ─────────
 
     @handler(filters.regex(MUSIC_PATTERN), 1)
     async def on_message_out(self, event: Message):
         action = self.message_text(event).strip().split()[0].lower()
         m = MUSIC_PATTERN.match(self.message_text(event).strip())
         query = (m.group(1) or "").strip() if m else ""
-        try:
-            chat_id = event.chat.id
-        except Exception:
-            return
+        chat_id = event.chat.id
         if action == "skip":
-            return await self._next(chat_id, announce=False)
+            if self.chat != chat_id:
+                return await self._status(event, "» ɢᴀᴋ ᴀᴅᴀ ʏɢ ᴅɪᴘᴜᴛᴀʀ.")
+            return await self._skip(chat_id)
         if action in ("stop", "end"):
-            return await self._leave(chat_id, "⏹ <b>Stopped</b> — assistant keluar VC.")
+            await self._leave(chat_id)
+            return await self._status(event, "➻ sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ/sᴛᴏᴘᴘᴇᴅ ❄\n└ ᴀssɪsᴛᴀɴᴛ ᴋᴇʟᴜᴀʀ ᴠᴄ.")
         # play / vplay
         if not query:
-            return await self._status(event, f"<b>Usage:</b> <code>{action} &lt;judul&gt;</code>")
-        await self._status(event, f"🔍 Mencari: <b>{query}</b> ...")
+            return await self._status(event, "» ᴡʜᴀᴛ ᴅᴏ ʏᴏᴜ ᴡᴀɴɴᴀ ᴘʟᴀʏ ?")
+        fallen = await self._status(event, "» ᴘʀᴏᴄᴇssɪɴɢ, ᴘʟᴇᴀsᴇ ᴡᴀɪᴛ...")
         try:
-            res = await asyncio.to_thread(_search, query)
+            res = await asyncio.wait_for(asyncio.to_thread(_search, query), timeout=60)
             if not res:
-                return await self._status(event, "❌ Lagu tidak ditemukan.")
+                return await self._edit(fallen, "» ғᴀɪʟᴇᴅ ᴛᴏ ᴘʀᴏᴄᴇss ᴏ̨ᴜᴇʀʏ, ᴛʀʏ ᴘʟᴀʏɪɴɢ ᴀɢᴀɪɴ...")
         except Exception as e:
-            return await self._status(event, f"❌ Search gagal: <code>{e}</code>")
-        vid, title, author = res
-        info = {"vid": vid, "title": title, "author": author,
-                "video": action == "vplay", "dest": None}
+            return await self._edit(fallen, f"» sᴏᴍᴇᴛʜɪɴɢ ᴡᴇɴᴛ ᴡʀᴏɴɢ\n**ᴇʀʀᴏʀ :** `{e}`")
+        vid, title, author, dur = res
+        if dur > DURATION_LIMIT * 60:
+            return await self._edit(fallen, f"» ᴛʀᴀᴄᴋ ʟᴏɴɢᴇʀ ᴛʜᴀɴ {DURATION_LIMIT} ᴍɪɴᴜᴛᴇs ᴀʀᴇ ɴᴏᴛ ᴀʟʟᴏᴡᴇᴅ.")
+        info = {"vid": vid, "title": title, "author": author, "video": action == "vplay",
+                "dest": None, "req": event.from_user.mention if event.from_user else "-"}
         q = self.queues.setdefault(chat_id, [])
         if self.chat == chat_id and q:
+            # put() ala Fallen: masuk antrian + kartu posisi
             q.append(info)
-            await self._status(event, f"➕ <b>Masuk Antrian #{len(q)}</b> — {title}")
+            await self._edit(fallen, f"➻ ᴀᴅᴅᴇᴅ ᴛᴏ ǫᴜᴇᴜᴇ ᴀᴛ {len(q)}\n\n‣ **ᴛɪᴛʟᴇ :** {title[:40]}\n‣ **ᴄʜᴀɴɴᴇʟ :** {author}")
             return
         q.insert(0, info)
-        await self._play(event, chat_id, info)
+        if fallen:
+            with contextlib.suppress(Exception):
+                await fallen.delete()
+        await self._stream(event, chat_id, info)
+
+    async def _edit(self, msg, text):
+        if msg:
+            with contextlib.suppress(Exception):
+                await msg.edit_text(text)
+        else:
+            await self._status(None, text)
+
+
+    # ── callback tombol (ala FallenMusic.Modules.callback) ─────
 
     @handler(_cb, 1)
     async def on_callback(self, event):
         data = event.data.decode() if isinstance(event.data, bytes) else (event.data or "")
         action = data.split(":", 1)[1]
         chat_id = self.chat
-        if action == "qclose":
-            with contextlib.suppress(Exception):
-                await event.answer()
-            with contextlib.suppress(Exception):
-                await event.message.delete()
-            return
-        if action.startswith("playnow:"):
-            with contextlib.suppress(Exception):
-                await event.answer()
-            return
-        if chat_id is None:
-            return await self._answer(event, "Gak ada lagu yang diputar.")
+
         if action == "close":
             with contextlib.suppress(Exception):
                 await event.answer()
             with contextlib.suppress(Exception):
                 await event.message.delete()
-        elif action == "skip":
-            await self._answer(event, "⏭ Skip...")
-            await self._next(chat_id, announce=False)
+            return
+        if chat_id is None:
+            return await self._answer(event, "Gak ada lagu yang diputar.")
+
+        if action == "skip":
+            await self._answer(event, "sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ 🥺")
+            await self._skip(chat_id)
         elif action == "stop":
-            await self._answer(event, "⏹ Stop...")
-            await self._leave(chat_id, "⏹ <b>Stopped</b> — assistant keluar VC.")
+            await self._answer(event, "sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ ❄")
+            await self._leave(chat_id)
+            with contextlib.suppress(Exception):
+                await self.client.app.send_message(chat_id, "➻ sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ/sᴛᴏᴘᴘᴇᴅ ❄\n└ ᴀssɪsᴛᴀɴᴛ ᴋᴇʟᴜᴀʀ ᴠᴄ.")
+        elif action == "pause":
+            try:
+                await (await self._call()).pause(chat_id)
+                await self._answer(event, "sᴛʀᴇᴀᴍ ᴘᴀᴜsᴇᴅ 🥺")
+            except Exception as e:
+                await self._answer(event, f"❌ {e}", alert=True)
+        elif action == "resume":
+            try:
+                await (await self._call()).resume(chat_id)
+                await self._answer(event, "sᴛʀᴇᴀᴍ ʀᴇsᴜᴍᴇᴅ 💫")
+            except Exception as e:
+                await self._answer(event, f"❌ {e}", alert=True)
 
     @staticmethod
-    async def _answer(event, text):
+    async def _answer(event, text, alert=False):
         with contextlib.suppress(Exception):
-            await event.answer(text, show_alert=False)
+            await event.answer(text, show_alert=alert)
