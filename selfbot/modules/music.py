@@ -222,9 +222,10 @@ class Music(Module):
             blocks = [
                 rp.photo_block(media),
                 rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Started Streaming")], size=2),
-                rp.para([rp.bold(info["title"])]),
-                rp.para([f"⏱ {info['duration_min']}  •  👤 {info['author']}  •  "
-                         f"{'Video' if info['video'] else 'Audio'}{pos}"]),
+                rp.para([ce("emo_klip", "🎵"), " ", rp.bold(info["title"])]),
+                rp.para([ce("emo_uptime", "⏱"), f" {info['duration_min']}  •  ",
+                         ce("emo_profil", "🥸"), f" {info['author']}  •  ",
+                         ce("emo_mode", "⚙️"), f" {'Video' if info['video'] else 'Audio'}{pos}"]),
                 rp.buttons(
                     rp.btn("‣‣I", callback_data=b"music:skip", style=BS.PRIMARY),
                     rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
@@ -266,10 +267,11 @@ class Music(Module):
             blocks = [
                 rp.photo_block(media),
                 rp.heading([ce("emo_net", "➕"), " ", rp.bold("Added to Queue")], size=2),
-                rp.para([rp.bold(info["title"])]),
-                rp.para([f"‣ **ᴘᴏsɪsɪ :** #{position}  •  ⏱ {info['duration_min']}"]),
+                rp.para([ce("emo_klip", "🎵"), " ", rp.bold(info["title"])]),
+                rp.para([f"‣ **ᴘᴏsɪsɪ :** #{position}  •  ",
+                         ce("emo_uptime", "⏱"), f" {info['duration_min']}"]),
                 rp.buttons(
-                    rp.btn([ce("emo_play", "▶️")], callback_data=f"music:playnow:{info['qid']}".encode(), style=BS.SUCCESS),
+                    rp.btn([ce("emo_cash", "▶️")], callback_data=f"music:playnow:{info['qid']}".encode(), style=BS.SUCCESS),
                     rp.btn("‣‣I", callback_data=b"music:skip", style=BS.PRIMARY),
                     rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
                 ),
