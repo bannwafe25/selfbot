@@ -20,7 +20,7 @@ from selfbot.module import Module
 
 MUSIC_PATTERN = re.compile(r"^(?:play|vplay|skip|stop|end)(?:\s+([\s\S]+))?$", re.IGNORECASE)
 DURATION_LIMIT = 90  # menit
-SPARROW = "https://apisparrow.site"
+SHRUTI = "https://api.shrutibots.in"
 
 # Tombol ala FallenMusic.Helpers.inline.buttons
 KEYBOARD = IKM([
@@ -54,22 +54,18 @@ def _search(query):
 
 
 def _download(vid, dest, video):
-    """Sparrow API — stream langsung ke dest."""
-    key = os.getenv("SPARROW_API_KEY", "")
+    """ShrutiAPI — GET /download?url={id}&type={audio|video} (ala ShrutixMusic)."""
+    key = os.getenv("SHRUTI_API_KEY", "")
     if not key:
-        raise RuntimeError("SPARROW_API_KEY kosong")
-    import urllib.parse
+        raise RuntimeError("SHRUTI_API_KEY kosong")
     import urllib.request
 
-    if video:
-        url = f"{SPARROW}/stream?id={urllib.parse.quote(vid)}&type=video&api_key={key}"
-    else:
-        url = f"{SPARROW}/sparrow/play?id={urllib.parse.quote(vid)}&api_key={key}"
+    url = f"{SHRUTI}/download?url={vid}&type={'video' if video else 'audio'}&api_key={key}"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=180) as r, open(dest, "wb") as f:
+    with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as f:
         shutil.copyfileobj(r, f)
     if os.path.getsize(dest) < 10000:
-        raise RuntimeError("sparrow: file kekecilan")
+        raise RuntimeError("shruti: file kekecilan")
 
 
 class Music(Module):
