@@ -70,50 +70,93 @@ class RestrictedSaver(Module):
                     await self.client.app.send_message(chat_id, msg.text.markdown or msg.text.raw)
                     ok += 1
                     continue
-                await self._send_media(chat_id, msg)
+                # media di dalam kartu rich; gagal → kirim biasa
+                if not await self._save_card(chat_id, event, msg):
+                    await self._send_media(chat_id, msg)
                 ok += 1
             except Exception as e:
                 fail.append(f"{mid}: {type(e).__name__}")
-        await self._card(event, ok, fail)
-
-    async def _card(self, event, ok, fail):
-        try:
-            import richpyro as rp
-            from pyrogram.enums import ButtonStyle as BS
-            from selfbot.methods.format import ce
-
-            rows = [[
-                rp.table_cell([ce("emo_klip", "📥"), " Berhasil"], align="left"),
-                rp.table_cell(rp.bold(str(ok)), align="left"),
-            ]]
-            if fail:
-                rows.append([
-                    rp.table_cell([ce("emo_tutup", "⚠️"), " Gagal"], align="left"),
-                    rp.table_cell(html.escape(" • ".join(fail[:4])), align="left"),
-                ])
-            blocks = [
-                rp.heading([ce("emo_now", "📥"), " ", rp.bold("Restricted Saver")], size=2),
-                rp.para([ce("emo_klip", "🔗"), " ", rp.bold(f"{ok + len(fail)} pesan diproses")]),
-                rp.table(rows, bordered=True),
-                rp.buttons(
-                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"saver:close", style=BS.DANGER),
-                ),
-            ]
-            done = await self.send_rich_blocks(event, blocks, query_prefix="saver")
-            if done:
-                # kartu rich = pesan terpisah → hapus pesan command biar gak dobel
-                with contextlib.suppress(Exception):
-                    await event.delete()
-        except Exception as e:
+        # pesan command dihapus — hasil udah ada di kartu-kartu rich
+        if ok:
             with contextlib.suppress(Exception):
-                self.logger.warning(f"rich card gagal: {e!r}")
-            done = False
-        if not done:
+                await event.delete()
+        if fail or not ok:
             text = f"<b>📥 Restricted Saver</b>\n‣ Berhasil: <b>{ok}</b>"
             if fail:
                 text += f"\n‣ Gagal: {' • '.join(fail[:5])}"
-            with contextlib.suppress(Exception):
-                await event.edit_text(text)
+            if ok:
+                with contextlib.suppress(Exception):
+                    await self.client.app.send_message(event.chat.id, text)
+            else:
+                with contextlib.suppress(Exception):
+                    await event.edit_text(text)
+
+    def _media_block(self, msg, path):
+        """Blok richpyro sesuai jenis media, atau None (kirim biasa)."""
+        import richpyro as rp
+        if msg.photo:
+            return rp.photo_block(rp.photo_media(path))
+        if msg.video:
+            v = msg.video
+            return rp.video_block(rp.video_media(path, width=v.width or 0,
+                                                height=v.height or 0,
+                                                duration=v.duration or 0,
+                                                supports_streaming=True))
+        if msg.animation:
+            a = msg.animation
+            return rp.animation_block(rp.animation_media(path, width=a.width or 0,
+                                                         height=a.height or 0,
+                                                         duration=a.duration or 0))
+        if msg.audio:
+            a = msg.audio
+            return rp.audio_block(rp.audio_media(path, duration=a.duration or 0,
+                                                 performer=a.performer or None,
+                                                 title=a.title or None))
+        if msg.sticker or not (msg.voice or msg.video_note):
+            return rp.document_block(rp.document_media(path))
+        return None  # voice & video note: block tidak tersedia
+
+    async def _save_card(self, chat_id, event, msg) -> bool:
+        """Kartu rich dengan media di dalamnya. Return False = kirim biasa."""
+        cap = (msg.caption.markdown or "")[:1000] if msg.caption else ""
+        with tempfile.TemporaryDirectory(dir="selfbot") as td:
+            path = await self.client.app.download_media(msg, file_name=td + "/")
+            if not path or not os.path.exists(path):
+                return False
+            try:
+                import richpyro as rp
+                from pyrogram.enums import ButtonStyle as BS
+                from selfbot.methods.format import ce
+
+                blocks = [
+                    rp.heading([ce("emo_now", "📥"), " ", rp.bold("Restricted Saver")], size=2),
+                ]
+                block = self._media_block(msg, path)
+                if block:
+                    blocks.append(block)
+                rows = [[
+                    rp.table_cell([ce("emo_klip", "🗂"), " Jenis"], align="left"),
+                    rp.table_cell(rp.bold(
+                        "Foto" if msg.photo else "Video" if msg.video else
+                        "GIF" if msg.animation else "Audio" if msg.audio else
+                        "Voice" if msg.voice else "Video Note" if msg.video_note else
+                        "Stiker" if msg.sticker else "File"), align="left"),
+                ]]
+                if cap:
+                    rows.append([
+                        rp.table_cell([ce("emo_mode", "💬"), " Caption"], align="left"),
+                        rp.table_cell(html.escape(cap[:200]), align="left"),
+                    ])
+                blocks.append(rp.table(rows, bordered=True))
+                blocks.append(rp.buttons(
+                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"saver:close",
+                           style=BS.DANGER),
+                ))
+                return await self.send_rich_blocks(event, blocks, query_prefix="saver")
+            except Exception as e:
+                with contextlib.suppress(Exception):
+                    self.logger.warning(f"rich media card gagal: {e!r}")
+                return False
 
     @handler(_cb, 2)
     async def on_inline_callback(self, event) -> None:
