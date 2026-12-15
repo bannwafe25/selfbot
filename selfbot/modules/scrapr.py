@@ -13,7 +13,7 @@ from pyrogram.types import Message
 from selfbot.listener import handler
 from selfbot.module import Module
 
-pattern = re.compile(r"^(?:scrapr|dl)(?!\s+(?:https?://)?t\.me/)(?:\s+([\s\S]+))?$", re.IGNORECASE)
+pattern = re.compile(r"^(?:scrapr|dl)(?:\s+([\s\S]+))?$", re.IGNORECASE)
 
 BRIDGE = os.path.expanduser("~/apps/selfbot/scrapr/bridge.js")
 

@@ -16,7 +16,7 @@ from selfbot.listener import handler
 from selfbot.module import Module
 
 DL_PATTERN = re.compile(
-    r"^\.?dl\s+(?:https?://)?t\.me/[\s\S]+$",
+    r"^\.?sdl\s+((?:https?://)?t\.me/[\s\S]+)$",
     re.IGNORECASE,
 )
 
@@ -25,11 +25,11 @@ LINK_RE = re.compile(r"(?:https?://)?t\.me/(c/(\d+)|([A-Za-z0-9_]{4,}))/(\d+)", 
 
 class RestrictedSaver(Module):
     name = "Restricted Saver"
-    cmds = ".dl <link t.me>"
+    cmds = ".sdl <link t.me>"
     desc = {
-        "dl": "Download media dari link t.me (saving dimatikan pun bisa)",
-        "dl multi": "Bisa beberapa link sekaligus dipisah spasi",
-        "e.g.": ".dl https://t.me/durov/141",
+        "sdl": "Download media dari link t.me (saving dimatikan pun bisa)",
+        "sdl multi": "Bisa beberapa link sekaligus dipisah spasi",
+        "e.g.": ".sdl https://t.me/durov/141",
     }
 
     @staticmethod
@@ -46,7 +46,7 @@ class RestrictedSaver(Module):
     async def on_message_out(self, event: Message) -> None:
         links = self._parse_links(self.message_text(event))
         if not links:
-            return await event.edit_text("<b>Format:</b> <code>.dl https://t.me/channel/123</code>")
+            return await event.edit_text("<b>Format:</b> <code>.sdl https://t.me/channel/123</code>")
         chat_id = event.chat.id
         await event.edit_text(f"<b>📥</b> Mengunduh {len(links)} pesan...")
         ok, fail = 0, []
