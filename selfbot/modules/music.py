@@ -278,8 +278,7 @@ class Music(Module):
                          ce("emo_uptime", "⏱"), f" {info['duration_min']}"]),
                 rp.buttons(
                     rp.btn([ce("emo_cash", "▶️")], callback_data=f"music:playnow:{info['qid']}".encode(), style=BS.SUCCESS),
-                    rp.btn("‣‣I", callback_data=b"music:skip", style=BS.PRIMARY),
-                    rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
+                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
                 ),
             ]
             return await self.send_rich_blocks(None, blocks, query_prefix="music", chat_id=chat_id)
