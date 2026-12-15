@@ -75,12 +75,16 @@ class RestrictedSaver(Module):
                  or msg.animation or msg.sticker or msg.document)
         cap = (msg.caption.markdown or "")[:1000] if msg.caption else ""
         with tempfile.TemporaryDirectory(dir="selfbot") as td:
-            path = await self.client.app.download_media(msg, file_name=os.path.join(td, "x"))
+            path = await self.client.app.download_media(msg, file_name=td + "/")
             if not path or not os.path.exists(path):
                 raise RuntimeError("download kosong")
             size = os.path.getsize(path)
+            ext = os.path.splitext(path)[1].lower()
             if msg.photo:
-                await self.client.app.send_photo(chat_id, path, caption=cap)
+                if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+                    await self.client.app.send_document(chat_id, path, caption=cap)
+                else:
+                    await self.client.app.send_photo(chat_id, path, caption=cap)
             elif msg.video:
                 await self.client.app.send_video(chat_id, path, caption=cap,
                                                  supports_streaming=True)
