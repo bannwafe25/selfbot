@@ -24,7 +24,7 @@ SHRUTI = "https://api.shrutibots.in"
 CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "downloads")
 
 
-def _cb(flt, event):
+async def _cb(flt, event):
     if not isinstance(event, CallbackQuery):
         return False
     data = event.data.decode() if isinstance(event.data, bytes) else (event.data or "")
