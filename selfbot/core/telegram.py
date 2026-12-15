@@ -17,7 +17,6 @@ from pyrogram.errors import (
 from pyrogram.handlers import (
     CallbackQueryHandler,
     ChosenInlineResultHandler,
-    DeletedMessagesHandler,
     InlineQueryHandler,
     MessageHandler,
 )
@@ -297,8 +296,6 @@ class Telegram(abc.ABC):
                 -1,
                 "inline_callback",
             ),
-            # Pesan yang dihapus (user account: hanya PM yang ke-report)
-            "deleted": (self.app, DeletedMessagesHandler, None, -1),
         }
         if self.assistant:
             events["message_assistant_out"] = (
