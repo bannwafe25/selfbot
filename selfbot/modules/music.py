@@ -359,7 +359,7 @@ class Music(Module):
     # ── admins/callback.py: tombol ─────────────────────────────
 
     @handler(_cb, 1)
-    async def on_callback(self, event):
+    async def on_inline_callback(self, event):
         data = event.data.decode() if isinstance(event.data, bytes) else (event.data or "")
         action = data.split(":", 1)[1]
         chat_id = self.chat
