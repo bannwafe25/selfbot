@@ -78,6 +78,7 @@ class Help(Module):
         "toss": ("", "Unduhan"),
         "scrapr": ("", "Unduhan"),
         "ytmp3": ("", "Unduhan"),
+        "resaver": ("", "Unduhan"),
         "upload": ("", "Unduhan"),
         "sticker": ("", "Kreatif"),
         "brat": ("", "Kreatif"),
