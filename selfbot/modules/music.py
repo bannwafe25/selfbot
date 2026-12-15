@@ -207,32 +207,66 @@ class Music(Module):
             info["dest"] = dest
             self.logger.info(f"music: prefetch OK ({info['title'][:40]})")
 
-    # ── kartu ala FallenMusic (foto thumbnail + tombol) ────────
+    # ── kartu ala FallenMusic (rich, fallback foto) ────────────
 
     async def _card(self, chat_id, info, event):
         await self._del_card(chat_id)
         pos = f" • antrian: {len(self.queues.get(chat_id, [])) - 1}" if len(self.queues.get(chat_id, [])) > 1 else ""
-        caption = (f"➻ sᴛᴀʀᴛᴇᴅ sᴛʀᴇᴀᴍɪɴɢ\n\n"
-                   f"‣ **ᴛɪᴛʟᴇ :** {info['title'][:40]}\n"
-                   f"‣ **ᴄʜᴀɴɴᴇʟ :** {info['author']}\n"
-                   f"‣ **ᴍᴏᴅᴇ :** {'Video' if info['video'] else 'Audio'}{pos}")
-        thumb = f"https://i.ytimg.com/vi/{info['vid']}/hqdefault.jpg"
+        done = False
         try:
-            sent = await self.client.app.send_photo(chat_id, thumb, caption=caption, reply_markup=KEYBOARD)
-            self.cards[chat_id] = sent
+            import richpyro as rp
+            from pyrogram.enums import ButtonStyle as BS
+            from selfbot.methods.format import ce
+
+            rows = [
+                [rp.table_cell([ce("emo_klip", "🎵"), " Title"], align="left"),
+                 rp.table_cell(info["title"][:40], align="left")],
+                [rp.table_cell([ce("emo_profil", "👤"), " Channel"], align="left"),
+                 rp.table_cell(info["author"], align="left")],
+                [rp.table_cell([ce("emo_mode", "⚙️"), " Mode"], align="left"),
+                 rp.table_cell(f"{'Video' if info['video'] else 'Audio'}{pos}", align="left")],
+            ]
+            blocks = [
+                rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Started Streaming")], size=2),
+                rp.table(rows, bordered=True, striped=True, compact=False),
+                rp.buttons(
+                    rp.btn("▷", callback_data=b"music:resume", style=BS.SUCCESS),
+                    rp.btn("II", callback_data=b"music:pause", style=BS.SUCCESS),
+                    rp.btn("‣‣I", callback_data=b"music:skip", style=BS.SUCCESS),
+                    rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
+                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
+                ),
+            ]
+            done = await self.send_rich_blocks(event, blocks, query_prefix="music", chat_id=chat_id)
         except Exception as e:
-            self.logger.warning(f"card foto gagal: {e!r}")
+            with contextlib.suppress(Exception):
+                self.logger.warning(f"rich card gagal: {e!r}")
+        if not done:
+            caption = (f"➻ sᴛᴀʀᴛᴇᴅ sᴛʀᴇᴀᴍɪɴɢ\n\n"
+                       f"‣ **ᴛɪᴛʟᴇ :** {info['title'][:40]}\n"
+                       f"‣ **ᴄʜᴀɴɴᴇʟ :** {info['author']}\n"
+                       f"‣ **ᴍᴏᴅᴇ :** {'Video' if info['video'] else 'Audio'}{pos}")
+            thumb = f"https://i.ytimg.com/vi/{info['vid']}/hqdefault.jpg"
             try:
-                sent = await self.client.app.send_message(chat_id, caption, reply_markup=KEYBOARD)
+                sent = await self.client.app.send_photo(chat_id, thumb, caption=caption, reply_markup=KEYBOARD)
                 self.cards[chat_id] = sent
-            except Exception as e2:
-                self.logger.warning(f"card teks gagal: {e2!r}")
+            except Exception as e:
+                self.logger.warning(f"card foto gagal: {e!r}")
+                try:
+                    sent = await self.client.app.send_message(chat_id, caption, reply_markup=KEYBOARD)
+                    self.cards[chat_id] = sent
+                except Exception as e2:
+                    self.logger.warning(f"card teks gagal: {e2!r}")
         if event is not None:
             with contextlib.suppress(Exception):
                 await event.delete()
 
     async def _del_card(self, chat_id):
         msg = self.cards.pop(chat_id, None)
+        np_msg = getattr(self, "np_msg", None)
+        if np_msg:
+            msg = np_msg
+            self.np_msg = None
         if msg:
             with contextlib.suppress(Exception):
                 await self.client.app.delete_messages(chat_id, [msg.id], revoke=True)
