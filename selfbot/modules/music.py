@@ -9,6 +9,7 @@ import re
 import shutil
 import tempfile
 
+from pyrogram import filters
 from pyrogram.types import CallbackQuery, InlineKeyboardButton as IKB, InlineKeyboardMarkup as IKM
 from pyrogram.types import Message
 
@@ -221,7 +222,7 @@ class Music(Module):
 
     # ── handler ────────────────────────────────────────────────
 
-    @handler(MUSIC_PATTERN, 1)
+    @handler(filters.regex(MUSIC_PATTERN), 1)
     async def on_message_out(self, event: Message):
         action = self.message_text(event).strip().split()[0].lower()
         m = MUSIC_PATTERN.match(self.message_text(event).strip())
