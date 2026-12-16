@@ -244,7 +244,6 @@ class Music(Module):
                     rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
                     rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
                 ),
-                rp.footer("@zpfuckappbot"),
             ]
             done = await self.send_rich_blocks(event, blocks, query_prefix="music", chat_id=chat_id)
         except Exception as e:
@@ -289,7 +288,6 @@ class Music(Module):
                     rp.btn([ce("emo_cash", "▶️")], callback_data=f"music:playnow:{info['qid']}".encode(), style=BS.SUCCESS),
                     rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
                 ),
-                rp.footer("@zpfuckappbot"),
             ]
             return await self.send_rich_blocks(None, blocks, query_prefix="music", chat_id=chat_id)
         except Exception as e:
