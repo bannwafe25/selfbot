@@ -329,7 +329,9 @@ class TTLGuard(Module):
         if message.message:
             cap += f"\n\n<blockquote>{html.escape(message.message[:1000])}</blockquote>"
         try:
-            await _resend(client, spec, buf, cap)
+            ok = await self._rich_save(spec, buf, sender, username, chat_id, ttl, message.message)
+            if not ok:
+                await _resend(client, spec, buf, cap)
             _STATS["saved"] += 1
             _event(kind, "Tersimpan")
         except FloodWait as e:
@@ -351,6 +353,63 @@ class TTLGuard(Module):
             _event(kind, "Gagal kirim", f"{type(e).__name__}: {e}")
             await self._warn(f"⚠️ Kirim ulang gagal: <code>{html.escape(f'{type(e).__name__}: {e}')}</code> "
                              f"(media masih di buffer memori — hilang setelah ini)")
+
+    async def _rich_save(self, spec, buf, sender, username, chat_id, ttl, text):
+        """Kartu rich: media view-once di dalam kartu + tabel info.
+
+        Kirim langsung via rp.send (bot) — bukan inline, jadi bebas
+        FloodWait SendInlineBotResult. Return False kalau kind tidak
+        didukung block (video_note) atau rich gagal → fallback HTML.
+        """
+        try:
+            import richpyro as rp
+            from selfbot.methods.format import ce
+
+            buf.seek(0)
+            k = spec.kind
+            if k == "photo":
+                media = rp.photo_block(rp.photo_media(buf))
+            elif k == "video":
+                media = rp.video_block(rp.video_media(
+                    buf, duration=spec.duration, width=spec.width,
+                    height=spec.height, supports_streaming=spec.supports_streaming))
+            elif k == "animation":
+                media = rp.animation_block(rp.animation_media(
+                    buf, duration=spec.duration, width=spec.width, height=spec.height))
+            elif k == "voice":
+                media = rp.voice_block(rp.voice_media(buf, duration=spec.duration))
+            elif k == "audio":
+                media = rp.audio_block(rp.audio_media(
+                    buf, duration=spec.duration,
+                    performer=spec.performer or "", title=spec.title or ""))
+            elif k == "document":
+                media = rp.document_block(rp.document_media(buf))
+            else:  # video_note & lain-lain → tanpa block
+                return False
+
+            who = f"{html.escape(sender)}{f' (@{username})' if username else ''}"
+            blocks = [
+                rp.heading([ce("emo_now", "👁"), " ", rp.bold("View-Once Ditangkap")], size=2),
+                media,
+                rp.table([
+                    [rp.table_cell([ce("emo_profil", "🥸"), rp.bold(" Info")], is_header=True, align="left"),
+                     rp.table_cell([ce("emo_speed", "📊"), rp.bold("Detail")], is_header=True, align="center")],
+                    [rp.table_cell([ce("emo_profil", "🥸"), " Dari"], align="left"),
+                     rp.table_cell(who, align="center")],
+                    [rp.table_cell([ce("emo_mode", "⚙️"), " Jenis"], align="left"),
+                     rp.table_cell(f"{_KINDS.get(k, k)}  •  {_ttl_label(ttl)}", align="center")],
+                    [rp.table_cell([ce("emo_uptime", "⏱"), " Jam"], align="left"),
+                     rp.table_cell(time.strftime("%H:%M %d/%m"), align="center")],
+                ], bordered=True, striped=True, compact=False),
+            ]
+            if text:
+                blocks.append(rp.expandable_quote(html.escape(text[:1000])))
+            cap = (f"<b>👁 View-Once Ditangkap</b>\n‣ <b>Dari:</b> {who} <code>{chat_id}</code>\n"
+                   f"‣ <b>Jenis:</b> {_KINDS.get(k, k)}  •  {_ttl_label(ttl)}")
+            rp.send(self.client.bot, LOG_CHAT, rp.blocks_message(*blocks), fallback_text=cap)
+            return True
+        except Exception:
+            return False
 
     async def _warn(self, text):
         try:
