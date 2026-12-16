@@ -224,9 +224,7 @@ class Music(Module):
             from pyrogram.enums import ButtonStyle as BS
             from selfbot.methods.format import ce
 
-            media = rp.photo_media(info["thumb"])
             blocks = [
-                rp.photo_block(media),
                 rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Started Streaming")], size=2),
                 rp.para([ce("emo_klip", "🎵"), " ", rp.bold(info["title"])]),
                 rp.para([ce("emo_uptime", "⏱"), f" {info['duration_min']}  •  ",
@@ -249,15 +247,10 @@ class Music(Module):
                        f"‣ **ᴍᴏᴅᴇ :** {'Video' if info['video'] else 'Audio'}{pos}")
             kb = self._kb()
             try:
-                sent = await self.client.app.send_photo(chat_id, info["thumb"], caption=caption, reply_markup=kb)
+                sent = await self.client.app.send_message(chat_id, caption, reply_markup=kb)
                 self.cards[chat_id] = sent
             except Exception as e:
-                self.logger.warning(f"card foto gagal: {e!r}")
-                try:
-                    sent = await self.client.app.send_message(chat_id, caption, reply_markup=kb)
-                    self.cards[chat_id] = sent
-                except Exception as e2:
-                    self.logger.warning(f"card teks gagal: {e2!r}")
+                self.logger.warning(f"card teks gagal: {e!r}")
         if event is not None:
             with contextlib.suppress(Exception):
                 await event.delete()
@@ -269,9 +262,7 @@ class Music(Module):
             from pyrogram.enums import ButtonStyle as BS
             from selfbot.methods.format import ce
 
-            media = rp.photo_media(info["thumb"])
             blocks = [
-                rp.photo_block(media),
                 rp.heading([ce("emo_net", "➕"), " ", rp.bold("Added to Queue")], size=2),
                 rp.para([ce("emo_klip", "🎵"), " ", rp.bold(info["title"])]),
                 rp.para([f"‣ **ᴘᴏsɪsɪ :** #{position}  •  ",
