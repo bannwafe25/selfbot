@@ -238,7 +238,7 @@ class Music(Module):
             ]
             blocks = [
                 rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Started Streaming")], size=2),
-                rp.table(trows, bordered=True, striped=True, compact=True),
+                rp.table(trows, bordered=True, striped=True, compact=False),
                 rp.buttons(
                     rp.btn("‣‣I", callback_data=b"music:skip", style=BS.PRIMARY),
                     rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
@@ -283,7 +283,7 @@ class Music(Module):
             ]
             blocks = [
                 rp.heading([ce("emo_net", "➕"), " ", rp.bold("Added to Queue")], size=2),
-                rp.table(trows, bordered=True, striped=True, compact=True),
+                rp.table(trows, bordered=True, striped=True, compact=False),
                 rp.buttons(
                     rp.btn([ce("emo_cash", "▶️")], callback_data=f"music:playnow:{info['qid']}".encode(), style=BS.SUCCESS),
                     rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
