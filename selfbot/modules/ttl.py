@@ -16,7 +16,7 @@ from typing import NamedTuple
 from pyrogram import filters, raw
 from pyrogram.errors import FloodWait
 from pyrogram.file_id import FileId, FileType, ThumbnailSource
-from pyrogram.handlers import RawUpdateHandler
+from pyrogram.handlers import CallbackQueryHandler, RawUpdateHandler
 
 from selfbot.listener import handler
 from selfbot.module import Module
@@ -276,6 +276,18 @@ class TTLGuard(Module):
         super().__init__(*args, **kwargs)
         self.client.app.add_handler(
             RawUpdateHandler(self._raw_update), -2)
+        self.client.bot.add_handler(
+            CallbackQueryHandler(self._ttl_cb, filters=filters.regex(r"^ttl:close$")))
+
+    async def _ttl_cb(self, client, cq):
+        import contextlib
+        from pyrogram.types import CallbackQuery
+        if not isinstance(cq, CallbackQuery):
+            return
+        await cq.answer("🗑 Ditutup")
+        if cq.message:
+            with contextlib.suppress(Exception):
+                await cq.message.delete()
 
     async def _raw_update(self, client, update, users, chats):
         if not isinstance(update, raw.types.UpdateNewMessage):
@@ -363,6 +375,7 @@ class TTLGuard(Module):
         """
         try:
             import richpyro as rp
+            from pyrogram.enums import ButtonStyle as BS
             from selfbot.methods.format import ce
 
             buf.seek(0)
@@ -401,6 +414,7 @@ class TTLGuard(Module):
                     [rp.table_cell([ce("emo_uptime", "⏱"), " Jam"], align="left"),
                      rp.table_cell(time.strftime("%H:%M %d/%m"), align="center")],
                 ], bordered=True, striped=True, compact=False),
+                rp.buttons(rp.btn([ce("emo_tutup", "❌")], callback_data=b"ttl:close", style=BS.DANGER)),
             ]
             if text:
                 blocks.append(rp.expandable_quote(html.escape(text[:1000])))
