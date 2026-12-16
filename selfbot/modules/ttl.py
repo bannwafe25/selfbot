@@ -406,7 +406,7 @@ class TTLGuard(Module):
                 blocks.append(rp.expandable_quote(html.escape(text[:1000])))
             cap = (f"<b>👁 View-Once Ditangkap</b>\n‣ <b>Dari:</b> {who} <code>{chat_id}</code>\n"
                    f"‣ <b>Jenis:</b> {_KINDS.get(k, k)}  •  {_ttl_label(ttl)}")
-            rp.send(self.client.bot, LOG_CHAT, rp.blocks_message(*blocks), fallback_text=cap)
+            await rp.send(self.client.bot, LOG_CHAT, rp.blocks_message(*blocks), fallback_text=cap)
             return True
         except Exception:
             return False
