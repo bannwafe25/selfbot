@@ -224,17 +224,27 @@ class Music(Module):
             from pyrogram.enums import ButtonStyle as BS
             from selfbot.methods.format import ce
 
+            trows = [
+                [rp.table_cell([ce("emo_klip", "🎵"), rp.bold(" Info Lagu")], is_header=True, align="left"),
+                 rp.table_cell([ce("emo_speed", "📊"), rp.bold("Detail")], is_header=True, align="center")],
+                [rp.table_cell([ce("emo_now", "🎙"), " Judul"], align="left"),
+                 rp.table_cell(info["title"][:40], align="center")],
+                [rp.table_cell([ce("emo_uptime", "⏱"), " Durasi"], align="left"),
+                 rp.table_cell(info["duration_min"], align="center")],
+                [rp.table_cell([ce("emo_profil", "🥸"), " Channel"], align="left"),
+                 rp.table_cell(info["author"], align="center")],
+                [rp.table_cell([ce("emo_mode", "⚙️"), " Mode"], align="left"),
+                 rp.table_cell(f"{'Video' if info['video'] else 'Audio'}{pos}", align="center")],
+            ]
             blocks = [
                 rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Started Streaming")], size=2),
-                rp.para([ce("emo_klip", "🎵"), " ", rp.bold(info["title"])]),
-                rp.para([ce("emo_uptime", "⏱"), f" {info['duration_min']}  •  ",
-                         ce("emo_profil", "🥸"), f" {info['author']}  •  ",
-                         ce("emo_mode", "⚙️"), f" {'Video' if info['video'] else 'Audio'}{pos}"]),
+                rp.table(trows, bordered=True, striped=True, compact=True),
                 rp.buttons(
                     rp.btn("‣‣I", callback_data=b"music:skip", style=BS.PRIMARY),
                     rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
                     rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
                 ),
+                rp.footer("@zpfuckappbot"),
             ]
             done = await self.send_rich_blocks(event, blocks, query_prefix="music", chat_id=chat_id)
         except Exception as e:
@@ -262,15 +272,24 @@ class Music(Module):
             from pyrogram.enums import ButtonStyle as BS
             from selfbot.methods.format import ce
 
+            trows = [
+                [rp.table_cell([ce("emo_klip", "🎵"), rp.bold(" Info Lagu")], is_header=True, align="left"),
+                 rp.table_cell([ce("emo_net", "➕"), rp.bold("Antrian")], is_header=True, align="center")],
+                [rp.table_cell([ce("emo_now", "🎙"), " Judul"], align="left"),
+                 rp.table_cell(info["title"][:40], align="center")],
+                [rp.table_cell([ce("emo_uptime", "⏱"), " Durasi"], align="left"),
+                 rp.table_cell(info["duration_min"], align="center")],
+                [rp.table_cell([ce("emo_mode", "⚙️"), " Posisi"], align="left"),
+                 rp.table_cell(f"#{position}", align="center")],
+            ]
             blocks = [
                 rp.heading([ce("emo_net", "➕"), " ", rp.bold("Added to Queue")], size=2),
-                rp.para([ce("emo_klip", "🎵"), " ", rp.bold(info["title"])]),
-                rp.para([f"‣ **ᴘᴏsɪsɪ :** #{position}  •  ",
-                         ce("emo_uptime", "⏱"), f" {info['duration_min']}"]),
+                rp.table(trows, bordered=True, striped=True, compact=True),
                 rp.buttons(
                     rp.btn([ce("emo_cash", "▶️")], callback_data=f"music:playnow:{info['qid']}".encode(), style=BS.SUCCESS),
                     rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
                 ),
+                rp.footer("@zpfuckappbot"),
             ]
             return await self.send_rich_blocks(None, blocks, query_prefix="music", chat_id=chat_id)
         except Exception as e:
