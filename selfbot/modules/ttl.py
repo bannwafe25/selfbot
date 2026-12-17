@@ -402,7 +402,7 @@ class TTLGuard(Module):
 
             who = f"{html.escape(sender)}{f' (@{username})' if username else ''}"
             blocks = [
-                rp.heading([ce("emo_warn", "👁"), " ", rp.bold("View-Once Ditangkap")], size=2),
+                rp.heading([ce("emo_warn", "👁"), " ", rp.marked(rp.bold("View-Once Ditangkap"))], size=2),
                 media,
                 rp.table([
                     [rp.table_cell([ce("emo_profil", "🥸"), rp.bold(" Info")], is_header=True, align="left"),

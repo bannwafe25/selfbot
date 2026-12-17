@@ -139,7 +139,7 @@ class GenAI(Module):
             from pyrogram.enums import ButtonStyle
 
             blocks = [
-                rp.heading([ce("emo_robot", "🤖"), " ", rp.bold(title)], size=2),
+                rp.heading([ce("emo_robot", "🤖"), " ", rp.marked(rp.bold(title))], size=2),
                 rp.divider(),
                 # jawaban AI berformat markdown → render jadi blok rich asli
                 *md_to_blocks(answer),

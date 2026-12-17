@@ -150,7 +150,7 @@ class Call(Module):
             ])
 
         blocks = [
-            rp.heading([ce("emo_robot", "🤖"), " ", rp.bold("Call Left" if is_leave else "Call Joined")], size=2),
+            rp.heading([ce("emo_robot", "🤖"), " ", rp.marked(rp.bold("Call Left" if is_leave else "Call Joined"))], size=2),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.buttons(
                 rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=ButtonStyle.DANGER)

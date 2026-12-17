@@ -52,7 +52,7 @@ class AnimeQuote(Module):
                 from pyrogram.enums import ButtonStyle as _BS
 
                 blocks = [
-                    rp.heading([ce("emo_msg", "💬"), " ", rp.bold("Anime Quote")], size=2),
+                    rp.heading([ce("emo_msg", "💬"), " ", rp.marked(rp.bold("Anime Quote"))], size=2),
                     rp.divider(),
                     rp.pull_quote(rp.italic(f"“{quote_id}”"), rp.bold(f"— {char}")),
                     rp.para(rp.italic(f"{anime}{ep_text}")),

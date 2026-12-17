@@ -56,25 +56,77 @@ def _search(query):
     }
 
 
+async def _download_onegrab(client, vid, video):
+    """Onegrab API dulu (cdnurl = file cache Telegram) — ala TgMusicBot api.go.
+    Return (path, False) atau None kalau API gagal."""
+    key = os.getenv("ONEGRAB_API_KEY", "")
+    if not key:
+        return None
+    import aiohttp
+
+    cache = os.path.join(CACHE_DIR, f"{vid}.{'mp4' if video else 'm4a'}")
+    if os.path.exists(cache) and os.path.getsize(cache) > 10000:
+        return cache, False
+    try:
+        async with aiohttp.ClientSession() as sess:
+            async with sess.get(
+                f"https://api.onegrab.fun/api/track",
+                params={"url": f"https://www.youtube.com/watch?v={vid}",
+                        "video": "true" if video else "false"},
+                headers={"X-API-Key": key},
+                timeout=aiohttp.ClientTimeout(total=120),
+            ) as r:
+                if r.status != 200:
+                    return None
+                cdnurl = (await r.json()).get("cdnurl") or ""
+        m = re.match(r"(?:https?://)?t\.me/([\w]+)/(\d+)", cdnurl.strip())
+        if not m:
+            return None
+        msg = await client.get_messages(m.group(1), int(m.group(2)))
+        if not msg or not (msg.document or msg.audio or msg.video):
+            return None
+        await client.download_media(msg, file_name=cache)
+        if os.path.getsize(cache) < 10000:
+            return None
+        return cache, False
+    except Exception as e:
+        print(f"onegrab fail: {e!r}")
+        return None
+
+
 def _download(vid, video):
-    """ShrutiAPI ala ShrutixMusic.Youtube._download_media — cache lokal."""
+    """Onegrab (via _download_onegrab sudah dicoba) → ShrutiAPI → yt-dlp fallback."""
     os.makedirs(CACHE_DIR, exist_ok=True)
     cache = os.path.join(CACHE_DIR, f"{vid}.{'mp4' if video else 'm4a'}")
     if os.path.exists(cache) and os.path.getsize(cache) > 0:
         return cache, True
-    key = os.getenv("SHRUTI_API_KEY", "")
-    if not key:
-        raise RuntimeError("SHRUTI_API_KEY kosong")
     import urllib.request
 
-    url = f"{SHRUTI}/download?url={vid}&type={'video' if video else 'audio'}&api_key={key}"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=300) as r, open(cache, "wb") as f:
-        shutil.copyfileobj(r, f)
-    if os.path.getsize(cache) < 10000:
-        with contextlib.suppress(Exception):
-            os.remove(cache)
-        raise RuntimeError("shruti: file kekecilan")
+    key = os.getenv("SHRUTI_API_KEY", "")
+    if key:
+        url = f"{SHRUTI}/download?url={vid}&type={'video' if video else 'audio'}&api_key={key}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r, open(cache, "wb") as f:
+                shutil.copyfileobj(r, f)
+            if os.path.getsize(cache) >= 10000:
+                return cache, True
+            with contextlib.suppress(Exception):
+                os.remove(cache)
+        except Exception as e:
+            print(f"shruti fail ({vid}): {e!r}")
+
+    # Fallback terakhir: yt-dlp (cookies anti bot-check)
+    cookies = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt")
+    cookies = os.path.normpath(cookies)
+    fmt = "best[ext=mp4]/best" if video else "bestaudio[ext=m4a]/bestaudio/best"
+    cmd = ["yt-dlp", "-f", fmt, "--cookies", cookies, "--no-playlist",
+           "-o", cache if video else cache.replace(".m4a", ".%(ext)s"),
+           f"https://www.youtube.com/watch?v={vid}"]
+    import subprocess
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    if r.returncode != 0 or not (os.path.exists(cache) and os.path.getsize(cache) > 10000):
+        raise RuntimeError(f"ytdlp fail: {r.stderr[-200:] if r.stderr else 'no file'}")
     return cache, True
 
 
@@ -168,7 +220,11 @@ class Music(Module):
     async def _stream(self, event, chat_id, info):
         # _fetch: download DULU sebelum join call (ala Shrutix)
         try:
-            dest, direct = await asyncio.to_thread(_download, info["vidid"], info["video"])
+            og = await _download_onegrab(self.client, info["vidid"], info["video"])
+            if og:
+                dest, direct = og
+            else:
+                dest, direct = await asyncio.to_thread(_download, info["vidid"], info["video"])
         except Exception as e:
             self.logger.warning(f"download gagal: {e!r}")
             await self._edit(event, f"» ᴅᴏᴡɴʟᴏᴀᴅ ғᴀɪʟᴇᴅ\n**ᴇʀʀᴏʀ :** `{e}`")
@@ -208,7 +264,11 @@ class Music(Module):
 
     async def _prefetch(self, info):
         with contextlib.suppress(Exception):
-            dest, _ = await asyncio.to_thread(_download, info["vidid"], False)
+            og = await _download_onegrab(self.client, info["vidid"], False)
+            if og:
+                dest, _ = og
+            else:
+                dest, _ = await asyncio.to_thread(_download, info["vidid"], False)
             info["path"] = dest
             self.logger.info(f"music: prefetch OK ({info['title'][:40]})")
 
@@ -237,7 +297,7 @@ class Music(Module):
                  rp.table_cell(f"{'Video' if info['video'] else 'Audio'}{pos}", align="center")],
             ]
             blocks = [
-                rp.heading([ce("emo_now", "🎙"), " ", rp.bold("Started Streaming")], size=2),
+                rp.heading([ce("emo_now", "🎙"), " ", rp.marked(rp.bold("Started Streaming"))], size=2),
                 rp.table(trows, bordered=True, striped=True, compact=False),
                 rp.buttons(
                     rp.btn("‣‣I", callback_data=b"music:skip", style=BS.PRIMARY),
@@ -282,7 +342,7 @@ class Music(Module):
                  rp.table_cell(f"#{position}", align="center")],
             ]
             blocks = [
-                rp.heading([ce("emo_net", "➕"), " ", rp.bold("Added to Queue")], size=2),
+                rp.heading([ce("emo_net", "➕"), " ", rp.marked(rp.bold("Added to Queue"))], size=2),
                 rp.table(trows, bordered=True, striped=True, compact=False),
                 rp.buttons(
                     rp.btn([ce("emo_cash", "▶️")], callback_data=f"music:playnow:{info['qid']}".encode(), style=BS.SUCCESS),
