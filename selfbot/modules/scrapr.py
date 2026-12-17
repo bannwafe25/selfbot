@@ -109,7 +109,7 @@ class Scrapr(Module):
             from selfbot.methods.format import ce
 
             info = [
-                ce("emo_sukses", "✅"), " ", rp.bold("Download Selesai"), "\n",
+                ce("emo_sukses", "✅"), " ", rp.marked(rp.bold("Download Selesai")), "\n",
                 title.strip()[:200], "\n",
                 f"{plat} • {quality} • {size_mb:.1f} MB",
             ]

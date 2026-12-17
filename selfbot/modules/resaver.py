@@ -140,7 +140,7 @@ class RestrictedSaver(Module):
                 else:
                     media = None  # voice/vnote/sticker/file: kirim biasa
                 info = [
-                    ce("emo_sukses", "✅"), " ", rp.bold("Tersimpan"), "\n",
+                    ce("emo_sukses", "✅"), " ", rp.marked(rp.bold("Tersimpan")), "\n",
                     (cap or jenis)[:200], "\n",
                     f"{jenis} • {size_mb:.1f} MB",
                 ]

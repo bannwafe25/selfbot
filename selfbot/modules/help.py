@@ -305,7 +305,7 @@ class Help(Module):
             rp.heading([ce("emo_robot", "🤖"), " ", rp.marked(rp.bold("Menu Bantuan Selfbot"))], size=2),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.details(
-                [ce("emo_msg", "💬"), " ", rp.bold("Silakan pilih kategori di bawah ini:")],
+                [ce("emo_msg", "💬"), " ", rp.marked(rp.bold("Silakan pilih kategori di bawah ini:"))],
                 rp.para(rp.italic(f"{len(ordered)} kategori · {total_mods} modul")),
             ),
         ]
@@ -391,7 +391,7 @@ class Help(Module):
                 trows.append([rp.table_cell(cmds_raw, align="left"), rp.table_cell("-", align="left")])
             else:
                 trows.append([rp.table_cell("-", align="left"), rp.table_cell("-", align="left")])
-            summary = rp.bold(name)
+            summary = rp.marked(rp.bold(name))
             blocks.append(rp.details(summary, rp.table(trows, bordered=True)))
 
         blocks.append(rp.divider())
