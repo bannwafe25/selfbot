@@ -266,7 +266,7 @@ class Format:
                               rp.table_cell(str(v), align="center")])
 
             blocks = [
-                rp.heading([_ce("emo_robot", "🤖"), " ", rp.bold(title)], size=1),
+                rp.heading([_ce("emo_robot", "🤖"), " ", rp.marked(rp.bold(title))], size=1),
 
             ]
             # Blok media (video/foto) di atas tabel kalau ada
