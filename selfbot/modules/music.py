@@ -1,13 +1,9 @@
-"""Music module — port arsitektur ShrutixMusic (NoxxOP).
+"""Music module — putar musik di voice chat (play/vplay/skip/stop).
 
-Flow ala plugins/play/play.py + utils/stream/stream.py:
-  searching → (queue card rich + PlayNow) | download dulu → join VC → NP rich card
-Engine download: ytmusic lokal (zpkece API) + cache lokal downloads/{id}.m4a.
-Auto-next via pytgcalls StreamEnded (core/call.py).
-Model queue ala Shrutix misc.db: db[chat_id][0] = now playing, sisanya pending.
+Flow: search → (queue card + PlayNow) | download → join VC → NP rich card.
+Engine download: ytmusic lokal (zpkece API), fallback yt-dlp. Cache: downloads/{id}.m4a.
+Auto-next via pytgcalls StreamEnded. Queue: current + pending per chat."""
 
-Command (di grup, tanpa prefix): play <judul> | vplay <judul> | skip | stop
-"""
 import asyncio
 import contextlib
 import os
@@ -212,7 +208,7 @@ class Music(Module):
     # ── utils/stream/stream.py: fetch + join_call ──────────────
 
     async def _stream(self, event, chat_id, info):
-        # _fetch: download DULU sebelum join call (ala Shrutix)
+        # download dulu sebelum join call
         try:
             og = await _download_ytm(info["vidid"], info["video"])
             if og:
@@ -319,7 +315,7 @@ class Music(Module):
                 await event.delete()
 
     async def _queue_card(self, chat_id, info, position):
-        """send_queue_rich ala Shrutix: caption + ▶️ PlayNow + Skip/End."""
+        """Kartu antrian: caption + ▶️ PlayNow + ❌ Close."""
         try:
             import richpyro as rp
             from pyrogram.enums import ButtonStyle as BS
@@ -472,7 +468,7 @@ class Music(Module):
             await self._answer(event, "sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ ❄")
             await self._leave(chat_id)
         elif action.startswith("playnow:"):
-            # PlayNow ala Shrutix: cabut dr pending, langsung muter (timpa current)
+            # PlayNow: cabut dr pending, langsung muter
             qid = action.split(":", 1)[1]
             # hapus kartu queue ini (rich inline: event.message=None)
             if getattr(event, "inline_message_id", None):

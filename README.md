@@ -29,10 +29,11 @@ Panduan lengkap step-by-step: [docs/DEPLOY.txt](docs/DEPLOY.txt)
 | `BOT_TOKEN` | ya | Token bot dari @BotFather |
 | `GEMINI_API_KEY` | genai | aistudio.google.com |
 | `AI_API_KEY` | opsional | AI API alternatif |
-| `SHRUTI_API_KEY` | music | key dari @SHRUTIAPIBOT (`.play`) |
 | `IMGBB_API_KEY` | scrapr | upload host gambar |
 | `IMGUR_CLIENT_ID` | scrapr | upload host gambar |
 | `FERDEV_API_KEY` | scrapr | api.fdevs.com |
+| `YTM_API_KEY` | music | key API ytmusic (zpkece.cloud) |
+| `YTM_URL` | music | base URL engine ytmusic (default `http://127.0.0.1:8100`) |
 | `LOG_GROUP` | opsional | grup log untuk foto profil (`info`) |
 
 `DATABASE_URL` masih diterima sebagai fallback, tapi harus berisi MongoDB URI.
