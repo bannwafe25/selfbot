@@ -2,7 +2,7 @@
 
 Flow ala plugins/play/play.py + utils/stream/stream.py:
   searching → (queue card rich + PlayNow) | download dulu → join VC → NP rich card
-Engine download: ShrutiAPI + cache lokal downloads/{id}.m4a (ala Youtube.py).
+Engine download: ytmusic lokal (zpkece API) + cache lokal downloads/{id}.m4a.
 Auto-next via pytgcalls StreamEnded (core/call.py).
 Model queue ala Shrutix misc.db: db[chat_id][0] = now playing, sisanya pending.
 
@@ -22,7 +22,6 @@ from selfbot.module import Module
 
 MUSIC_PATTERN = re.compile(r"^(?:play|vplay|skip|stop|end)(?:\s+([\s\S]+))?$", re.IGNORECASE)
 DURATION_LIMIT = 90  # menit
-SHRUTI = "https://api.shrutibots.in"
 CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "downloads")
 
 
@@ -110,20 +109,6 @@ def _download(vid, video):
     if os.path.exists(cache) and os.path.getsize(cache) > 0:
         return cache, True
     import urllib.request
-
-    key = os.getenv("SHRUTI_API_KEY", "")
-    if key:
-        url = f"{SHRUTI}/download?url={vid}&type={'video' if video else 'audio'}&api_key={key}"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        try:
-            with urllib.request.urlopen(req, timeout=300) as r, open(cache, "wb") as f:
-                shutil.copyfileobj(r, f)
-            if os.path.getsize(cache) >= 10000:
-                return cache, True
-            with contextlib.suppress(Exception):
-                os.remove(cache)
-        except Exception as e:
-            print(f"shruti fail ({vid}): {e!r}")
 
     # Fallback terakhir: yt-dlp (cookies anti bot-check)
     cookies = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt")
