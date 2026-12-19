@@ -59,9 +59,14 @@ class RestrictedSaver(Module):
         chat_id = event.chat.id
         await event.edit_text(f"<b>📥</b> Mengunduh {len(links)} pesan...")
         ok, fail = 0, []
+        resolved = {}
         for chat, mid in links:
             try:
-                msg = await self.client.app.get_messages(chat, mid)
+                if chat not in resolved:
+                    # resolve peer dulu biar gak kena CHANNEL_INVALID
+                    ch = await self.client.app.get_chat(chat)
+                    resolved[chat] = ch.id
+                msg = await self.client.app.get_messages(resolved[chat], mid)
                 if not msg or (not msg.media and not (msg.text or msg.caption)):
                     fail.append(f"{mid}: kosong")
                     continue
@@ -75,7 +80,10 @@ class RestrictedSaver(Module):
                     await self._send_media(chat_id, msg)
                 ok += 1
             except Exception as e:
-                fail.append(f"{mid}: {type(e).__name__}")
+                if "CHANNEL_INVALID" in type(e).__name__ or "ChannelInvalid" in str(type(e).__name__):
+                    fail.append(f"{mid}: akun gak punya akses/belum join channel itu")
+                else:
+                    fail.append(f"{mid}: {type(e).__name__}")
         # pesan command dihapus — hasil udah ada di kartu-kartu rich
         if ok:
             with contextlib.suppress(Exception):
