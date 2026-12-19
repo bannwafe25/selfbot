@@ -77,6 +77,33 @@ def _search(query):
     }
 
 
+async def _download_ytm(vid, video):
+    """Engine lokal ytmusic (127.0.0.1:8100) — stream langsung ke file cache.
+    Return (path, False) atau None kalau server tidak ada / gagal."""
+    if not os.path.exists("/root/apps/ytmusic/ytmusic2"):
+        return None
+    import aiohttp
+
+    cache = os.path.join(CACHE_DIR, f"{vid}.{'mp4' if video else 'm4a'}")
+    if os.path.exists(cache) and os.path.getsize(cache) > 10000:
+        return cache, False
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=180)) as sess:
+            async with sess.get("http://127.0.0.1:8100/watch", params={"v": vid},
+                                headers={"User-Agent": "selfbot"}) as r:
+                if r.status != 200:
+                    return None
+                with open(cache, "wb") as f:
+                    async for chunk in r.content.iter_chunked(1 << 16):
+                        f.write(chunk)
+        if os.path.getsize(cache) < 10000:
+            return None
+        return cache, False
+    except Exception as e:
+        print(f"ytm fail: {e!r}")
+        return None
+
+
 async def _download_onegrab(client, vid, video):
     """Onegrab API dulu (cdnurl = file cache Telegram) — ala TgMusicBot api.go.
     Return (path, False) atau None kalau API gagal."""
@@ -241,7 +268,9 @@ class Music(Module):
     async def _stream(self, event, chat_id, info):
         # _fetch: download DULU sebelum join call (ala Shrutix)
         try:
-            og = await _download_onegrab(self.client, info["vidid"], info["video"])
+            og = await _download_ytm(info["vidid"], info["video"])
+            if not og:
+                og = await _download_onegrab(self.client, info["vidid"], info["video"])
             if og:
                 dest, direct = og
             else:
@@ -285,7 +314,9 @@ class Music(Module):
 
     async def _prefetch(self, info):
         with contextlib.suppress(Exception):
-            og = await _download_onegrab(self.client, info["vidid"], False)
+            og = await _download_ytm(info["vidid"], False)
+            if not og:
+                og = await _download_onegrab(self.client, info["vidid"], False)
             if og:
                 dest, _ = og
             else:
