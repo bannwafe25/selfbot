@@ -110,7 +110,8 @@ def _download(vid, video):
     cookies = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt")
     cookies = os.path.normpath(cookies)
     fmt = "best[ext=mp4]/best" if video else "bestaudio[ext=m4a]/bestaudio/best"
-    cmd = ["yt-dlp", "-f", fmt, "--cookies", cookies, "--no-playlist",
+    cmd = ["yt-dlp", "--remote-components", "ejs:github", "-f", fmt,
+           "--cookies", cookies, "--no-playlist",
            "-o", cache if video else cache.replace(".m4a", ".%(ext)s"),
            f"https://www.youtube.com/watch?v={vid}"]
     import subprocess
