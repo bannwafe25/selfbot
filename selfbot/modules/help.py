@@ -79,6 +79,7 @@ class Help(Module):
         "scrapr": ("", "Unduhan"),
         "ytmp3": ("", "Unduhan"),
         "resaver": ("", "Unduhan"),
+        "restrictedsaver": ("", "Unduhan"),
         "upload": ("", "Unduhan"),
         "sticker": ("", "Kreatif"),
         "brat": ("", "Kreatif"),
