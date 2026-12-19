@@ -4,9 +4,7 @@
 .dl <link> <link> ...    → beberapa link sekaligus
 Support: t.me/channel/123 (public) & t.me/c/1234567/123 (private).
 """
-import asyncio
 import contextlib
-import html
 import os
 import re
 import tempfile
