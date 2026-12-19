@@ -104,46 +104,8 @@ async def _download_ytm(vid, video):
         return None
 
 
-async def _download_onegrab(client, vid, video):
-    """Onegrab API dulu (cdnurl = file cache Telegram) — ala TgMusicBot api.go.
-    Return (path, False) atau None kalau API gagal."""
-    key = os.getenv("ONEGRAB_API_KEY", "")
-    if not key:
-        return None
-    import aiohttp
-
-    cache = os.path.join(CACHE_DIR, f"{vid}.{'mp4' if video else 'm4a'}")
-    if os.path.exists(cache) and os.path.getsize(cache) > 10000:
-        return cache, False
-    try:
-        async with aiohttp.ClientSession() as sess:
-            async with sess.get(
-                f"https://api.onegrab.fun/api/track",
-                params={"url": f"https://www.youtube.com/watch?v={vid}",
-                        "video": "true" if video else "false"},
-                headers={"X-API-Key": key},
-                timeout=aiohttp.ClientTimeout(total=120),
-            ) as r:
-                if r.status != 200:
-                    return None
-                cdnurl = (await r.json()).get("cdnurl") or ""
-        m = re.match(r"(?:https?://)?t\.me/([\w]+)/(\d+)", cdnurl.strip())
-        if not m:
-            return None
-        msg = await client.get_messages(m.group(1), int(m.group(2)))
-        if not msg or not (msg.document or msg.audio or msg.video):
-            return None
-        await client.download_media(msg, file_name=cache)
-        if os.path.getsize(cache) < 10000:
-            return None
-        return cache, False
-    except Exception as e:
-        print(f"onegrab fail: {e!r}")
-        return None
-
-
 def _download(vid, video):
-    """Onegrab (via _download_onegrab sudah dicoba) → ShrutiAPI → yt-dlp fallback."""
+    """ytm lokal → yt-dlp fallback."""
     os.makedirs(CACHE_DIR, exist_ok=True)
     cache = os.path.join(CACHE_DIR, f"{vid}.{'mp4' if video else 'm4a'}")
     if os.path.exists(cache) and os.path.getsize(cache) > 0:
@@ -269,8 +231,6 @@ class Music(Module):
         # _fetch: download DULU sebelum join call (ala Shrutix)
         try:
             og = await _download_ytm(info["vidid"], info["video"])
-            if not og:
-                og = await _download_onegrab(self.client, info["vidid"], info["video"])
             if og:
                 dest, direct = og
             else:
@@ -315,8 +275,6 @@ class Music(Module):
     async def _prefetch(self, info):
         with contextlib.suppress(Exception):
             og = await _download_ytm(info["vidid"], False)
-            if not og:
-                og = await _download_onegrab(self.client, info["vidid"], False)
             if og:
                 dest, _ = og
             else:
