@@ -19,7 +19,7 @@ dependencies = [
     "pytgcrypto==1.2.12",
     "google-genai",
     "yt-dlp",
-    "py-tgcalls>=2.3.3",
+    "py-tgcalls",
     "httpx>=0.28.1",
     "h2>=4.4.1",
 ]
