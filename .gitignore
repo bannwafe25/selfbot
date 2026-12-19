@@ -228,6 +228,3 @@ login*.sh
 
 scrapr/node_modules/
 cookies_nots.txt
-tdlib_db/
-libtdjson.so*
-vendor/*.so*
