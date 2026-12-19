@@ -92,9 +92,6 @@ if [ ! -f "$HOME/.config/yt-dlp/config" ]; then
     echo "✅ config yt-dlp dibuat (ejs:github)"
 fi
 
-echo "==> [4e/6] Setup TDLib sidecar (kartu rich native)..."
-bash "$APP_DIR/setup_tdlib.sh"
-
 echo "==> [5/6] Pasang systemd service..."
 sudo tee /etc/systemd/system/$SERVICE_NAME.service >/dev/null <<EOF
 [Unit]
