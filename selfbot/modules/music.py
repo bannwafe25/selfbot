@@ -80,8 +80,7 @@ def _search(query):
 async def _download_ytm(vid, video):
     """Engine lokal ytmusic (127.0.0.1:8100) — stream langsung ke file cache.
     Return (path, False) atau None kalau server tidak ada / gagal."""
-    if not os.path.exists("/root/apps/ytmusic/ytmusic2"):
-        return None
+    base = os.getenv("YTM_URL", "http://127.0.0.1:8100")
     import aiohttp
 
     cache = os.path.join(CACHE_DIR, f"{vid}.{'mp4' if video else 'm4a'}")
@@ -89,7 +88,7 @@ async def _download_ytm(vid, video):
         return cache, False
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=180)) as sess:
-            async with sess.get("http://127.0.0.1:8100/watch", params={"v": vid},
+            async with sess.get(f"{base}/watch", params={"v": vid},
                                 headers={"User-Agent": "selfbot", "X-API-Key": os.getenv("YTM_API_KEY", "")}) as r:
                 if r.status != 200:
                     return None
