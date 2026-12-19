@@ -34,7 +34,28 @@ async def _cb(flt, event):
 
 
 def _search(query):
-    """YouTube search via yt-dlp (flat) → dict track ala YouTube.track."""
+    """YouTube search via ytscrape → fallback yt-dlp (flat). Dict track ala YouTube.track."""
+    dur_sec = 0
+    try:
+        from ytscrape import YouTube
+
+        with YouTube() as yt:
+            for v in yt.search(query, max_results=1):
+                m = re.match(r"(?:(\d+):)?(\d+):(\d+)", v.duration or "")
+                if m:
+                    parts = [int(x) for x in m.groups() if x is not None]
+                    dur_sec = sum(p * 60**i for i, p in enumerate(reversed(parts)))
+                return {
+                    "vidid": v.video_id,
+                    "title": v.title or "?",
+                    "author": v.channel or "-",
+                    "duration_min": v.duration or "-",
+                    "duration_sec": dur_sec,
+                    "thumb": v.thumbnail or f"https://i.ytimg.com/vi/{v.video_id}/hqdefault.jpg",
+                }
+    except Exception:
+        pass
+
     import yt_dlp
 
     opts = {"quiet": True, "default_search": "ytsearch1",

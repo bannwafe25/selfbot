@@ -352,6 +352,15 @@ wheels = [
 ]
 
 [[package]]
+name = "defusedxml"
+version = "0.7.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/d5/c66da9b79e5bdb124974bfe172b4daf3c984ebd9c2a06e2b8a4dc7331c72/defusedxml-0.7.1.tar.gz", hash = "sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69", size = 75520, upload-time = "2021-03-08T10:59:26.269Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl", hash = "sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61", size = 25604, upload-time = "2021-03-08T10:59:24.45Z" },
+]
+
+[[package]]
 name = "deprecation"
 version = "2.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -985,6 +994,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pycountry"
+version = "26.2.16"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/de/1d/061b9e7a48b85cfd69f33c33d2ef784a531c359399ad764243399673c8f5/pycountry-26.2.16.tar.gz", hash = "sha256:5b6027d453fcd6060112b951dd010f01f168b51b4bf8a1f1fc8c95c8d94a0801", size = 7711342, upload-time = "2026-02-17T03:42:52.367Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9c/42/7703bd45b62fecd44cd7d3495423097e2f7d28bc2e99e7c1af68892ab157/pycountry-26.2.16-py3-none-any.whl", hash = "sha256:115c4baf7cceaa30f59a4694d79483c9167dbce7a9de4d3d571c5f3ea77c305a", size = 8044600, upload-time = "2026-02-17T03:42:49.777Z" },
+]
+
+[[package]]
 name = "pycparser"
 version = "3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1260,6 +1278,7 @@ dependencies = [
     { name = "speedtest-cli" },
     { name = "yt-dlp" },
     { name = "yt-search-python" },
+    { name = "ytscrape" },
 ]
 
 [package.metadata]
@@ -1281,6 +1300,7 @@ requires-dist = [
     { name = "speedtest-cli", specifier = ">=2.1.3" },
     { name = "yt-dlp" },
     { name = "yt-search-python", git = "https://github.com/BillaSpace/yt-search-python.git" },
+    { name = "ytscrape", specifier = ">=2.2.0" },
 ]
 
 [[package]]
@@ -1477,4 +1497,18 @@ version = "2.2.2"
 source = { git = "https://github.com/BillaSpace/yt-search-python.git#ae9d85563bfc4bb16bda49b542c34103f6bca7fd" }
 dependencies = [
     { name = "httpx" },
+]
+
+[[package]]
+name = "ytscrape"
+version = "2.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "defusedxml" },
+    { name = "pycountry" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/11/cc/d94e97c6643769ecb9d5c3dc61b406a9d4721a964368fdc791137b46742b/ytscrape-2.2.0.tar.gz", hash = "sha256:71b8539c54f5f46cb34daee774bc78a9ea7a5e3a5107f58b0343a09f0ba9cc0e", size = 69018, upload-time = "2026-10-18T17:58:16.534Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4e/7b/21e2fb40a5d12ca4ef0f11876a076429a1d498e7b9595865f72572fd7793/ytscrape-2.2.0-py3-none-any.whl", hash = "sha256:551525d51b4984fdedb18693de07adb14f278d70b010fe00bf2f58f43b8729d2", size = 78904, upload-time = "2026-10-18T17:58:15.052Z" },
 ]
