@@ -90,7 +90,7 @@ async def _download_ytm(vid, video):
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=180)) as sess:
             async with sess.get("http://127.0.0.1:8100/watch", params={"v": vid},
-                                headers={"User-Agent": "selfbot"}) as r:
+                                headers={"User-Agent": "selfbot", "X-API-Key": os.getenv("YTM_API_KEY", "")}) as r:
                 if r.status != 200:
                     return None
                 with open(cache, "wb") as f:
