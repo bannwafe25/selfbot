@@ -31,7 +31,7 @@ After=network-online.target
 
 [Service]
 ExecStart=/root/apps/ytmusic/ytmusic2
-Environment=YTM_API_KEY=ZPKECEAPI
+Environment=YTM_API_KEY=zpkeceapi
 Restart=always
 RestartSec=5
 
@@ -53,6 +53,7 @@ After=network-online.target
 
 [Service]
 WorkingDirectory=/root/apps/selfbot
+EnvironmentFile=/root/apps/selfbot/.env
 ExecStart=/root/apps/selfbot/.venv/bin/python -m selfbot
 Restart=always
 RestartSec=5
