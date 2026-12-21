@@ -12,7 +12,7 @@ from pyrogram.types import Message, ReplyParameters
 
 from selfbot.listener import handler
 from selfbot.module import Module
-from selfbot.apis import SIPUTZX_BRAT, SIPUTZX_BRATVID
+from selfbot.apis import FERDEV_APIKEY, FERDEV_BRAT, FERDEV_BRATVID, FERDEV_BRATV2
 
 pattern = re.compile(r"^brat(?:\s+([\s\S]+))?$", re.IGNORECASE)
 
@@ -47,13 +47,17 @@ class Brat(Module):
         sticker_path = None
         try:
             if mode == "video":
-                url, params = SIPUTZX_BRATVID, {"text": text}
+                url = FERDEV_BRATVID
             elif mode == "cewek":
-                url, params = SIPUTZX_BRAT, {"text": text, "textColor": "f472b6"}
+                url = FERDEV_BRATV2
             else:
-                url, params = SIPUTZX_BRAT, {"text": text}
+                url = FERDEV_BRAT
 
-            resp = await self.client.http.get(url, params=params, timeout=90)
+            resp = await self.client.http.get(
+                url,
+                params={"text": text, "apikey": FERDEV_APIKEY},
+                timeout=90,
+            )
             if resp.status_code != 200:
                 raise RuntimeError(f"API error: HTTP {resp.status_code}")
 
@@ -112,7 +116,7 @@ async def _to_sticker(raw: bytes, animated: bool) -> str:
         await asyncio.to_thread(_sync)
         return out
 
-    in_path = base + ".gif"
+    in_path = base + ".src"
     out = base + ".webm"
     with open(in_path, "wb") as f:
         f.write(raw)
@@ -134,5 +138,5 @@ async def _to_sticker(raw: bytes, animated: bool) -> str:
         pass
 
     if proc.returncode != 0 or not os.path.exists(out):
-        raise RuntimeError("Failed to convert GIF to WebM sticker")
+        raise RuntimeError("Failed to convert video to WebM sticker")
     return out
