@@ -12,7 +12,7 @@ from pyrogram.types import Message, ReplyParameters
 
 from selfbot.listener import handler
 from selfbot.module import Module
-from selfbot.apis import FERDEV_APIKEY, FERDEV_BRAT, FERDEV_BRATVID, FERDEV_BRATV2
+from selfbot.apis import SIPUTZX_BRAT, SIPUTZX_BRATVID, SIPUTZX_BRAT_CEWEK
 
 pattern = re.compile(r"^brat(?:\s+([\s\S]+))?$", re.IGNORECASE)
 
@@ -46,18 +46,12 @@ class Brat(Module):
 
         sticker_path = None
         try:
-            if mode == "video":
-                url = FERDEV_BRATVID
-            elif mode == "cewek":
-                url = FERDEV_BRATV2
-            else:
-                url = FERDEV_BRAT
+            url = SIPUTZX_BRATVID if mode == "video" else SIPUTZX_BRAT
+            params = {"text": text}
+            if mode == "cewek":
+                params["background"] = SIPUTZX_BRAT_CEWEK
 
-            resp = await self.client.http.get(
-                url,
-                params={"text": text, "apikey": FERDEV_APIKEY},
-                timeout=90,
-            )
+            resp = await self.client.http.get(url, params=params, timeout=90)
             if resp.status_code != 200:
                 raise RuntimeError(f"API error: HTTP {resp.status_code}")
 
