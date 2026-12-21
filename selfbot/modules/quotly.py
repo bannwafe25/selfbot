@@ -1,5 +1,6 @@
 import base64
 import html
+import io
 import random
 import re
 
@@ -14,6 +15,57 @@ QUOTE_APIS = [
     "https://quote.yuri.ly/generate",
     "https://bot.lyo.su/quote/generate",
 ]
+
+IMGBB_PAGE_UPLOAD = "https://imgbb.com/json"
+_IMGBB_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+
+
+async def upload_avatar(raw: bytes) -> str | None:
+    """Upload avatar ke imgbb, balikin direct image URL.
+
+    yuri.ly tidak merender avatar dari data-URL base64 — hanya `photo.url`
+    berupa http(s) yang benar-benar di-fetch. Jadi avatar harus di-host dulu.
+    Return None kalau gagal (quote tetap dibuat pakai avatar inisial).
+    """
+    try:
+        files = {"source": ("avatar.jpg", raw, "image/jpeg")}
+        data = {"type": "file", "action": "upload"}
+        headers = {
+            "origin": "https://imgbb.com",
+            "referer": "https://imgbb.com/upload",
+            "user-agent": _IMGBB_UA,
+        }
+        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as c:
+            r = await c.post(IMGBB_PAGE_UPLOAD, files=files, data=data, headers=headers)
+            if r.status_code != 200:
+                return None
+            j = r.json()
+        return (j.get("image") or {}).get("url") or None
+    except Exception:
+        return None
+
+
+async def _avatar_photo(client, user_id: int) -> dict | None:
+    """Ambil foto profil user lalu upload, balikin `{"url": ...}` atau None.
+
+    Kurigram tidak menyediakan `download_memory`/`download_profile_photo`,
+    jadi foto profil terbaru diambil lewat `get_chat_photos` lalu diunduh
+    dengan `download_media(in_memory=True)`.
+    """
+    try:
+        async for photo in client.get_chat_photos(user_id, limit=1):
+            buf = await client.download_media(photo, in_memory=True)
+            if not buf:
+                return None
+            raw = buf.getvalue() if hasattr(buf, "getvalue") else bytes(buf)
+            url = await upload_avatar(raw)
+            return {"url": url} if url else None
+    except Exception:
+        return None
+    return None
 
 COLOR_NAMES = {
     "red": "#ff2b2b", "blue": "#3b82f6", "green": "#22c55e", "yellow": "#facc15",
@@ -64,17 +116,9 @@ class Quotly(Module):
 
         avatar_url = None
         if sender is not None:
-            try:
-                photo = await self.client.app.download_memory(
-                    sender_id, in_memory=True
-                )
-                import base64 as _b64
-                avatar_url = (
-                    "data:image/jpeg;base64,"
-                    + _b64.b64encode(photo.getvalue()).decode()
-                )
-            except Exception:
-                avatar_url = None
+            photo = await _avatar_photo(self.client.app, sender_id)
+            if photo:
+                avatar_url = photo["url"]
 
         text = (msg.text or msg.caption or "").strip()
         if not text and not (msg.photo or msg.sticker or msg.voice):
@@ -189,11 +233,11 @@ class Quotly(Module):
             "avatar": True,
         }
         try:
-            photo = await self.client.app.download_memory(me.id, in_memory=True)
-            payload["from"]["photo"] = {
-                "url": "data:image/jpeg;base64,"
-                + base64.b64encode(photo.getvalue()).decode()
-            }
+            photo = await _avatar_photo(self.client.app, me.id)
+            if photo:
+                payload["from"]["photo"] = photo
+            else:
+                payload["from"].pop("photo", None)
         except Exception:
             payload["from"].pop("photo", None)
 
