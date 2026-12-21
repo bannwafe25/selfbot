@@ -1,14 +1,18 @@
+import asyncio
 import html
+import io
+import os
 import re
-from io import BytesIO
+import tempfile
+import uuid
 
+from PIL import Image
 from pyrogram import filters
 from pyrogram.types import Message, ReplyParameters
 
 from selfbot.listener import handler
 from selfbot.module import Module
-from selfbot.apis import DELINE_BRAT, DELINE_BRATVID, DELINE_CEWEKBRAT
-from selfbot.apis import FERDEV_APIKEY
+from selfbot.apis import SIPUTZX_BRAT, SIPUTZX_BRATVID
 
 pattern = re.compile(r"^brat(?:\s+([\s\S]+))?$", re.IGNORECASE)
 
@@ -18,8 +22,8 @@ class Brat(Module):
     cmds = "brat (-v|-c)? {text}"
     desc = {
         "text": "Text to render as brat image/video.",
-        "-v": "Send as video.",
-        "-c": "Use cewekbrat style.",
+        "-v": "Send as animated sticker.",
+        "-c": "Pink/cewek style.",
         "e.g.": "brat -c hello world",
     }
 
@@ -40,75 +44,39 @@ class Brat(Module):
             )
             return
 
+        sticker_path = None
         try:
             if mode == "video":
-                api_url = DELINE_BRATVID
+                url, params = SIPUTZX_BRATVID, {"text": text}
             elif mode == "cewek":
-                api_url = DELINE_CEWEKBRAT
+                url, params = SIPUTZX_BRAT, {"text": text, "textColor": "f472b6"}
             else:
-                api_url = DELINE_BRAT
+                url, params = SIPUTZX_BRAT, {"text": text}
 
-            resp = await self.client.http.get(
-                api_url,
-                params={"text": text, "apikey": FERDEV_APIKEY},
-                timeout=60,
-            )
+            resp = await self.client.http.get(url, params=params, timeout=90)
             if resp.status_code != 200:
                 raise RuntimeError(f"API error: HTTP {resp.status_code}")
 
+            sticker_path = await _to_sticker(resp.content, mode == "video")
+
             reply_id = event.reply_to_message_id or event.id
-            reply_params = ReplyParameters(message_id=reply_id)
-
-            if mode == "video":
-                import tempfile
-                import asyncio
-                import os
-                
-                with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp_mp4:
-                    tmp_mp4.write(resp.content)
-                    in_path = tmp_mp4.name
-                out_path = in_path.replace(".mp4", ".webm")
-                
-                try:
-                    proc = await asyncio.create_subprocess_exec(
-                        "ffmpeg", "-y", "-i", in_path,
-                        "-c:v", "libvpx-vp9", "-b:v", "256k", "-an",
-                        "-vf", "scale=512:512,fps=30",
-                        out_path,
-                        stdout=asyncio.subprocess.DEVNULL,
-                        stderr=asyncio.subprocess.DEVNULL,
-                    )
-                    await proc.wait()
-                    
-                    if proc.returncode == 0 and os.path.exists(out_path):
-                        await self.client.app.send_sticker(
-                            chat_id=event.chat.id,
-                            sticker=out_path,
-                            reply_parameters=reply_params,
-                        )
-                    else:
-                        raise RuntimeError("Failed to convert video to WebM sticker")
-                finally:
-                    if os.path.exists(in_path):
-                        os.remove(in_path)
-                    if os.path.exists(out_path):
-                        os.remove(out_path)
-            else:
-                image = BytesIO(resp.content)
-                image.name = "brat.webp"
-                image.seek(0)
-                await self.client.app.send_sticker(
-                    chat_id=event.chat.id,
-                    sticker=image,
-                    reply_parameters=reply_params,
-                )
-
+            await self.client.app.send_sticker(
+                chat_id=event.chat.id,
+                sticker=sticker_path,
+                reply_parameters=ReplyParameters(message_id=reply_id),
+            )
             await event.delete()
         except Exception as e:
             await self.respond(
                 event,
                 f"<b>Brat failed</b>\n\n<code>{html.escape(str(e)[:300])}</code>",
             )
+        finally:
+            if sticker_path and os.path.exists(sticker_path):
+                try:
+                    os.remove(sticker_path)
+                except OSError:
+                    pass
 
     @staticmethod
     def _parse_args(raw: str) -> tuple[str, str]:
@@ -123,3 +91,48 @@ class Brat(Module):
             else:
                 words.append(token)
         return " ".join(words).strip(), mode
+
+
+async def _to_sticker(raw: bytes, animated: bool) -> str:
+    """Normalisasi hasil API brat jadi berkas stiker yang diterima Telegram.
+
+    Telegram hanya menerima stiker 512x512 WebP (statis) atau WebM VP9
+    (animasi), sedangkan API memberi PNG/GIF 700x700. Konversi wajib,
+    kalau tidak send_sticker ditolak server.
+    """
+    base = os.path.join(tempfile.gettempdir(), f"brat_{uuid.uuid4().hex}")
+
+    if not animated:
+        out = base + ".webp"
+
+        def _sync() -> None:
+            im = Image.open(io.BytesIO(raw)).convert("RGBA")
+            im.resize((512, 512), Image.LANCZOS).save(out, "WEBP", quality=92)
+
+        await asyncio.to_thread(_sync)
+        return out
+
+    in_path = base + ".gif"
+    out = base + ".webm"
+    with open(in_path, "wb") as f:
+        f.write(raw)
+
+    proc = await asyncio.create_subprocess_exec(
+        "ffmpeg", "-y", "-loglevel", "error", "-i", in_path,
+        "-c:v", "libvpx-vp9", "-b:v", "256k", "-an",
+        "-vf", "scale=512:512:force_original_aspect_ratio=decrease,"
+               "pad=512:512:(ow-iw)/2:(oh-ih)/2:color=black,fps=30",
+        out,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    await proc.wait()
+
+    try:
+        os.remove(in_path)
+    except OSError:
+        pass
+
+    if proc.returncode != 0 or not os.path.exists(out):
+        raise RuntimeError("Failed to convert GIF to WebM sticker")
+    return out

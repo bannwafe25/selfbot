@@ -9,6 +9,14 @@ DELINE_BASE = "https://api.deline.web.id"
 DELINE_BRAT = f"{FERDEV_BASE}/maker/brat"
 DELINE_BRATVID = f"{FERDEV_BASE}/maker/bratvid"
 DELINE_CEWEKBRAT = f"{FERDEV_BASE}/maker/bratv2"
+
+# ── Siputzx Brat API (tanpa API key, 19 Des 2026 masih hidup) ────────
+# Ferdev dipakai bareng key FERDEV_APIKEY yang bocor di repo publik; siputzx
+# publik tanpa key dan terbukti jalan dari server ini.
+SIPUTZX_BASE = "https://brat.siputzx.my.id"
+SIPUTZX_BRAT = f"{SIPUTZX_BASE}/image"
+SIPUTZX_BRATVID = f"{SIPUTZX_BASE}/gif"
+SIPUTZX_BRATV2 = f"{SIPUTZX_BASE}/mp4"
 DELINE_ASUPAN = f"{DELINE_BASE}/random/asupan"
 DELINE_REMOVEBG = f"{DELINE_BASE}/tools/removebg"
 DELINE_YTMP3 = f"{DELINE_BASE}/downloader/ytmp3"
