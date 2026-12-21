@@ -74,7 +74,15 @@ def _search(query):
 
 async def _download_ytm(vid, video):
     """Engine lokal ytmusic (127.0.0.1:8100) — stream langsung ke file cache.
-    Return (path, False) atau None kalau server tidak ada / gagal."""
+    Return (path, False) atau None kalau server tidak ada / gagal.
+
+    CATATAN: endpoint /watch di engine cuma menyajikan format audio-only
+    (models/Youtube.go milih `audioOnly`). Jadi untuk vplay (video=True)
+    engine ini DILEWATI — kalau dipakai, file audio tersimpan sebagai .mp4
+    dan pytgcalls gagal karena tidak ada stream video.
+    """
+    if video:
+        return None
     base = os.getenv("YTM_URL", "http://127.0.0.1:8100")
     import aiohttp
 
@@ -99,26 +107,38 @@ async def _download_ytm(vid, video):
 
 
 def _download(vid, video):
-    """ytm lokal → yt-dlp fallback."""
+    """yt-dlp: dipakai untuk vplay (video) dan sebagai fallback audio."""
     os.makedirs(CACHE_DIR, exist_ok=True)
     cache = os.path.join(CACHE_DIR, f"{vid}.{'mp4' if video else 'm4a'}")
-    if os.path.exists(cache) and os.path.getsize(cache) > 0:
+    # ambang 10000: jangan percaya file kecil (mis. body JSON error 45 byte
+    # yang dulu sempat tersimpan sebagai .mp4)
+    if os.path.exists(cache) and os.path.getsize(cache) > 10000:
         return cache, True
-    import urllib.request
 
     # Fallback terakhir: yt-dlp (cookies anti bot-check)
     cookies = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt")
     cookies = os.path.normpath(cookies)
     fmt = "best[ext=mp4]/best" if video else "bestaudio[ext=m4a]/bestaudio/best"
+    # %(ext)s: container bisa beda dari yang diminta (m4a→webm dll), jadi
+    # resolusi nama file aktual setelah download, jangan asumsikan ekstensi.
+    out_tmpl = cache if video else cache.replace(".m4a", ".%(ext)s")
     cmd = ["yt-dlp", "--remote-components", "ejs:github", "-f", fmt,
            "--cookies", cookies, "--no-playlist",
-           "-o", cache if video else cache.replace(".m4a", ".%(ext)s"),
+           "-o", out_tmpl,
            f"https://www.youtube.com/watch?v={vid}"]
     import subprocess
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-    if r.returncode != 0 or not (os.path.exists(cache) and os.path.getsize(cache) > 10000):
+    if r.returncode != 0:
         raise RuntimeError(f"ytdlp fail: {r.stderr[-200:] if r.stderr else 'no file'}")
-    return cache, True
+
+    if os.path.exists(cache) and os.path.getsize(cache) > 10000:
+        return cache, True
+    # audio: cari hasil dengan ekstensi apa pun
+    import glob
+    for cand in sorted(glob.glob(os.path.join(CACHE_DIR, f"{vid}.*")), key=os.path.getsize, reverse=True):
+        if os.path.getsize(cand) > 10000:
+            return cand, True
+    raise RuntimeError(f"ytdlp fail: output tidak ketemu ({vid})")
 
 
 class Music(Module):
