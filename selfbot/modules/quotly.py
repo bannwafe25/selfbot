@@ -1,6 +1,7 @@
 import base64
 import html
 import io
+import logging
 import random
 import re
 
@@ -15,6 +16,8 @@ QUOTE_APIS = [
     "https://quote.yuri.ly/generate",
     "https://bot.lyo.su/quote/generate",
 ]
+
+_LOG = logging.getLogger("quotly")
 
 IMGBB_PAGE_UPLOAD = "https://imgbb.com/json"
 _IMGBB_UA = (
@@ -51,19 +54,44 @@ async def upload_avatar(raw: bytes) -> str | None:
 async def _avatar_photo(client, user_id: int) -> dict | None:
     """Ambil foto profil user lalu upload, balikin `{"url": ...}` atau None.
 
-    Kurigram tidak menyediakan `download_memory`/`download_profile_photo`,
-    jadi foto profil terbaru diambil lewat `get_chat_photos` lalu diunduh
-    dengan `download_media(in_memory=True)`.
+    Rawan: objek hasil `get_chat_photos` beda antar versi kurigram — pyrogram
+    lama menyerahkan `ChatPhoto` yang tidak punya atribut `file_id`, jadi
+    `download_media(photo)` melempar AttributeError. Karena itu di sini kita
+    ambil `big_file_id`/`small_file_id` (string) dan oper itu ke
+    `download_media`, yang didukung semua versi.
     """
     try:
-        async for photo in client.get_chat_photos(user_id, limit=1):
-            buf = await client.download_media(photo, in_memory=True)
-            if not buf:
-                return None
-            raw = buf.getvalue() if hasattr(buf, "getvalue") else bytes(buf)
-            url = await upload_avatar(raw)
-            return {"url": url} if url else None
-    except Exception:
+        photo = None
+        async for item in client.get_chat_photos(user_id, limit=1):
+            photo = item
+            break
+        if photo is None:
+            _LOG.info("avatar: no profile photo uid=%s", user_id)
+            return None
+
+        file_id = (
+            getattr(photo, "big_file_id", None)
+            or getattr(photo, "file_id", None)
+            or getattr(photo, "small_file_id", None)
+        )
+        if not file_id:
+            _LOG.warning("avatar: photo without file_id uid=%s type=%s", user_id, type(photo).__name__)
+            return None
+
+        buf = await client.download_media(file_id, in_memory=True)
+        if not buf:
+            _LOG.warning("avatar: download_media returned None uid=%s", user_id)
+            return None
+        raw = buf.getvalue() if hasattr(buf, "getvalue") else bytes(buf)
+        if not raw:
+            _LOG.warning("avatar: empty bytes uid=%s", user_id)
+            return None
+
+        url = await upload_avatar(raw)
+        _LOG.info("avatar: uid=%s bytes=%d url=%s", user_id, len(raw), url)
+        return {"url": url} if url else None
+    except Exception as e:
+        _LOG.warning("avatar: failed uid=%s %s: %s", user_id, type(e).__name__, e)
         return None
     return None
 
