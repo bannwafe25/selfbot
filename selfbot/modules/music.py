@@ -141,6 +141,32 @@ def _download(vid, video):
     raise RuntimeError(f"ytdlp fail: output tidak ketemu ({vid})")
 
 
+def _resolve_url(vid, video):
+    """Ambil URL stream langsung via `yt-dlp -g` (~5-6s, tanpa download penuh).
+
+    Return str URL atau None kalau gagal. Jalur cepat buat play/vplay:
+    pytgcalls + ffmpeg sanggup baca URL http langsung, jadi nggak perlu nunggu
+    file 4 MB selesai diunduh (~14s) sebelum suara keluar.
+    """
+    cookies = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt")
+    cookies = os.path.normpath(cookies)
+    fmt = "best[ext=mp4]/best" if video else "bestaudio[ext=m4a]/bestaudio/best"
+    cmd = ["yt-dlp", "--remote-components", "ejs:github", "-f", fmt,
+           "--cookies", cookies, "--no-playlist", "--force-ipv4", "-g",
+           f"https://www.youtube.com/watch?v={vid}"]
+    import subprocess
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    except Exception as e:
+        print(f"resolve_url fail: {e!r}")
+        return None
+    if r.returncode != 0:
+        print(f"resolve_url fail: {(r.stderr or '')[-200:]}")
+        return None
+    lines = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
+    return lines[0] if lines else None
+
+
 class Music(Module):
     name = "Music Assistant"
     cmds = "play|vplay <judul> | skip | stop"
@@ -229,22 +255,33 @@ class Music(Module):
     # ── utils/stream/stream.py: fetch + join_call ──────────────
 
     async def _stream(self, event, chat_id, info):
-        # download dulu sebelum join call
+        # Jalur cepat: resolve URL (tanpa download penuh) → langsung stream.
+        # Download utuh cuma kalau resolve gagal, biar play tetap jalan.
+        dest = None
+        via_url = False
         try:
-            og = await _download_ytm(info["vidid"], info["video"])
-            if og:
-                dest, direct = og
-            else:
-                dest, direct = await asyncio.to_thread(_download, info["vidid"], info["video"])
+            url = await asyncio.to_thread(_resolve_url, info["vidid"], info["video"])
+            if url:
+                dest, via_url = url, True
         except Exception as e:
-            self.logger.warning(f"download gagal: {e!r}")
-            await self._edit(event, f"» ᴅᴏᴡɴʟᴏᴀᴅ ғᴀɪʟᴇᴅ\n**ᴇʀʀᴏʀ :** `{e}`")
-            q = self.queues.get(chat_id) or []
-            if q:
-                await self._stream(None, chat_id, q.pop(0))
-            else:
-                await self._leave(chat_id)
-            return
+            self.logger.warning(f"resolve url gagal: {e!r}")
+
+        if dest is None:
+            try:
+                og = await _download_ytm(info["vidid"], info["video"])
+                if og:
+                    dest, direct = og
+                else:
+                    dest, direct = await asyncio.to_thread(_download, info["vidid"], info["video"])
+            except Exception as e:
+                self.logger.warning(f"download gagal: {e!r}")
+                await self._edit(event, f"» ᴅᴏᴡɴʟᴏᴀᴅ ғᴀɪʟᴇᴅ\n**ᴇʀʀᴏʀ :** `{e}`")
+                q = self.queues.get(chat_id) or []
+                if q:
+                    await self._stream(None, chat_id, q.pop(0))
+                else:
+                    await self._leave(chat_id)
+                return
         info["path"] = dest
 
         from pytgcalls.types import MediaStream
@@ -257,13 +294,33 @@ class Music(Module):
             await (await self._call()).play(chat_id, stream)
         except Exception as e:
             self.logger.warning(f"play gagal: {e!r}")
-            await self._edit(event, f"❌ VC: <code>{e}</code>")
-            q = self.queues.get(chat_id) or []
-            if q:
-                await self._stream(None, chat_id, q.pop(0))
+            # URL bisa kedaluwarsa/ditolak — coba sekali pakai file cache.
+            if via_url:
+                try:
+                    dest, _ = await asyncio.to_thread(_download, info["vidid"], info["video"])
+                    info["path"] = dest
+                    await (await self._call()).play(chat_id, MediaStream(
+                        dest,
+                        audio_flags=MediaStream.Flags.REQUIRED,
+                        video_flags=MediaStream.Flags.REQUIRED if info["video"] else MediaStream.Flags.IGNORE,
+                    ))
+                except Exception as e2:
+                    self.logger.warning(f"play fallback gagal: {e2!r}")
+                    await self._edit(event, f"❌ VC: <code>{e2}</code>")
+                    q = self.queues.get(chat_id) or []
+                    if q:
+                        await self._stream(None, chat_id, q.pop(0))
+                    else:
+                        await self._leave(chat_id)
+                    return
             else:
-                await self._leave(chat_id)
-            return
+                await self._edit(event, f"❌ VC: <code>{e}</code>")
+                q = self.queues.get(chat_id) or []
+                if q:
+                    await self._stream(None, chat_id, q.pop(0))
+                else:
+                    await self._leave(chat_id)
+                return
 
         self.chat = chat_id
         self.current[chat_id] = info
