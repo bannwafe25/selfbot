@@ -274,12 +274,13 @@ class Music(Module):
             asyncio.ensure_future(self._prefetch(q[0]))
 
     async def _prefetch(self, info):
+        video = bool(info.get("video"))
         with contextlib.suppress(Exception):
-            og = await _download_ytm(info["vidid"], False)
+            og = await _download_ytm(info["vidid"], video)
             if og:
                 dest, _ = og
             else:
-                dest, _ = await asyncio.to_thread(_download, info["vidid"], False)
+                dest, _ = await asyncio.to_thread(_download, info["vidid"], video)
             info["path"] = dest
             self.logger.info(f"music: prefetch OK ({info['title'][:40]})")
 
