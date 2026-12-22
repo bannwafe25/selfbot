@@ -83,8 +83,6 @@ async def _download_ytm(vid, video):
     """
     if video:
         return None
-    # Engine ytmusic sudah dihapus — langsung lewati, jatuh ke bridge/yt-dlp.
-    return None
     base = os.getenv("YTM_URL", "http://127.0.0.1:8100")
     import aiohttp
 

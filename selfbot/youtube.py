@@ -66,6 +66,14 @@ def _find_mix_id(data: dict) -> str | None:
                 return ep.get("playlistId")
             except KeyError:
                 return None
+        if "automixPreviewVideoRenderer" in data:
+            try:
+                ep = data["automixPreviewVideoRenderer"]["content"][
+                    "automixPlaylistVideoRenderer"]["navigationEndpoint"][
+                    "watchPlaylistEndpoint"]
+                return ep.get("playlistId")
+            except KeyError:
+                return None
         for v in data.values():
             found = _find_mix_id(v)
             if found:
@@ -94,12 +102,10 @@ async def get_autoplay(video_id: str, limit: int = 5, timeout: int = AUTOPLAY_TI
     video_id = vid_id(video_id)
     if not video_id or len(video_id) < 3:
         return []
-    # Engine ytmusic sudah dihapus — autoplay dimatikan (selalu []).
-    return []
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as sess:
             data = await _next_json(sess, {"v": video_id})
-            mix_id = _find_mix_id(data or {})
+            mix_id = _find_mix_id(data or {}) or f"RDAMVM{video_id}"
             if not mix_id:
                 return []
             data = await _next_json(sess, {"v": video_id, "list": mix_id})
