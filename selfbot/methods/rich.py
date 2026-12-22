@@ -27,6 +27,9 @@ from pyrogram.raw import functions as rawfn
 from pyrogram.raw.types import (
     InputBotInlineMessageRichMessage,
     InputBotInlineResult,
+    InputPeerChannel,
+    InputPeerChat,
+    InputPeerUser,
     UpdateBotInlineQuery,
 )
 
@@ -134,6 +137,46 @@ class Rich:
             self.logger.warning(f"rich_send {prefix}: {e!r}")
             return False
 
+    async def rich_send_to_chat(self, chat_id, blocks, prefix: str = "rich") -> bool:
+        """Kartu rich via inline ke chat tertentu tanpa event (mis. kartu autoplay).
+
+        Alur sama dengan rich_send, tapi pengiriman pakai messages
+        .SendInlineBotResult langsung ke peer, bukan reply ke sebuah event.
+        """
+        if not blocks:
+            return False
+        try:
+            msg = rp.blocks_message(*list(blocks))
+            token = f"{prefix}{int(datetime.datetime.now().timestamp() * 1000)}"
+            self._rich_setup()
+            Rich._rich_routes[token] = lambda _q, _msg=msg: _msg
+
+            bot = self.client.bot
+            app = self.client.app
+            try:
+                res = await app.get_inline_bot_results(bot.me.id, token)
+            except RPCError as e:
+                self.logger.warning(f"inline lookup {token}: {e!r}")
+                return False
+            finally:
+                Rich._rich_routes.pop(token, None)
+            if not res or not res.results:
+                return False
+
+            peer = await app.resolve_peer(chat_id)
+            if not isinstance(peer, (InputPeerChat, InputPeerUser, InputPeerChannel)):
+                return False
+            await app.invoke(rawfn.messages.SendInlineBotResult(
+                peer=peer,
+                random_id=os.urandom(8),
+                query_id=res.query_id,
+                id=res.results[0].id,
+            ))
+            return True
+        except Exception as e:
+            self.logger.warning(f"rich_send_to_chat {prefix}: {e!r}")
+            return False
+
     async def rich_send_direct(self, chat_id, blocks, fallback_text: str | None = None,
                                delete=None) -> bool:
         """Kirim kartu rich langsung oleh bot (bukan inline)."""
@@ -157,7 +200,6 @@ class Rich:
     async def rich_answer_inline(self, event, blocks, title: str = "Result") -> bool:
         """Jawab InlineQuery dengan kartu rich (tanpa registry route)."""
         try:
-            from pyrogram.raw import functions as rawfn
             from pyrogram.raw.types import (
                 InputBotInlineMessageRichMessage,
                 InputBotInlineResult,
@@ -193,6 +235,11 @@ class Rich:
     async def send_rich_blocks(self, event, blocks, query_prefix: str = "rich",
                                chat_id: int | None = None) -> bool:
         if event is None and chat_id:
+            # tanpa event tetap inline (messages.SendInlineBotResult) —
+            # bot langsung hanya fallback terakhir.
+            sent = await self.rich_send_to_chat(chat_id, blocks, prefix=query_prefix)
+            if sent:
+                return True
             return await self.rich_send_direct(chat_id, blocks)
         return await self.rich_send(event, blocks, prefix=query_prefix)
 

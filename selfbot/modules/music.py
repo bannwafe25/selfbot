@@ -142,29 +142,36 @@ def _download(vid, video):
 
 
 def _resolve_url(vid, video):
-    """Ambil URL stream langsung via `yt-dlp -g` (~5-6s, tanpa download penuh).
+    """Ambil URL stream langsung via `yt-dlp -g` (~6s, tanpa download penuh).
 
-    Return str URL atau None kalau gagal. Jalur cepat buat play/vplay:
-    pytgcalls + ffmpeg sanggup baca URL http langsung, jadi nggak perlu nunggu
-    file 4 MB selesai diunduh (~14s) sebelum suara keluar.
+    Coba dulu TANPA solver ejs (jauh lebih cepat — solver remote ejs:github
+    nambah ~7s tiap panggilan). Kalau kena JS challenge/bot-check, sekali
+    retry pakai ejs.
     """
     cookies = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt")
     cookies = os.path.normpath(cookies)
     fmt = "best[ext=mp4]/best" if video else "bestaudio[ext=m4a]/bestaudio/best"
-    cmd = ["yt-dlp", "--remote-components", "ejs:github", "-f", fmt,
-           "--cookies", cookies, "--no-playlist", "--force-ipv4", "-g",
-           f"https://www.youtube.com/watch?v={vid}"]
+    base = ["yt-dlp", "-f", fmt,
+            "--cookies", cookies, "--no-playlist", "--force-ipv4",
+            f"https://www.youtube.com/watch?v={vid}"]
     import subprocess
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    except Exception as e:
-        print(f"resolve_url fail: {e!r}")
-        return None
-    if r.returncode != 0:
-        print(f"resolve_url fail: {(r.stderr or '')[-200:]}")
-        return None
-    lines = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
-    return lines[0] if lines else None
+    import shutil
+    ytdlp = shutil.which("yt-dlp") or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        ".venv", "bin", "yt-dlp")
+    for extra in ([], ["--remote-components", "ejs:github"]):
+        cmd = [ytdlp] + extra + base
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        except Exception as e:
+            print(f"resolve_url fail: {e!r}")
+            return None
+        if r.returncode == 0:
+            lines = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
+            if lines:
+                return lines[0]
+        print(f"resolve_url fail{'(ejs)' if extra else ''}: {(r.stderr or '')[-200:]}")
+    return None
 
 
 class Music(Module):
