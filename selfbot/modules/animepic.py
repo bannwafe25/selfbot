@@ -55,23 +55,18 @@ class AnimePic(Module):
 
     tags = sorted(set(yandere_tags + nsfw_tags))
 
-    # Tag video/animasi (GIF loop dari tbib "animated")
-    vid_tags = ["vanimated", "vsex", "vhentai", "vanal", "voral",
-                "vpaizuri", "vcum", "vnakadashi", "vthreesome", "vuncensored"]
-
     msg_pattern = re.compile(
-        rf"^(?:\.?(?:pic)?tags|({'|'.join(re.escape(t) for t in tags + vid_tags)})|moe\s+(.+))$",
+        rf"^(?:\.?(?:pic)?tags|({'|'.join(re.escape(t) for t in tags)})|moe\s+(.+))$",
         re.IGNORECASE,
     )
     cb_pattern = re.compile(r"^animepic/next/(.+)$")
     tags_list_pattern = re.compile(r"^\.?(?:pic)?tags$", re.IGNORECASE)
 
-    cmds = f"{', '.join(tags)} | {', '.join(vid_tags)} | tags"
+    cmds = f"{', '.join(tags)} | tags"
     desc = {
-        "Info": "Gambar/animasi anime NSFW (rich inline + slideshow).",
-        "v*": "Awalan v = versi video (GIF loop), mis. vsex, vhentai.",
-        "tags": "Lihat daftar semua tag yang bisa dipakai.",
-        "e.g.": "hentai | yuri | vsex | tags",
+        "Info": "Kirim gambar anime NSFW (rich inline + slideshow).",
+        "tags": "Lihat daftar semua tag NSFW yang bisa dipakai.",
+        "e.g.": "hentai | nsfw | yuri | tags",
     }
 
 
@@ -79,7 +74,6 @@ class AnimePic(Module):
     _API_REGISTRY = (
         ("yandere_tags",      "_get_from_yandere",      False),
         ("nsfw_tags", "_get_from_matoi_tbib", False),
-        ("vid_tags",  "_get_from_matoi_tbib_anim", False),
     )
 
     # Gateway matoi lokal (Docker) — gateway booru unified sinkaroid/matoi
@@ -529,44 +523,6 @@ class AnimePic(Module):
         source = post.get("source") or (f"https://yande.re/post/show/{post_id}" if post_id else None)
         artist = post.get("author")
         return url, artist, {}, source
-
-    async def _get_from_matoi_tbib_anim(self, tag: str) -> tuple | None:
-        """Tag video/animasi (vsex dll) — GIF loop dari tbib via matoi.
-
-        tags=animated+<base>, WAJIB file .gif/.mp4/.webm. Gateway mati /
-        kosong -> fallback gambar biasa.
-        """
-        import random as _r
-        base = "animated" if tag == "vanimated" else tag[1:]  # vsex -> sex
-        posts = []
-        try:
-            resp = await self.client.http.get(
-                f"{self.MATOI_URL}/api/tbib/posts",
-                params={"api_key": self.MATOI_KEY,
-                        "tags": f"animated {base}",
-                        "limit": 20, "shuffle": 1},
-                timeout=12,
-            )
-            if resp.status_code == 200:
-                data = resp.json() or {}
-                if data.get("success"):
-                    posts = data.get("posts") or []
-        except Exception:
-            posts = []
-        _r.shuffle(posts)
-        for post in posts:
-            url = post.get("file_url") or post.get("sample_url")
-            low = str(url or "").lower()
-            if not (low.endswith(".gif") or low.endswith(".mp4") or low.endswith(".webm")):
-                continue
-            post_id = post.get("id")
-            source = post.get("source") or (
-                f"https://tbib.org/index.php?page=post&s=view&id={post_id}" if post_id else None
-            )
-            artist = post.get("author") or "-"
-            return url, artist, {}, source
-        # Tidak ada video -> pakai gambar biasa biar tetap muncul
-        return await self._get_from_matoi_tbib(base)
 
     async def _get_from_matoi_tbib(self, tag: str) -> tuple | None:
         """NSFW utama via matoi (gateway booru lokal, provider tbib).
