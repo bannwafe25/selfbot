@@ -528,27 +528,32 @@ class AnimePic(Module):
         Gagal -> fallback ke yandere.re.
         """
         tags = "" if tag == "nsfw" else tag
-        try:
-            resp = await self.client.http.get(
-                "https://xbooru.com/index.php",
-                params={
-                    "page": "dapi", "s": "post", "q": "index",
-                     "json": 1, "limit": 20, "tags": tags,
-                },
-                headers={"User-Agent": "Mozilla/5.0"},
-                timeout=8,
-            )
-        except Exception:
-            resp = None
-        posts = []
-        if resp is not None and resp.status_code == 200:
-            try:
-                data = resp.json()
-                if isinstance(data, list):
-                    posts = data
-            except Exception:
-                posts = []
         import random
+        posts = []
+        # pid acak biar tiap fetch halaman beda (xbooru gak punya order:random);
+        # kalau pid-nya kelewat batas -> retry dari halaman pertama.
+        for pid in (random.randrange(0, 60), 0):
+            try:
+                resp = await self.client.http.get(
+                    "https://xbooru.com/index.php",
+                    params={
+                        "page": "dapi", "s": "post", "q": "index",
+                        "json": 1, "limit": 20, "tags": tags, "pid": pid,
+                    },
+                    headers={"User-Agent": "Mozilla/5.0"},
+                    timeout=8,
+                )
+            except Exception:
+                resp = None
+            if resp is not None and resp.status_code == 200:
+                try:
+                    data = resp.json()
+                    if isinstance(data, list):
+                        posts = data
+                except Exception:
+                    posts = []
+            if posts:
+                break
         random.shuffle(posts)
         for post in posts:
             if str(post.get("rating") or "").lower() not in {"e", "explicit", "q", "questionable"}:
