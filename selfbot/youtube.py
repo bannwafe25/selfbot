@@ -97,6 +97,8 @@ async def get_autoplay(video_id: str, limit: int = 5, timeout: int = AUTOPLAY_TI
     video_id = vid_id(video_id)
     if not video_id or len(video_id) < 3:
         return []
+    # Engine ytmusic sudah dihapus — autoplay dimatikan (selalu []).
+    return []
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=timeout)) as sess:
             data = await _next_json(sess, {"v": video_id})
