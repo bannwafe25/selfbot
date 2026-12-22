@@ -34,9 +34,6 @@ from selfbot.module import Module
 from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 
 
-from pyrogram import raw as _praw
-
-
 pattern = re.compile(r"^help/?(mod|info|page|cat|catpage)?(?:/([\w\-]+))?$")
 
 
