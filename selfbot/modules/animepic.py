@@ -56,7 +56,7 @@ class AnimePic(Module):
 
 
 
-    tags = sorted(set(yandere_tags + nsfw_tags))
+    tags = sorted(set(yandere_tags + nsfw_tags + nsfw_yandere_tags))
 
     msg_pattern = re.compile(
         rf"^(?:\.?(?:pic)?tags|({'|'.join(re.escape(t) for t in tags)})|moe\s+(.+))$",
@@ -104,7 +104,13 @@ class AnimePic(Module):
             await self.respond(
                 event,
                 "<b>AnimePic — Daftar Tag NSFW</b>\n\n"
-                "<code>" + html.escape(", ".join(self.tags)) + "</code>\n\n"
+                "<b>Nekobot:</b>\n"
+                "<code>" + html.escape(", ".join(self.nsfw_tags)) + "</code>\n\n"
+                "<b>Yandere (NSFW):</b>\n"
+                "<code>" + html.escape(", ".join(self.nsfw_yandere_tags)) + "</code>\n\n"
+                "<b>Yandere (Karakter):</b>\n"
+                "<code>" + html.escape(", ".join(self.yandere_tags)) + "</code>\n\n"
+                "<b>Lainnya:</b>\n<code>moe &lt;karakter&gt; &lt;tag&gt;</code> — moe search\n\n"
                 "<b>Cara pakai:</b> ketik tag-nya doang lalu kirim.\n"
                 "<b>Contoh:</b> <code>hentai</code>",
                 reply=True,
