@@ -5,9 +5,12 @@ dipasang di dalam modul. Tiga pola yang didukung:
 
 1. ``rich_send(event, blocks)`` — kartu muncul sebagai balasan inline,
    command dihapus. Ini jalur default untuk hampir semua perintah.
-2. ``rich_send_raw(event, raw)`` — sama, tapi blok sudah jadi InputRichMessage.
+   Tanpa event → balikin False (modul pakai fallback teks sendiri).
+2. ``rich_send_to_chat(chat_id, blocks)`` — inline juga, tapi ke chat
+   tertentu tanpa event (kartu autoplay/queue music). Fallback terakhir
+   bot langsung via ``send_rich_blocks``.
 3. ``rich_send_direct(chat_id, blocks)`` — dikirim langsung oleh bot
-   (bukan inline), bebas dari FloodWait ``SendInlineBotResult``.
+   (bukan inline), cuma buat kartu latar belakang/log (TTL Guard).
 
 Sekaligus menangani inline query yang datang dari user (mis. ``help``).
 
@@ -125,13 +128,10 @@ class Rich:
     async def rich_send(self, event, blocks, prefix: str = "rich",
                         fallback_text: str | None = None) -> bool:
         """Kirim kartu rich sebagai balasan inline. False = pakai fallback."""
-        if not blocks:
+        if not blocks or event is None:
             return False
         try:
             msg = rp.blocks_message(*list(blocks))
-            if event is None:
-                return await self.rich_send_direct(
-                    self.client.app.me.id, blocks, fallback_text=fallback_text)
             token = f"{prefix}{int(datetime.datetime.now().timestamp() * 1000)}"
             return await self._rich_send_raw(event, msg, token)
         except Exception as e:
@@ -229,10 +229,6 @@ class Rich:
             return False
 
     # ── kompat: nama lama yang dipakai modul ─────────────────────────
-    async def _dispatch_rich(self, event, rich_raw, query_prefix: str = "rich") -> bool:
-        token = f"{query_prefix}{int(datetime.datetime.now().timestamp() * 1000)}"
-        return await self._rich_send_raw(event, rich_raw, token)
-
     async def send_rich_blocks(self, event, blocks, query_prefix: str = "rich",
                                chat_id: int | None = None) -> bool:
         if event is None and chat_id:
