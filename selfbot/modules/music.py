@@ -184,6 +184,7 @@ class Music(Module):
         self.chat = None      # chat_id VC aktif
         self.current = {}     # chat_id -> info now playing (ala db[chat_id][0])
         self.queues = {}      # chat_id -> [info, ...] PENDING aja
+        self._last_info = {}  # chat_id -> info track terakhir (buat autoplay)
         self.cards = {}       # chat_id -> Message kartu fallback
         self.np_msg = None    # kartu rich inline terakhir
 
@@ -236,7 +237,10 @@ class Music(Module):
         self.current.pop(chat_id, None)
         q = self.queues.get(chat_id) or []
         if not q:
-            # queue habis → keluar VC diam-diam
+            # queue habis → autoplay (mix dari engine sendiri) sebelum keluar
+            if await self._autoplay_fill(chat_id):
+                return await self._stream(None, chat_id, self.queues[chat_id].pop(0))
+            # autoplay gagal/mati → keluar VC diam-diam
             with contextlib.suppress(Exception):
                 if self.call:
                     await self.call.leave_call(chat_id)
@@ -244,6 +248,26 @@ class Music(Module):
             await self._del_card(chat_id)
             return
         await self._stream(None, chat_id, q.pop(0))
+
+    async def _autoplay_fill(self, chat_id) -> bool:
+        """Isi queue dari autoplay (mix/radio) saat queue habis. False = gagal/mati."""
+        if os.getenv("AUTOPLAY", "1").lower() in ("0", "false", "off"):
+            return False
+        last = self._last_info.get(chat_id)
+        if not last:
+            return False
+        try:
+            from selfbot.youtube import get_autoplay
+
+            tracks = await asyncio.wait_for(get_autoplay(last["vidid"]), timeout=25)
+        except Exception as e:
+            self.logger.warning(f"autoplay gagal: {e!r}")
+            return False
+        for t in tracks:
+            t["video"] = last.get("video", False)
+            t["req"] = "Autoplay"
+            self.put_queue(chat_id, t)
+        return bool(self.queues.get(chat_id))
 
     async def _leave(self, chat_id):
         with contextlib.suppress(Exception):
@@ -324,6 +348,7 @@ class Music(Module):
 
         self.chat = chat_id
         self.current[chat_id] = info
+        self._last_info[chat_id] = info
         await self._np_card(chat_id, info, event)
         # prefetch: download lagu berikutnya di belakang
         q = self.queues.get(chat_id) or []
