@@ -16,7 +16,7 @@ from pyrogram.types import CallbackQuery, Message
 from selfbot.listener import handler
 from selfbot.module import Module
 
-MUSIC_PATTERN = re.compile(r"^(?:play|vplay|skip|stop|end)(?:\s+([\s\S]+))?$", re.IGNORECASE)
+MUSIC_PATTERN = re.compile(r"^(?:play|vplay|skip|stop|end|pause|resume|loop|mute|unmute|queue)(?:\s+([\s\S]+))?$", re.IGNORECASE)
 DURATION_LIMIT = 90  # menit
 CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "downloads")
 
@@ -25,7 +25,7 @@ async def _cb(flt, event):
     if not isinstance(event, CallbackQuery):
         return False
     data = event.data.decode() if isinstance(event.data, bytes) else (event.data or "")
-    return bool(re.match(r"^music:(skip|stop|close|playnow:[0-9a-f]{8})$", data))
+    return bool(re.match(r"^music:(skip|stop|close|pause|resume|mute|unmute|loop|playnow:[0-9a-f]{8})$", data))
 
 
 def _search(query):
@@ -211,6 +211,9 @@ class Music(Module):
         self._last_info = {}  # chat_id -> info track terakhir (buat autoplay)
         self.cards = {}       # chat_id -> Message kartu fallback
         self.np_msg = None    # kartu rich inline terakhir
+        self.loop = set()     # chat_id yang lagi mode loop
+        self.muted = set()    # chat_id yang lagi mute (buat toggle)
+        self.paused = set()   # chat_id yang lagi pause (buat toggle)
 
     # ── chat aktif: VC aktif ATAU ada lagu lagi diproses di chat itu ──
 
@@ -259,6 +262,11 @@ class Music(Module):
 
     async def _skip(self, chat_id, by=None):
         self.current.pop(chat_id, None)
+        # loop: muter lagu yang sama lagi, sebelum ambil queue/autoplay
+        if chat_id in self.loop:
+            last = self._last_info.get(chat_id)
+            if last:
+                return await self._stream(None, chat_id, dict(last))
         q = self.queues.get(chat_id) or []
         if not q:
             # queue habis → autoplay (mix dari engine sendiri) sebelum keluar
@@ -419,10 +427,20 @@ class Music(Module):
                 rp.table(trows, bordered=True, striped=True, compact=False),
                 rp.buttons(
                     rp.btn("‣‣I", callback_data=b"music:skip", style=BS.PRIMARY),
+                    rp.btn("II" if chat_id not in self.paused else "▷",
+                           callback_data=b"music:pause" if chat_id not in self.paused
+                           else b"music:resume", style=BS.PRIMARY),
                     rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
-                    rp.btn("Tutup", callback_data=b"music:close", style=BS.DANGER),
                 ),
             ]
+            blocks.append(rp.buttons(
+                rp.btn("Mute" if chat_id not in self.muted else "Unmute",
+                       callback_data=b"music:mute" if chat_id not in self.muted
+                       else b"music:unmute", style=BS.DEFAULT),
+                rp.btn("Loop" + (" ON" if chat_id in self.loop else ""),
+                       callback_data=b"music:loop", style=BS.DEFAULT),
+                rp.btn("Tutup", callback_data=b"music:close", style=BS.DANGER),
+            ))
             done = await self.send_rich_blocks(event, blocks, query_prefix="music", chat_id=chat_id)
         except Exception as e:
             with contextlib.suppress(Exception):
@@ -482,7 +500,11 @@ class Music(Module):
         return IKM([[
             IKB("‣‣I", callback_data="music:skip"),
             IKB("▢", callback_data="music:stop"),
-            IKB("", callback_data="music:close"),
+            IKB("II", callback_data="music:pause"),
+        ], [
+            IKB("Mute", callback_data="music:mute"),
+            IKB("Loop", callback_data="music:loop"),
+            IKB("Close", callback_data="music:close"),
         ]])
 
     async def _del_card(self, chat_id):
@@ -506,6 +528,33 @@ class Music(Module):
         with contextlib.suppress(Exception):
             return await event.reply(text)
 
+    # ── kontrol pemutar ala TgMusicBot ─────────────────────────
+
+    async def _ctrl(self, event, chat_id, fn, ok_text, err_text):
+        """Jalankan aksi pytgcalls (pause/resume/mute/unmute) + update kartu."""
+        try:
+            await fn(chat_id)
+        except Exception as e:
+            return await self._status(event, f"» {err_text}: `{e}`")
+        await self._status(event, ok_text)
+        # perbarui tombol kartu NP (pause <-> resume, mute <-> unmute)
+        info = self.current.get(chat_id) or self._last_info.get(chat_id)
+        if info:
+            await self._np_card(chat_id, info, None)
+
+    async def _show_queue(self, event, chat_id):
+        q = self.queues.get(chat_id) or []
+        if not q:
+            return await self._status(event, "» ǫᴜᴇᴜᴇ ᴋᴏsᴏɴɢ.")
+        cur = self.current.get(chat_id)
+        lines = []
+        if cur:
+            lines.append(f"1. {cur['title']} (sedang diputar)")
+        for i, t in enumerate(q, start=2):
+            lines.append(f"{i}. {t['title']} — {t.get('duration_min', '-')}")
+        loop_tag = " • loop: ON" if chat_id in self.loop else ""
+        await self._status(event, "» ǫᴜᴇᴜᴇ\n" + "\n".join(lines) + loop_tag)
+
     # ── plugins/play/play.py: command handler ──────────────────
 
     @handler(filters.regex(MUSIC_PATTERN), 1)
@@ -514,6 +563,27 @@ class Music(Module):
         m = MUSIC_PATTERN.match(self.message_text(event).strip())
         query = (m.group(1) or "").strip() if m else ""
         chat_id = event.chat.id
+        if action in ("pause", "resume", "mute", "unmute"):
+            if not self._active(chat_id):
+                return await self._status(event, "» ɢᴀᴋ ᴀᴅᴀ ʏɢ ᴅɪᴘᴜᴛᴀʀ.")
+            call = await self._call()
+            fn = {"pause": call.pause, "resume": call.resume,
+                  "mute": call.mute, "unmute": call.unmute}[action]
+            ok = {"pause": "» ᴘᴀᴜsᴇᴅ.", "resume": "» ʀᴇsᴜᴍᴇᴅ.",
+                  "mute": "» ᴍᴜᴛᴇᴅ.", "unmute": "» ᴜɴᴍᴜᴛᴇᴅ."}[action]
+            if action == "mute":
+                self.muted.add(chat_id)
+            elif action == "unmute":
+                self.muted.discard(chat_id)
+            return await self._ctrl(event, chat_id, fn, ok, "ɢᴀɢᴀʟ")
+        if action == "loop":
+            if chat_id in self.loop:
+                self.loop.discard(chat_id)
+                return await self._status(event, "» ʟᴏᴏᴘ ᴏꜰꜰ.")
+            self.loop.add(chat_id)
+            return await self._status(event, "» ʟᴏᴏᴘ ᴏɴ — ʟᴀɢᴜ ʏɢ sᴀᴍᴀ ᴅɪᴘᴜᴛᴀʀ ᴜʟᴀɴɢ.")
+        if action == "queue":
+            return await self._show_queue(event, chat_id)
         if action == "skip":
             if not self._active(chat_id):
                 return await self._status(event, "» ɢᴀᴋ ᴀᴅᴀ ʏɢ ᴅɪᴘᴜᴛᴀʀ.")
@@ -592,6 +662,36 @@ class Music(Module):
         if action == "skip":
             await self._answer(event, "sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ ")
             await self._skip(chat_id)
+        elif action in ("pause", "resume", "mute", "unmute"):
+            call = await self._call()
+            fn = {"pause": call.pause, "resume": call.resume,
+                  "mute": call.mute, "unmute": call.unmute}[action]
+            try:
+                await fn(chat_id)
+                if action == "pause":
+                    self.paused.add(chat_id)
+                elif action == "resume":
+                    self.paused.discard(chat_id)
+                elif action == "mute":
+                    self.muted.add(chat_id)
+                else:
+                    self.muted.discard(chat_id)
+                await self._answer(event, "» ok")
+                info = self.current.get(chat_id) or self._last_info.get(chat_id)
+                if info:
+                    await self._np_card(chat_id, info, None)
+            except Exception as e:
+                await self._answer(event, f"gagal: {e}")
+        elif action == "loop":
+            if chat_id in self.loop:
+                self.loop.discard(chat_id)
+                await self._answer(event, "loop off")
+            else:
+                self.loop.add(chat_id)
+                await self._answer(event, "loop on")
+            info = self.current.get(chat_id) or self._last_info.get(chat_id)
+            if info:
+                await self._np_card(chat_id, info, None)
         elif action == "stop":
             await self._answer(event, "sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ ")
             await self._leave(chat_id)
