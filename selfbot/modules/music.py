@@ -107,71 +107,57 @@ async def _download_ytm(vid, video):
 
 
 def _download(vid, video):
-    """yt-dlp: dipakai untuk vplay (video) dan sebagai fallback audio."""
+    """yt-dlp dengan params persis TgMusicBot (internal/downloader/youtube.go).
+
+    Audio: opus dulu (lebih enteng buat VC). Video: <=720p merge mkv.
+    Fragmen paralel + retry cepat biar download gak makan waktu.
+    """
     os.makedirs(CACHE_DIR, exist_ok=True)
-    cache = os.path.join(CACHE_DIR, f"{vid}.{'mp4' if video else 'm4a'}")
+    ext = "mkv" if video else "m4a"
+    cache = os.path.join(CACHE_DIR, f"{vid}.{ext}")
     # ambang 10000: jangan percaya file kecil (mis. body JSON error 45 byte
     # yang dulu sempat tersimpan sebagai .mp4)
     if os.path.exists(cache) and os.path.getsize(cache) > 10000:
         return cache, True
 
-    # Fallback terakhir: yt-dlp (cookies anti bot-check)
-    cookies = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt")
-    cookies = os.path.normpath(cookies)
-    fmt = "best[ext=mp4]/best" if video else "bestaudio[ext=m4a]/bestaudio/best"
-    # %(ext)s: container bisa beda dari yang diminta (m4a→webm dll), jadi
-    # resolusi nama file aktual setelah download, jangan asumsikan ekstensi.
-    out_tmpl = cache if video else cache.replace(".m4a", ".%(ext)s")
-    cmd = ["yt-dlp", "--remote-components", "ejs:github", "-f", fmt,
-           "--cookies", cookies, "--no-playlist",
-           "-o", out_tmpl,
-           f"https://www.youtube.com/watch?v={vid}"]
+    cookies = os.path.normpath(os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt"))
+    out_tmpl = cache if video else os.path.join(CACHE_DIR, "%(id)s.%(ext)s")
+    cmd = [
+        "yt-dlp",
+        "--no-warnings", "--quiet", "--geo-bypass",
+        "--retries", "2", "--continue", "--no-part",
+        "--concurrent-fragments", "3",
+        "--socket-timeout", "10",
+        "--throttled-rate", "100K", "--retry-sleep", "1",
+        "--no-write-thumbnail", "--no-write-info-json",
+        "--no-embed-metadata", "--no-embed-chapters", "--no-embed-subs",
+        "--extractor-args", "youtube:player_js_version=actual",
+        "-o", out_tmpl,
+    ]
+    if video:
+        cmd += ["-f", "bestvideo[height<=720]+bestaudio/best[height<=720]",
+                "--merge-output-format", "mkv"]
+    else:
+        cmd += ["-f", "bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio"]
+    if os.path.isfile(cookies):
+        cmd += ["--cookies", cookies]
+    cmd += ["--no-playlist", "--force-ipv4",
+            f"https://www.youtube.com/watch?v={vid}",
+            "--print", "after_move:filepath"]
     import subprocess
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    printed = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
     if r.returncode != 0:
         raise RuntimeError(f"ytdlp fail: {r.stderr[-200:] if r.stderr else 'no file'}")
-
-    if os.path.exists(cache) and os.path.getsize(cache) > 10000:
-        return cache, True
+    if printed and os.path.isfile(printed[-1]) and os.path.getsize(printed[-1]) > 10000:
+        return printed[-1], True
     # audio: cari hasil dengan ekstensi apa pun
     import glob
     for cand in sorted(glob.glob(os.path.join(CACHE_DIR, f"{vid}.*")), key=os.path.getsize, reverse=True):
         if os.path.getsize(cand) > 10000:
             return cand, True
     raise RuntimeError(f"ytdlp fail: output tidak ketemu ({vid})")
-
-
-def _resolve_url(vid, video):
-    """Ambil URL stream langsung via `yt-dlp -g` (~6s, tanpa download penuh).
-
-    Coba dulu TANPA solver ejs (jauh lebih cepat — solver remote ejs:github
-    nambah ~7s tiap panggilan). Kalau kena JS challenge/bot-check, sekali
-    retry pakai ejs.
-    """
-    cookies = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt")
-    cookies = os.path.normpath(cookies)
-    fmt = "best[ext=mp4]/best" if video else "bestaudio[ext=m4a]/bestaudio/best"
-    base = ["yt-dlp", "-f", fmt,
-            "--cookies", cookies, "--no-playlist", "--force-ipv4",
-            f"https://www.youtube.com/watch?v={vid}"]
-    import subprocess
-    import shutil
-    ytdlp = shutil.which("yt-dlp") or os.path.join(
-        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-        ".venv", "bin", "yt-dlp")
-    for extra in ([], ["--remote-components", "ejs:github"]):
-        cmd = [ytdlp] + extra + base
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-        except Exception as e:
-            print(f"resolve_url fail: {e!r}")
-            return None
-        if r.returncode == 0:
-            lines = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
-            if lines:
-                return lines[0]
-        print(f"resolve_url fail{'(ejs)' if extra else ''}: {(r.stderr or '')[-200:]}")
-    return None
 
 
 def _wrap(text: str, width: int = 35) -> str:
@@ -303,33 +289,24 @@ class Music(Module):
     # ── utils/stream/stream.py: fetch + join_call ──────────────
 
     async def _stream(self, event, chat_id, info):
-        # Jalur cepat: resolve URL (tanpa download penuh) → langsung stream.
-        # Download utuh cuma kalau resolve gagal, biar play tetap jalan.
+        # Engine ala TgMusicBot: download file dulu (ytm /watch → yt-dlp
+        # tuning TgMusicBot), baru di-stream ke VC. Tanpa resolve URL.
         dest = None
-        via_url = False
         try:
-            url = await asyncio.to_thread(_resolve_url, info["vidid"], info["video"])
-            if url:
-                dest, via_url = url, True
+            og = await _download_ytm(info["vidid"], info["video"])
+            if og:
+                dest, direct = og
+            else:
+                dest, direct = await asyncio.to_thread(_download, info["vidid"], info["video"])
         except Exception as e:
-            self.logger.warning(f"resolve url gagal: {e!r}")
-
-        if dest is None:
-            try:
-                og = await _download_ytm(info["vidid"], info["video"])
-                if og:
-                    dest, direct = og
-                else:
-                    dest, direct = await asyncio.to_thread(_download, info["vidid"], info["video"])
-            except Exception as e:
-                self.logger.warning(f"download gagal: {e!r}")
-                await self._edit(event, f"» ᴅᴏᴡɴʟᴏᴀᴅ ғᴀɪʟᴇᴅ\n**ᴇʀʀᴏʀ :** `{e}`")
-                q = self.queues.get(chat_id) or []
-                if q:
-                    await self._stream(None, chat_id, q.pop(0))
-                else:
-                    await self._leave(chat_id)
-                return
+            self.logger.warning(f"download gagal: {e!r}")
+            await self._edit(event, f"» ᴅᴏᴡɴʟᴏᴀᴅ ғᴀɪʟᴇᴅ\n**ᴇʀʀᴏʀ :** `{e}`")
+            q = self.queues.get(chat_id) or []
+            if q:
+                await self._stream(None, chat_id, q.pop(0))
+            else:
+                await self._leave(chat_id)
+            return
         info["path"] = dest
 
         from pytgcalls.types import MediaStream
@@ -342,33 +319,13 @@ class Music(Module):
             await (await self._call()).play(chat_id, stream)
         except Exception as e:
             self.logger.warning(f"play gagal: {e!r}")
-            # URL bisa kedaluwarsa/ditolak — coba sekali pakai file cache.
-            if via_url:
-                try:
-                    dest, _ = await asyncio.to_thread(_download, info["vidid"], info["video"])
-                    info["path"] = dest
-                    await (await self._call()).play(chat_id, MediaStream(
-                        dest,
-                        audio_flags=MediaStream.Flags.REQUIRED,
-                        video_flags=MediaStream.Flags.REQUIRED if info["video"] else MediaStream.Flags.IGNORE,
-                    ))
-                except Exception as e2:
-                    self.logger.warning(f"play fallback gagal: {e2!r}")
-                    await self._edit(event, f" VC: <code>{e2}</code>")
-                    q = self.queues.get(chat_id) or []
-                    if q:
-                        await self._stream(None, chat_id, q.pop(0))
-                    else:
-                        await self._leave(chat_id)
-                    return
+            await self._edit(event, f" VC: <code>{e}</code>")
+            q = self.queues.get(chat_id) or []
+            if q:
+                await self._stream(None, chat_id, q.pop(0))
             else:
-                await self._edit(event, f" VC: <code>{e}</code>")
-                q = self.queues.get(chat_id) or []
-                if q:
-                    await self._stream(None, chat_id, q.pop(0))
-                else:
-                    await self._leave(chat_id)
-                return
+                await self._leave(chat_id)
+            return
 
         self.chat = chat_id
         self.current[chat_id] = info
