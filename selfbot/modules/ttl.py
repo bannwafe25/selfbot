@@ -374,7 +374,7 @@ class TTLGuard(Module):
         didukung block (video_note) atau rich gagal → fallback HTML.
         """
         try:
-            import richpyro as rp
+            from selfbot import rp
             from pyrogram.enums import ButtonStyle as BS
             from selfbot.methods.format import ce
 

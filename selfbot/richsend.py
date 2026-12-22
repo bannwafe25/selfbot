@@ -7,7 +7,7 @@ oleh user. Pola (terbukti di starbot, diporting ke sini):
 
 Pemakaian di module:
     from selfbot.richsend import rich_dispatch
-    import richpyro as rp
+    from selfbot import rp
     from pyrogram.types import InputRichMessage
 
     bot = self.client.bot
@@ -29,7 +29,7 @@ from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 
 def emo_prem(key: str, fallback: str):
     """RichText custom emoji premium dgn fallback emoji standar."""
-    import richpyro as rp
+    from selfbot import rp
 
     doc_id = CUSTOM_EMOJI_IDS.get(key)
     if doc_id:

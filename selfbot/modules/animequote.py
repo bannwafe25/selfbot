@@ -48,7 +48,7 @@ class AnimeQuote(Module):
 
             ep_text = f" • {episode}" if episode else ""
             try:
-                import richpyro as rp
+                from selfbot import rp
                 from pyrogram.enums import ButtonStyle as _BS
 
                 blocks = [

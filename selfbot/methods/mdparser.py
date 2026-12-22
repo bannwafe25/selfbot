@@ -1,6 +1,6 @@
-"""Parser markdown ringan → RichText nested untuk richpyro para/heading."""
+"""Parser markdown ringan → RichText nested untuk rp.para/rp.heading (modul rp internal)."""
 import re
-import richpyro as rp
+from selfbot import rp
 
 # ===== monkeypatch bug library =====
 # InputRichBlockListItem.write bawaan: (1) nerusin chat_id/photos/documents ke RichText*.write

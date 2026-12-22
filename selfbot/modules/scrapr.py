@@ -102,7 +102,7 @@ class Scrapr(Module):
     async def _rich_media(self, event, dest, mtype, title, plat, quality, size_mb) -> bool:
         """Kartu rich: media block + info teks (tanpa table). Return True kalau sukses."""
         try:
-            import richpyro as rp
+            from selfbot import rp
             from pyrogram.types import InputMediaVideo, InputMediaPhoto
 
             bot = self.client.bot

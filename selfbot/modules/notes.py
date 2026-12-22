@@ -209,7 +209,7 @@ class Notes(Module):
 
         # Kartu rich accordion: 1 section per note (fallback list lama)
         try:
-            import richpyro as rp
+            from selfbot import rp
 
             from pyrogram.enums import ButtonStyle as _BS
 

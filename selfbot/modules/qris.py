@@ -59,7 +59,7 @@ class Qris(Module):
                 RichTextBold,
                 RichTextCustomEmoji,
             )
-            import richpyro as rp
+            from selfbot import rp
 
             rows = [
                 [

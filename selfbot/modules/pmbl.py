@@ -237,7 +237,7 @@ class PMBL(Module):
         # Kartu PM masuk → rich (heading premium + tombol rich).
         # Gagal → fallback ke kartu HTML lama otomatis.
         try:
-            import richpyro as rp
+            from selfbot import rp
             from pyrogram.raw.types import (
                 InputBotInlineMessageRichMessage,
                 InputBotInlineResult,

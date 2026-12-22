@@ -349,7 +349,7 @@ class Music(Module):
         pos = f" • antrian: {pending}" if pending else ""
         done = False
         try:
-            import richpyro as rp
+            from selfbot import rp
             from pyrogram.enums import ButtonStyle as BS
             from selfbot.methods.format import ce
 
@@ -396,7 +396,7 @@ class Music(Module):
     async def _queue_card(self, chat_id, info, position):
         """Kartu antrian: caption + ▶️ PlayNow + ❌ Close."""
         try:
-            import richpyro as rp
+            from selfbot import rp
             from pyrogram.enums import ButtonStyle as BS
             from selfbot.methods.format import ce
 

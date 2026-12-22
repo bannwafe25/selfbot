@@ -68,7 +68,7 @@ class Ping(Module):
         if isinstance(event, Message):
             try:
                 app_ms = re.sub(r"[^0-9.]", "", str(app)) or app
-                import richpyro as rp
+                from selfbot import rp
                 from pyrogram.enums import ButtonStyle
 
                 app_ms = re.sub(r"[^0-9.]", "", str(app)) or app

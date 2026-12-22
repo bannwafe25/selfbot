@@ -128,7 +128,7 @@ class GenAI(Module):
         """Kartu jawaban AI gaya ChatGPT: judul + tabel meta + isi jawaban."""
         try:
             bot = self.client.bot
-            import richpyro as rp
+            from selfbot import rp
             from pyrogram.raw import functions as rawfn
             from pyrogram.raw.types import (
                 InputBotInlineMessageRichMessage,

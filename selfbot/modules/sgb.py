@@ -69,7 +69,7 @@ class SGB(Module):
 
             # Kartu rich polos: heading + divider + isi teks lurus (tanpa italic/quote)
             import asyncio as _aio
-            import richpyro as rp
+            from selfbot import rp
             from pyrogram.raw import functions as rawfn
             from pyrogram.raw.types import (
                 InputBotInlineMessageRichMessage,

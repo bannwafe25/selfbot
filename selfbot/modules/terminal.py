@@ -70,7 +70,7 @@ class Terminal(Module):
             else:
                 # Rich: judul command + output preformatted (monospace) + quote waktu
                 try:
-                    import richpyro as rp
+                    from selfbot import rp
 
                     from selfbot.methods.format import ce
 

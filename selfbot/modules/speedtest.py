@@ -42,7 +42,7 @@ class Speedtest(Module):
             ]
             sent = False
             try:
-                import richpyro as rp
+                from selfbot import rp
 
                 from pyrogram.enums import ButtonStyle as _BS
 

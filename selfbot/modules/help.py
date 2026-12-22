@@ -112,7 +112,7 @@ class Help(Module):
     @staticmethod
     def _ce(key: str, fallback: str):
         """Custom emoji premium (via inline) dengan fallback standar."""
-        import richpyro as rp
+        from selfbot import rp
         from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 
         cid = CUSTOM_EMOJI_IDS.get(key)
@@ -274,7 +274,7 @@ class Help(Module):
 
     def _blocks_category_index(self, quote: str, page: int = 0) -> list:
         """Halaman utama: tabel info + collapsible + grid tombol kategori (3 per baris)."""
-        import richpyro as rp
+        from selfbot import rp
 
         from pyrogram.enums import ButtonStyle as _BS
 
@@ -349,7 +349,7 @@ class Help(Module):
 
     def _blocks_by_category(self, quote: str, category: str) -> list:
         """Halaman kategori: accordion modul di kategori itu + tombol kembali."""
-        import richpyro as rp
+        from selfbot import rp
 
         groups = self._group_by_category()
         target, _icon, cname_real = None, "", category.title()

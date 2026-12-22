@@ -114,7 +114,7 @@ class Call(Module):
 
     async def _rich_final(self, event: Message, title: str, extra: list, dur: float, chat_label: str = "-", chat_id=None):
         """Kirim hasil call sebagai blok collapsible (details) + tombol Tutup."""
-        import richpyro as rp
+        from selfbot import rp
         from pyrogram.enums import ButtonStyle
 
         head = title.split(" ")[0]

@@ -98,8 +98,8 @@ class RestrictedSaver(Module):
                     await event.edit_text(text)
 
     def _media_block(self, msg, path):
-        """Blok richpyro sesuai jenis media, atau None (kirim biasa)."""
-        import richpyro as rp
+        """Blok rich sesuai jenis media, atau None (kirim biasa)."""
+        from selfbot import rp
         if msg.photo:
             return rp.photo_block(rp.photo_media(path))
         if msg.video:
@@ -130,7 +130,7 @@ class RestrictedSaver(Module):
             if not path or not os.path.exists(path):
                 return False
             try:
-                import richpyro as rp
+                from selfbot import rp
                 from pyrogram.types import InputMediaPhoto, InputMediaVideo
                 from selfbot.methods.format import ce
 

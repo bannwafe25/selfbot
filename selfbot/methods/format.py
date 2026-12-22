@@ -65,7 +65,7 @@ class Format:
     ) -> bool:
         """Kirim rich message dari blok bebas (tanpa tabel wajib).
 
-        blocks = list of richpyro blocks (para, details, photo_block, buttons, ...).
+        blocks = list of rp blocks (para, details, photo_block, buttons, ...).
         Tombol Tutup otomatis ditambah kalau belum ada blok buttons.
         event=None (auto-next): kirim pesan rich baru ke chat VC aktif.
         Return True kalau sukses, False kalau perlu fallback HTML.
@@ -79,7 +79,7 @@ class Format:
                 InputBotInlineMessageRichMessage,
                 InputBotInlineResult,
             )
-            import richpyro as rp
+            from selfbot import rp
             from pyrogram.enums import ButtonStyle
             from pyrogram.types import InputRichBlockButtons
 
@@ -216,7 +216,7 @@ class Format:
         Return True kalau sukses terkirim, False kalau perlu fallback HTML."""
         try:
             bot = self.client.bot
-            import richpyro as rp
+            from selfbot import rp
             from pyrogram.enums import ButtonStyle
 
             # Panel card: tabel mini judul + divider + tabel isi + catatan + tombol
@@ -420,7 +420,7 @@ class Format:
 
 def ce(key: str, fallback: str):
     """Custom emoji premium (via inline) dengan fallback standar."""
-    import richpyro as rp
+    from selfbot import rp
 
     from selfbot.emo_prem import CUSTOM_EMOJI_IDS
 

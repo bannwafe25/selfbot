@@ -147,7 +147,7 @@ class Telegram:
         # 1) Bot account: kartu rich penuh via inline
         if getattr(bot, "me", None) and bot.me.is_bot:
             try:
-                import richpyro as rp
+                from selfbot import rp
                 from pyrogram.enums import ButtonStyle
 
                 pct = current / total * 100 if total else 0
