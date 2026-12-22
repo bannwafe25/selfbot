@@ -40,10 +40,10 @@ class AnimePic(Module):
 
     # NSFW (yande.re — rating:e)
     nsfw_tags = [
-        "nsfw", "sex", "nipples", "pussy", "uncensored", "cum", "nude",
-        "huge_breasts", "stockings", "yuri", "nakadashi", "penis",
-        "pantsu", "nopan", "breasts", "nipple", "no_bra", "open_shirt",
-        "pussy_juice", "anal",
+        "nsfw", "hentai", "sex", "yuri", "nipples", "pussy", "uncensored",
+        "cum", "nude", "naked", "huge_breasts", "breasts", "stockings",
+        "anal", "oral", "paizuri", "nakadashi", "threesome", "bondage",
+        "demon_girl", "glasses", "maid", "twintails",
     ]
     nsfw_extra = {}
 
