@@ -310,16 +310,9 @@ class Help(Module):
         btns = []
         for cname, (icon, mods) in ordered:
             key = cname.lower().replace(" ", "-").replace("&", "")
-            emo_key, emo_fb = {
-                "Admin": ("emo_warn", ""), "Chat": ("emo_msg", ""),
-                "Unduhan": ("emo_down2", ""), "Kreatif": ("emo_klip", ""),
-                "Anime": ("emo_robot", ""), "Info": ("emo_uptime", ""),
-                "Riset & Pencarian": ("emo_net", ""), "Sistem": ("emo_proses", ""),
-                "Help": ("emo_sukses", ""),
-            }.get(cname, ("emo_klip", ""))
             btns.append(
                 rp.btn(
-                    [self._ce(emo_key, emo_fb), f" {cname} {len(mods)}"],
+                    f"{cname} {len(mods)}",
                     callback_data=f"help/cat/{key}".encode(),
                     style=_BS.PRIMARY,
                 )
@@ -355,18 +348,8 @@ class Help(Module):
         if target is None:
             target, cname_real = [], category.title()
 
-        # emoji kategori (NewsEmoji) sesuai fungsinya — bukan emo_klip semua
-        _cat_emo = {
-            "Admin": ("emo_warn", ""), "Chat": ("emo_msg", ""),
-            "Unduhan": ("emo_down2", ""), "Kreatif": ("emo_klip", ""),
-            "Anime": ("emo_robot", ""), "Info": ("emo_uptime", ""),
-            "Riset & Pencarian": ("emo_net", ""), "Sistem": ("emo_proses", ""),
-            "Help": ("emo_sukses", ""),
-        }
-        emo_key, emo_fb = _cat_emo.get(cname_real, ("emo_klip", ""))
-        head_emo = self._ce(emo_key, emo_fb)
         blocks = [
-            rp.heading([head_emo, " ", rp.marked(rp.bold(cname_real))], size=2),
+            rp.heading([rp.marked(rp.bold(cname_real))], size=2),
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
 

@@ -26,7 +26,8 @@ import logging
 import os
 
 from pyrogram.errors import RPCError
-from pyrogram.handlers import RawUpdateHandler
+from pyrogram.filters import regex as _rx_regex
+from pyrogram.handlers import CallbackQueryHandler, RawUpdateHandler
 from pyrogram.raw import functions as rawfn
 from pyrogram.raw.types import (
     InputBotInlineMessageRichMessage,
@@ -94,6 +95,35 @@ class Rich:
 
         handler = RawUpdateHandler(_on_query)
         bot.add_handler(handler, group=-2)
+
+        # Tombol Tutup global (callback_data b"0"): jawab + hapus kartu.
+        # Dipasang sekali di sini biar semua modul yang naruh tombol
+        # "Tutup" tanpa handler sendiri gak jadi tombol mati.
+        async def _on_close(_c, cq) -> None:
+            with contextlib.suppress(Exception):
+                await cq.answer("Tutup")
+            if getattr(cq, "inline_message_id", None):
+                # kartu rich inline: message=None, hapus lewat inline id
+                try:
+                    from pyrogram.utils import unpack_inline_message_id
+
+                    d = unpack_inline_message_id(cq.inline_message_id)
+                    cid = getattr(d, "owner_id", None)
+                    mid = getattr(d, "id", None)
+                    if cid and mid:
+                        with contextlib.suppress(Exception):
+                            await self.client.app.delete_messages(cid, mid)
+                except Exception as e:
+                    self.logger.warning(f"close inline: {e!r}")
+            elif getattr(cq, "message", None):
+                with contextlib.suppress(Exception):
+                    await cq.message.delete()
+
+        close = CallbackQueryHandler(_on_close, _rx_regex(r"^0$"))
+        bot.add_handler(close, group=99)
+        app = self.client.app
+        if app is not None:
+            app.add_handler(CallbackQueryHandler(_on_close, _rx_regex(r"^0$")), group=99)
         Rich._rich_ready = True
 
     def rich_route(self, token: str, builder) -> None:
@@ -250,7 +280,7 @@ class Rich:
         ``rows`` = [(label, nilai)], ``buttons`` = [(teks, callback_data, style)].
         """
         try:
-            blocks = [rp.heading([rp.marked(rp.bold(title))], size=1)]
+            blocks = [rp.heading([rp.marked(rp.bold(title))], size=2)]
 
             if media_file:
                 try:

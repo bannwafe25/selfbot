@@ -8,7 +8,6 @@ from pyrogram.types import InlineQuery, Message
 
 from selfbot.listener import handler, reply
 
-from selfbot.emo_prem import ce
 from selfbot.module import Module
 
 pattern = re.compile(r"^(?:qris|trakteer|sawer)(?:\s+(-d|--doc))?$", re.IGNORECASE)
@@ -89,7 +88,7 @@ class Qris(Module):
             rich = InputRichMessage(
                 blocks=[
                     photo,
-                    rp.heading([ce('emo_klip', ''), rp.marked(rp.bold(" QRIS Payment"))], size=2),
+                    rp.heading([rp.marked(rp.bold("QRIS Payment"))], size=2),
                     table,
                     buttons,
                 ]
