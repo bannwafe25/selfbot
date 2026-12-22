@@ -82,7 +82,7 @@ class Qris(Module):
             photo = InputRichBlockPhoto(photo=InputMediaPhoto(QRIS_URL))
             table = InputRichBlockTable(rows, is_bordered=True, is_striped=True)
             buttons = InputRichBlockButtons([
-                RichMessageButton(text="",
+                RichMessageButton(text="Tutup",
                                   style=ButtonStyle.DANGER,
                                   callback_data=b"0"),
             ])

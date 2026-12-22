@@ -237,7 +237,7 @@ class Rich:
             if note:
                 blocks.append(rp.expandable_quote(rp.italic(note)))
 
-            btns = [rp.btn("", b"0", style=rp.Style.DANGER)]
+            btns = [rp.btn("Tutup", b"0", style=rp.Style.DANGER)]
             for btext, bdata, bstyle in (buttons or []):
                 btns.append(rp.btn(btext, bdata, style=bstyle or rp.Style.PRIMARY))
             blocks.append(rp.buttons(*btns))

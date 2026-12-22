@@ -207,7 +207,7 @@ class AnimePic(Module):
                                     ).encode(),
                                 ),
                                 RichMessageButton(
-                                    text="",
+                                    text="Tutup",
                                     style=ButtonStyle.DANGER,
                                     callback_data=b"0",
                                 ),
@@ -366,7 +366,7 @@ class AnimePic(Module):
                                     ).encode(),
                                 ),
                                 RichMessageButton(
-                                    text="",
+                                    text="Tutup",
                                     style=ButtonStyle.DANGER,
                                     callback_data=b"0",
                                 ),
