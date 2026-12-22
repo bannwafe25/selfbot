@@ -169,7 +169,7 @@ class Rich:
                 return False
             await app.invoke(rawfn.messages.SendInlineBotResult(
                 peer=peer,
-                random_id=os.urandom(8),
+                random_id=int.from_bytes(os.urandom(8), "big", signed=True),
                 query_id=res.query_id,
                 id=res.results[0].id,
             ))
