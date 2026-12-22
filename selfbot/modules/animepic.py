@@ -73,8 +73,12 @@ class AnimePic(Module):
     # ── API routing registry (list_attr, method_name, pass_moe_tag) ───────────
     _API_REGISTRY = (
         ("yandere_tags",      "_get_from_yandere",      False),
-        ("nsfw_tags", "_get_from_yandere_nsfw", False),
+        ("nsfw_tags", "_get_from_matoi_tbib", False),
     )
+
+    # Gateway matoi lokal (Docker) — gateway booru unified sinkaroid/matoi
+    MATOI_URL = "http://127.0.0.1:3000"
+    MATOI_KEY = "matoi"
 
     # ── Handlers ─────────────────────────────────────────────────────────────
 
@@ -519,6 +523,44 @@ class AnimePic(Module):
         source = post.get("source") or (f"https://yande.re/post/show/{post_id}" if post_id else None)
         artist = post.get("author")
         return url, artist, {}, source
+
+    async def _get_from_matoi_tbib(self, tag: str) -> tuple | None:
+        """NSFW utama via matoi (gateway booru lokal, provider tbib).
+
+        Gateway Docker sinkaroid/matoi di 127.0.0.1:3000 — ambil 20
+        kandidat shuffle, pilih acak yang rating e/q. Tag kosong /
+        gateway mati -> fallback yandere.re.
+        """
+        import random as _r
+        tags = "" if tag == "nsfw" else tag
+        posts = []
+        try:
+            resp = await self.client.http.get(
+                f"{self.MATOI_URL}/api/tbib/posts",
+                params={"api_key": self.MATOI_KEY, "tags": tags,
+                        "limit": 20, "shuffle": 1},
+                timeout=12,
+            )
+            if resp.status_code == 200:
+                data = resp.json() or {}
+                if data.get("success"):
+                    posts = data.get("posts") or []
+        except Exception:
+            posts = []
+        _r.shuffle(posts)
+        for post in posts:
+            if str(post.get("rating") or "").lower() not in {"e", "explicit", "q", "questionable"}:
+                continue
+            url = post.get("sample_url") or post.get("file_url")
+            if not self._is_valid_non_gif(url):
+                continue
+            post_id = post.get("id")
+            source = post.get("source") or (
+                f"https://tbib.org/index.php?page=post&s=view&id={post_id}" if post_id else None
+            )
+            artist = post.get("author") or "-"
+            return url, artist, {}, source
+        return await self._get_from_yandere_nsfw(tag)
 
     async def _get_from_yandere_nsfw(self, tag: str) -> tuple | None:
         """NSFW utama via yande.re (rating:e), tag difilter, fallback generic."""
