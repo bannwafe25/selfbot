@@ -351,7 +351,7 @@ class Music(Module):
         try:
             from selfbot import rp
             from pyrogram.enums import ButtonStyle as BS
-            from selfbot.methods.format import ce
+            from selfbot.emo_prem import ce
 
             trows = [
                 [rp.table_cell([ce("emo_klip", "🎵"), rp.bold(" Info Lagu")], is_header=True, align="left"),
@@ -398,7 +398,7 @@ class Music(Module):
         try:
             from selfbot import rp
             from pyrogram.enums import ButtonStyle as BS
-            from selfbot.methods.format import ce
+            from selfbot.emo_prem import ce
 
             trows = [
                 [rp.table_cell([ce("emo_klip", "🎵"), rp.bold(" Info Lagu")], is_header=True, align="left"),

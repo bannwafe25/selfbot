@@ -1,4 +1,4 @@
-from selfbot.methods.format import ce
+from selfbot.emo_prem import ce
 import contextlib
 import datetime
 import html

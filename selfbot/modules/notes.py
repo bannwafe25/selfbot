@@ -8,7 +8,7 @@ from pyrogram.errors import ChatForwardsRestricted
 from pyrogram.types import Message, ReplyParameters
 
 from selfbot.listener import handler
-from selfbot.methods.format import ce
+from selfbot.emo_prem import ce
 from selfbot.module import Module
 
 DISPATCH_PATTERN = re.compile(

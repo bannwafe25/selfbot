@@ -197,47 +197,17 @@ class Telegram:
                     ),
                 ]
 
-                rich_raw = await rp.blocks_message(*blocks).write(client=bot)
-
-                from pyrogram.raw import functions as rawfn
-                from pyrogram.raw.types import (
-                    InputBotInlineMessageRichMessage,
-                    InputBotInlineResult,
-                )
-
-                # Route via handler bersama milik Ping (group -2)
-                from selfbot.methods.format import Format
-
-                fmt = Format.__new__(Format)
-                fmt.client = self.client
-                fmt.logger = self.client.logger
-                fmt._ensure_rich_handler(
-                    self.client.modules.get("Ping"),
-                    rawfn,
-                    InputBotInlineMessageRichMessage,
-                    InputBotInlineResult,
-                )
-                ping_mod = self.client.modules.get("Ping")
-                if ping_mod is None:
-                    return False
-                if getattr(ping_mod, "_rich_route", None) is None:
-                    ping_mod._rich_route = {}
-                prefix = f"prog{id(event)}"
-                ping_mod._rich_route[prefix] = (rich_raw, None)
-
-                import time as _time
-
-                res = await event._client.get_inline_bot_results(
-                    bot.me.id, f"{prefix}{_time.time()}"
-                )
-                if res.results:
-                    # edit message "..." jadi hasil inline rich (sekali)
+                self._rich_setup()
+                token = f"prog{id(event)}{int(__import__('time').time() * 1000)}"
+                self._rich_routes[token] = lambda _q: rp.blocks_message(*blocks)
+                try:
+                    res = await event._client.get_inline_bot_results(bot.me.id, token)
+                finally:
+                    self._rich_routes.pop(token, None)
+                if res and res.results:
                     if not getattr(event, "prog_inline", None):
-                        await event.reply_inline_bot_result(
-                            res.query_id, res.results[0].id
-                        )
+                        await event.reply_inline_bot_result(res.query_id, res.results[0].id)
                         event.prog_inline = True
-                    # update payload — inline client fetch ulang query id baru
                     return True
                 return False
             except Exception:

@@ -72,7 +72,7 @@ class Terminal(Module):
                 try:
                     from selfbot import rp
 
-                    from selfbot.methods.format import ce
+                    from selfbot.emo_prem import ce
 
                     blocks = [
                         rp.heading([ce("emo_proses", "⌨"), " ", rp.marked(rp.bold("Terminal"))], size=2),

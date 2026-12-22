@@ -106,7 +106,7 @@ class Scrapr(Module):
             from pyrogram.types import InputMediaVideo, InputMediaPhoto
 
             bot = self.client.bot
-            from selfbot.methods.format import ce
+            from selfbot.emo_prem import ce
 
             info = [
                 ce("emo_sukses", "✅"), " ", rp.marked(rp.bold("Download Selesai")), "\n",
@@ -123,8 +123,7 @@ class Scrapr(Module):
                 rp.para(info),
                 rp.footer("@zpfuckappbot"),
             ]
-            rich_raw = await rp.blocks_message(*blocks).write(client=bot)
-            return await self._dispatch_rich(event, rich_raw, f"scrapr{int(asyncio.get_event_loop().time()*1000)}")
+            return await self.rich_send(event, blocks, prefix="scrapr")
         except Exception as e:
             self.logger.warning(f"scrapr rich media failed: {e!r}")
             return False

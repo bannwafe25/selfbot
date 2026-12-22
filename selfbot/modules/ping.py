@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import datetime
 import re
 
@@ -13,6 +12,8 @@ from pyrogram.types import (
     Update,
 )
 
+from selfbot import rp
+from selfbot.emo_prem import ce
 from selfbot.listener import handler, reply
 from selfbot.module import Module
 
@@ -30,9 +31,7 @@ class Ping(Module):
 
     @handler(filters.regex(pattern), 2)
     async def on_inline_query(self, event: InlineQuery) -> None:
-        # Query ping dari userbot tidak perlu dijawab framework;
-        # raw handler di execute() yang menjawab dengan rich result.
-        await self.answer(event)
+        pass  # dijawab lewat rich_route
 
     @handler(filters.regex(pattern), 3)
     async def on_inline_result(self, event: ChosenInlineResult) -> None:
@@ -47,6 +46,39 @@ class Ping(Module):
         await client.invoke(Latency(ping_id=0))
         return self.fmtsec(now, 1)
 
+    async def _blocks(self) -> list:
+        now, (app, bot) = (
+            datetime.datetime.now(datetime.UTC),
+            await asyncio.gather(self.ping(self.client.app), self.ping(self.client.bot)),
+        )
+        app_ms = re.sub(r"[^0-9.]", "", str(app)) or app
+        bot_ms = re.sub(r"[^0-9.]", "", str(bot)) or bot
+        wib = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7)))
+
+        rows = [
+            ("App", f"{app_ms} ms"),
+            ("Bot", f"{bot_ms} ms"),
+            ("Waktu Server", wib.strftime("%H:%M:%S WIB")),
+        ]
+        trows = [[
+            rp.table_cell([ce("emo_net", "🔍"), " ", rp.bold("Metrik")],
+                          is_header=True, align="left"),
+            rp.table_cell([ce("emo_warn", "📢"), " ", rp.bold("Detail Hasil")],
+                          is_header=True, align="center"),
+        ]]
+        for label, value in rows:
+            trows.append([
+                rp.table_cell(label, align="left"),
+                rp.table_cell(value, align="center"),
+            ])
+
+        return [
+            rp.heading([ce("emo_ping", "⚡"), " ", rp.marked(rp.bold("PING"))], size=2),
+            rp.table(trows, bordered=True, striped=True, compact=False),
+            rp.buttons(rp.btn([ce("emo_tutup", "❌")], callback_data=b"0",
+                              style=rp.Style.DANGER)),
+        ]
+
     async def execute(self, event: Update) -> None:
         if isinstance(event, Message) and getattr(event, "_from_rich", False):
             return
@@ -57,115 +89,12 @@ class Ping(Module):
                 self.ikm(("...", "user", event._client.me.id))
             )
 
-        now, (app, bot) = (
-            datetime.datetime.now(datetime.UTC),
-            await asyncio.gather(
-                self.ping(self.client.app), self.ping(self.client.bot)
-            ),
-        )
-        # Rich table via INLINE bot — raw handler dipasang di group -2
-        # (dieksekusi sebelum framework handler di group -1)
         if isinstance(event, Message):
-            try:
-                app_ms = re.sub(r"[^0-9.]", "", str(app)) or app
-                from selfbot import rp
-                from pyrogram.enums import ButtonStyle
-
-                app_ms = re.sub(r"[^0-9.]", "", str(app)) or app
-                bot_ms = re.sub(r"[^0-9.]", "", str(bot)) or bot
-
-                from selfbot.emo_prem import CUSTOM_EMOJI_IDS
-
-                def ce(key, fallback):
-                    cid = CUSTOM_EMOJI_IDS.get(key)
-                    return rp.custom_emoji(str(cid), fallback) if cid else fallback
-
-                trows = [
-                    [rp.table_cell([ce("emo_net", "🔍"), " ", rp.bold("Metrik")], is_header=True, align="left"),
-                     rp.table_cell([ce("emo_warn", "📢"), " ", rp.bold("Detail Hasil")], is_header=True, align="center")],
-                    [rp.table_cell([ce("emo_robot", "🤖"), " ", "App"], align="left"),
-                     rp.table_cell(f"{app_ms} ms", align="center")],
-                    [rp.table_cell([ce("emo_speed", "⚡"), " ", "Bot"], align="left"),
-                     rp.table_cell(f"{bot_ms} ms", align="center")],
-                    [rp.table_cell([ce("emo_uptime", "⏰"), " ", "Waktu Server"], align="left"),
-                     rp.table_cell(datetime.datetime.now(datetime.UTC)
-                                           .astimezone(datetime.timezone(datetime.timedelta(hours=7)))
-                                           .strftime("%H:%M:%S WIB"), align="center")],
-                ]
-                blocks = [
-                    rp.heading([ce("emo_ping", "⚡"), " ", rp.marked(rp.bold("PING"))], size=2),
-                    rp.table(trows, bordered=True, striped=True, compact=False),
-                    rp.buttons(
-                        rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=ButtonStyle.DANGER)
-                    ),
-                ]
-
-                botc = self.client.bot
-                from pyrogram.raw import functions as rawfn
-                from pyrogram.raw.types import (
-                    InputBotInlineMessageRichMessage,
-                    InputBotInlineResult,
+            if not await self.rich_send(event, await self._blocks(), prefix="ping"):
+                await self.respond(
+                    event,
+                    self.fmtmsg("PING", {"App": self.fmtsec(0), "Bot": self.fmtsec(0)}),
                 )
+            return
 
-                rich_raw = await rp.blocks_message(*blocks).write(client=bot)
-                from pyrogram.handlers import RawUpdateHandler
-
-                # Pastikan handler BERSAMA + route siap
-                if getattr(self, "_rich_route", None) is None:
-                    self._rich_route = {}
-                if getattr(self, "_rich_handler", None) is None:
-                    from pyrogram.raw.types import UpdateBotInlineQuery as _UBIQ
-
-                    async def _shared_answer(_c, update, users, chats):
-                        if not isinstance(update, _UBIQ):
-                            return
-                        q = str(update.query)
-                        for mod, payload in getattr(self, "_rich_route", {}).items():
-                            if q.startswith(mod):
-                                p_rich, p_close = payload
-                                try:
-                                    await botc.invoke(
-                                        rawfn.messages.SetInlineBotResults(
-                                            query_id=update.query_id,
-                                            results=[
-                                                InputBotInlineResult(
-                                                    id=str(update.query_id),
-                                                    type="article",
-                                                    title="Result",
-                                                    send_message=InputBotInlineMessageRichMessage(
-                                                        rich_message=p_rich,
-                                                    ),
-                                                )
-                                            ],
-                                            cache_time=0,
-                                        ),
-                                    )
-                                except Exception as exc:
-                                    self.logger.warning(f"shared rich {mod} failed: {exc!r}")
-                                return
-
-                    self._rich_handler = RawUpdateHandler(_shared_answer)
-                    disp = botc.dispatcher
-                    if -2 not in disp.groups:
-                        disp.groups[-2] = []
-                        disp.groups = dict(sorted(disp.groups.items()))
-                    disp.groups[-2].append(self._rich_handler)
-                self._rich_route["ping"] = (rich_raw, None)
-                self._rich_mode = True
-                try:
-                    res = await event._client.get_inline_bot_results(
-                        botc.me.id, f"ping{now.timestamp()}"
-                    )
-                finally:
-                    self._rich_mode = False
-                if res.results:
-                    await asyncio.gather(
-                        event.reply_inline_bot_result(
-                            res.query_id, res.results[0].id
-                        ),
-                        event.delete(),
-                    )
-                    return
-            except Exception as e:
-                with contextlib.suppress(Exception):
-                    self.logger.warning(f"ping rich failed: {e!r}")
+        await self.rich_send(event, await self._blocks(), prefix="ping")

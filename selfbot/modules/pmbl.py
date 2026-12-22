@@ -9,7 +9,7 @@ from pyrogram.raw import functions as rawfn
 from pyrogram.types import InlineQuery, Message
 
 from selfbot.listener import handler
-from selfbot.methods.format import ce
+from selfbot.emo_prem import ce
 from selfbot.module import Module
 
 # Deteksi awal command; isi argumen di-parse manual (biar gampang dibaca).
@@ -252,24 +252,8 @@ class PMBL(Module):
                     align="center",
                 ),
             ]
-            rich_raw = await rp.blocks_message(*blocks).write(client=self.client.bot)
-            await self.client.bot.invoke(
-                rawfn.messages.SetInlineBotResults(
-                    query_id=int(event.id),
-                    results=[
-                        InputBotInlineResult(
-                            id=str(event.id),
-                            type="article",
-                            title="PMBL",
-                            send_message=InputBotInlineMessageRichMessage(
-                                rich_message=rich_raw
-                            ),
-                        )
-                    ],
-                    cache_time=0,
-                )
-            )
-            return
+            if await self.rich_answer_inline(event, blocks, title="PMBL"):
+                return
         except Exception as e:
             self.logger.warning(f"pmbl rich card gagal → fallback: {e.__class__.__name__}: {e}")
 

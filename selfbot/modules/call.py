@@ -1,4 +1,4 @@
-from selfbot.methods.format import ce
+from selfbot.emo_prem import ce
 import asyncio
 import datetime
 import re
@@ -157,40 +157,8 @@ class Call(Module):
             ),
         ]
 
-        try:
-            bot = self.client.bot
-            from pyrogram.raw import functions as rawfn
-            from pyrogram.raw.types import (
-                InputBotInlineMessageRichMessage,
-                InputBotInlineResult,
-            )
-
-            rich_raw = await rp.blocks_message(*blocks).write(client=bot)
-
-            ping_mod = self.client.modules.get("Ping")
-            route = getattr(ping_mod, "_rich_route", None) if ping_mod else None
-            if route is None and ping_mod is not None:
-                self._ensure_rich_handler(
-                    ping_mod,
-                    rawfn,
-                    InputBotInlineMessageRichMessage,
-                    InputBotInlineResult,
-                )
-                route = getattr(ping_mod, "_rich_route", None)
-            if route is not None:
-                route["call"] = (rich_raw, None)
-
-                res = await event._client.get_inline_bot_results(
-                    bot.me.id, f"call{datetime.datetime.now(datetime.UTC).timestamp()}"
-                )
-                if res and res.results:
-                    await asyncio.gather(
-                        event.reply_inline_bot_result(res.query_id, res.results[0].id),
-                        event.delete(),
-                    )
-                    return
-        except Exception as e:
-            self.logger.warning(f"call rich failed, fallback html: {e!r}")
+        if await self.rich_send(event, blocks, prefix="call"):
+            return
 
         lines = [f"  <code>{_l}</code>" for _l in extra]
         await self._rich_status(event, title, lines)

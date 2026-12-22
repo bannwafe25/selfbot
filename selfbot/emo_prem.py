@@ -1,8 +1,7 @@
-"""ID custom emoji premium milik user (dipakai dgn selfbot.richsend.emo_prem).
+"""Custom emoji premium + helper ``ce()``.
 
-Key dipakai di kartu rich: emo_prem("emo_robot", "🤖").
-Custom emoji cuma render kalau pesan dikirim via inline bot (richsend) —
-pesan yang diedit oleh non-premium akan tampil fallback emoji standar.
+Custom emoji hanya dirender kalau pesan dikirim lewat inline bot.
+Pesan yang diedit akun non-premium tampil fallback emoji standar.
 Set: NewsEmoji (t.me/addemoji/NewsEmoji).
 """
 
@@ -37,3 +36,11 @@ CUSTOM_EMOJI_IDS = {
 "emo_back": 5222391476989731666,    # ⬅️
 "emo_stop": 5298731131946955173,    # ⛔
 }
+
+
+def ce(key: str, fallback: str):
+    """Custom emoji premium dengan fallback emoji biasa."""
+    from selfbot import rp
+
+    cid = CUSTOM_EMOJI_IDS.get(key)
+    return rp.custom_emoji(str(cid), fallback) if cid else fallback

@@ -8,7 +8,7 @@ import sys
 import pyrogram
 from pyrogram import filters
 from pyrogram import types
-from selfbot.methods.format import ce
+from selfbot.emo_prem import ce
 from pyrogram.raw import functions as rawfn
 from pyrogram.raw.types import (
     InputBotInlineMessageRichMessage,
@@ -278,7 +278,7 @@ class Help(Module):
 
         from pyrogram.enums import ButtonStyle as _BS
 
-        from selfbot.methods.format import ce
+        from selfbot.emo_prem import ce
 
         groups = self._group_by_category()
         ordered = sorted(groups.items(), key=lambda kv: kv[0].lower())

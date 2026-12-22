@@ -369,14 +369,14 @@ class TTLGuard(Module):
     async def _rich_save(self, spec, buf, sender, username, chat_id, ttl, text):
         """Kartu rich: media view-once di dalam kartu + tabel info.
 
-        Kirim langsung via rp.send (bot) — bukan inline, jadi bebas
+        Kirim langsung via rich_send_direct (bot) — bukan inline, jadi bebas
         FloodWait SendInlineBotResult. Return False kalau kind tidak
         didukung block (video_note) atau rich gagal → fallback HTML.
         """
         try:
             from selfbot import rp
             from pyrogram.enums import ButtonStyle as BS
-            from selfbot.methods.format import ce
+            from selfbot.emo_prem import ce
 
             buf.seek(0)
             k = spec.kind
@@ -420,7 +420,7 @@ class TTLGuard(Module):
                 blocks.append(rp.expandable_quote(html.escape(text[:1000])))
             cap = (f"<b>👁 View-Once Ditangkap</b>\n‣ <b>Dari:</b> {who} <code>{chat_id}</code>\n"
                    f"‣ <b>Jenis:</b> {_KINDS.get(k, k)}  •  {_ttl_label(ttl)}")
-            await rp.send(self.client.bot, LOG_CHAT, rp.blocks_message(*blocks), fallback_text=cap)
+            await self.rich_send_direct(LOG_CHAT, blocks, fallback_text=cap)
             return True
         except Exception:
             return False

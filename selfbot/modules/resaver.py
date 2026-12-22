@@ -132,7 +132,7 @@ class RestrictedSaver(Module):
             try:
                 from selfbot import rp
                 from pyrogram.types import InputMediaPhoto, InputMediaVideo
-                from selfbot.methods.format import ce
+                from selfbot.emo_prem import ce
 
                 jenis = ("Foto" if msg.photo else "Video" if msg.video else
                          "GIF" if msg.animation else "Audio" if msg.audio else
@@ -152,8 +152,7 @@ class RestrictedSaver(Module):
                 ]
                 if media:
                     blocks = [media, rp.divider(), rp.para(info), rp.footer("@zpfuckappbot")]
-                    rich_raw = await rp.blocks_message(*blocks).write(client=self.client.bot)
-                    return await self._dispatch_rich(event, rich_raw, "saver")
+                    return await self.rich_send(event, blocks, prefix="saver")
                 return False
             except Exception as e:
                 with contextlib.suppress(Exception):

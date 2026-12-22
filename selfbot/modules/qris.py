@@ -8,7 +8,7 @@ from pyrogram.types import InlineQuery, Message
 
 from selfbot.listener import handler, reply
 
-from selfbot.methods.format import ce
+from selfbot.emo_prem import ce
 from selfbot.module import Module
 
 pattern = re.compile(r"^(?:qris|trakteer|sawer)(?:\s+(-d|--doc))?$", re.IGNORECASE)
@@ -35,6 +35,7 @@ class Qris(Module):
     async def on_message_in(self, event: Message) -> None:
         await self.execute(event)
 
+    @handler(filters.regex(pattern), 2)
     async def on_inline_query(self, event: InlineQuery) -> None:
         """Inline qris → kartu rich: foto QRIS (URL) + tabel + Tutup."""
         if not os.path.isfile(ASSET):

@@ -1,0 +1,249 @@
+"""Pemilik tunggal jalur rich message.
+
+Semua modul kirim rich lewat sini — tidak ada lagi handler inline yang
+dipasang di dalam modul. Tiga pola yang didukung:
+
+1. ``rich_send(event, blocks)`` — kartu muncul sebagai balasan inline,
+   command dihapus. Ini jalur default untuk hampir semua perintah.
+2. ``rich_send_raw(event, raw)`` — sama, tapi blok sudah jadi InputRichMessage.
+3. ``rich_send_direct(chat_id, blocks)`` — dikirim langsung oleh bot
+   (bukan inline), bebas dari FloodWait ``SendInlineBotResult``.
+
+Sekaligus menangani inline query yang datang dari user (mis. ``help``).
+
+Catatan Telegram: rich message hanya dirender untuk akun bot. Klien yang
+mengirim hasil inline selalu akun user (``self.client.app``) karena bot
+kena ``BOT_METHOD_INVALID``; yang menyusun rich-nya tetap bot.
+"""
+
+import contextlib
+import datetime
+import inspect
+import logging
+
+from pyrogram.errors import RPCError
+from pyrogram.handlers import RawUpdateHandler
+from pyrogram.raw import functions as rawfn
+from pyrogram.raw.types import (
+    InputBotInlineMessageRichMessage,
+    InputBotInlineResult,
+    UpdateBotInlineQuery,
+)
+
+from selfbot import rp
+
+
+class Rich:
+    """Mixin: pengiriman rich + registry route inline query."""
+
+    logger = logging.getLogger("Rich")
+
+    # ── handler inline (dipasang sekali per proses) ──────────────────
+    def _rich_setup(self) -> None:
+        if getattr(self, "_rich_ready", False):
+            return
+        if not getattr(self, "_rich_routes", None):
+            self._rich_routes = {}
+
+        bot = self.client.bot
+
+        async def _on_query(_c, update, users, chats) -> None:
+            if not isinstance(update, UpdateBotInlineQuery):
+                return
+            q = str(update.query)
+            for token, builder in list(self._rich_routes.items()):
+                if not q.startswith(token):
+                    continue
+                try:
+                    rich = builder(q)
+                    if inspect.isawaitable(rich):
+                        rich = await rich
+                    if rich is None:
+                        return
+                    raw = await rich.write(client=bot)
+                    await bot.invoke(
+                        rawfn.messages.SetInlineBotResults(
+                            query_id=update.query_id,
+                            results=[
+                                InputBotInlineResult(
+                                    id=str(update.query_id),
+                                    type="article",
+                                    title="Result",
+                                    send_message=InputBotInlineMessageRichMessage(
+                                        rich_message=raw
+                                    ),
+                                )
+                            ],
+                            cache_time=0,
+                        )
+                    )
+                except Exception as e:
+                    self.logger.warning(f"inline route {token}: {e!r}")
+                return
+
+        handler = RawUpdateHandler(_on_query)
+        disp = bot.dispatcher
+        if -2 not in disp.groups:
+            disp.groups[-2] = []
+            disp.groups = dict(sorted(disp.groups.items()))
+        disp.groups[-2].append(handler)
+        self._rich_ready = True
+
+    def rich_route(self, token: str, builder) -> None:
+        """Daftarkan jawaban inline query. ``builder(query) -> InputRichMessage``."""
+        self._rich_setup()
+        self._rich_routes[token] = builder
+
+    # ── jalur kirim ─────────────────────────────────────────────────
+    async def _rich_send_raw(self, event, raw, token: str) -> bool:
+        """Kirim InputRichMessage yang sudah jadi sebagai balasan inline."""
+        self._rich_setup()
+        self._rich_routes[token] = lambda _q, _raw=raw: _raw
+
+        bot = self.client.bot
+        sender = event._client if event is not None else self.client.app
+        try:
+            res = await sender.get_inline_bot_results(bot.me.id, token)
+        except RPCError as e:
+            self.logger.warning(f"inline lookup {token}: {e!r}")
+            return False
+        finally:
+            self._rich_routes.pop(token, None)
+
+        if not res or not res.results:
+            return False
+
+        with contextlib.suppress(Exception):
+            await event.reply_inline_bot_result(res.query_id, res.results[0].id)
+            await event.delete()
+        return True
+
+    async def rich_send(self, event, blocks, prefix: str = "rich",
+                        fallback_text: str | None = None) -> bool:
+        """Kirim kartu rich sebagai balasan inline. False = pakai fallback."""
+        if not blocks:
+            return False
+        try:
+            raw_msg = rp.blocks_message(*list(blocks))
+            if event is not None:
+                raw = await raw_msg.write(client=self.client.bot)
+                token = f"{prefix}{int(datetime.datetime.now().timestamp() * 1000)}"
+                return await self._rich_send_raw(event, raw, token)
+            return await rp.send(self.client.bot, self.client.app.me.id, raw_msg,
+                                 fallback_text=fallback_text)
+        except Exception as e:
+            self.logger.warning(f"rich_send {prefix}: {e!r}")
+            return False
+
+    async def rich_send_direct(self, chat_id, blocks, fallback_text: str | None = None) -> bool:
+        """Kirim kartu rich langsung oleh bot (bukan inline)."""
+        try:
+            return bool(
+                await rp.send(self.client.bot, chat_id, rp.blocks_message(*list(blocks)),
+                              fallback_text=fallback_text)
+            )
+        except Exception as e:
+            self.logger.warning(f"rich_send_direct: {e!r}")
+            return False
+
+    # ── jawab inline query langsung ─────────────────────────────────
+    async def rich_answer_inline(self, event, blocks, title: str = "Result") -> bool:
+        """Jawab InlineQuery dengan kartu rich (tanpa registry route)."""
+        try:
+            from pyrogram.raw import functions as rawfn
+            from pyrogram.raw.types import (
+                InputBotInlineMessageRichMessage,
+                InputBotInlineResult,
+            )
+
+            raw = await rp.blocks_message(*list(blocks)).write(client=self.client.bot)
+            await self.client.bot.invoke(
+                rawfn.messages.SetInlineBotResults(
+                    query_id=int(event.id),
+                    results=[
+                        InputBotInlineResult(
+                            id=str(event.id),
+                            type="article",
+                            title=title,
+                            send_message=InputBotInlineMessageRichMessage(
+                                rich_message=raw
+                            ),
+                        )
+                    ],
+                    cache_time=0,
+                )
+            )
+            return True
+        except Exception as e:
+            self.logger.warning(f"rich_answer_inline {title}: {e!r}")
+            return False
+
+    # ── kompat: nama lama yang dipakai modul ─────────────────────────
+    async def _dispatch_rich(self, event, rich_raw, query_prefix: str = "rich") -> bool:
+        token = f"{query_prefix}{int(datetime.datetime.now().timestamp() * 1000)}"
+        return await self._rich_send_raw(event, rich_raw, token)
+
+    async def send_rich_blocks(self, event, blocks, query_prefix: str = "rich",
+                               chat_id: int | None = None) -> bool:
+        if event is None and chat_id:
+            return await self.rich_send_direct(chat_id, blocks)
+        return await self.rich_send(event, blocks, prefix=query_prefix)
+
+    async def send_rich(self, event, title: str, rows: list, note: str = "",
+                        query_prefix: str = "rich", buttons: list | None = None,
+                        extra_blocks: list | None = None,
+                        media_file: str | None = None,
+                        media_type: str = "video") -> bool:
+        """Kartu tabel: judul + tabel metrik + catatan + tombol.
+
+        ``rows`` = [(label, nilai)], ``buttons`` = [(teks, callback_data, style)].
+        """
+        try:
+            blocks = [rp.heading([rp.marked(rp.bold(title))], size=1)]
+
+            if media_file:
+                try:
+                    from pyrogram.types import InputMediaPhoto, InputMediaVideo
+
+                    media = (InputMediaPhoto(media_file) if media_type == "photo"
+                             else InputMediaVideo(media_file))
+                    blocks.append(
+                        rp.photo_block(media) if media_type == "photo"
+                        else rp.video_block(media)
+                    )
+                except Exception as e:
+                    self.logger.warning(f"media block: {e!r}")
+
+            if rows:
+                trows = [[
+                    rp.table_cell(rp.bold("Metrik"), is_header=True, align="left"),
+                    rp.table_cell(rp.bold("Detail"), is_header=True, align="center"),
+                ]]
+                for k, v in rows:
+                    trows.append([
+                        rp.table_cell(str(k).strip(), align="left"),
+                        rp.table_cell(str(v), align="center"),
+                    ])
+                blocks.append(rp.table(trows, bordered=True, striped=True, compact=False))
+
+            blocks.extend(extra_blocks or [])
+            if note:
+                blocks.append(rp.expandable_quote(rp.italic(note)))
+
+            btns = [rp.btn("❌", b"0", style=rp.Style.DANGER)]
+            for btext, bdata, bstyle in (buttons or []):
+                btns.append(rp.btn(btext, bdata, style=bstyle or rp.Style.PRIMARY))
+            blocks.append(rp.buttons(*btns))
+
+            return await self.rich_send(event, blocks, prefix=query_prefix)
+        except Exception as e:
+            self.logger.warning(f"send_rich {query_prefix}: {e!r}")
+            return False
+
+
+def ce(key: str, fallback: str):
+    """Custom emoji premium (render via inline) dengan fallback emoji biasa."""
+    from selfbot.emo_prem import CUSTOM_EMOJI_IDS
+
+    cid = CUSTOM_EMOJI_IDS.get(key)
+    return rp.custom_emoji(str(cid), fallback) if cid else fallback
