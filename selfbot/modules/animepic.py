@@ -72,7 +72,7 @@ class AnimePic(Module):
     # ── API routing registry (list_attr, method_name, pass_moe_tag) ───────────
     _API_REGISTRY = (
         ("yandere_tags",      "_get_from_yandere",      False),
-        ("nsfw_tags", "_get_from_yandere_nsfw", False),
+        ("nsfw_tags", "_get_from_xbooru_nsfw", False),
     )
 
     # ── Handlers ─────────────────────────────────────────────────────────────
@@ -514,6 +514,50 @@ class AnimePic(Module):
         source = post.get("source") or (f"https://yande.re/post/show/{post_id}" if post_id else None)
         artist = post.get("author")
         return url, artist, {}, source
+
+    async def _get_from_xbooru_nsfw(self, tag: str) -> tuple | None:
+        """NSFW utama via xbooru.com (Gelbooru 0.1 API, tanpa key).
+
+        Ambil 20 kandidat sekaligus, pilih acak satu yang rating-nya
+        explicit/NSFW dan URL-nya valid. Tag kosong -> ambil umum.
+        Gagal -> fallback ke yandere.re.
+        """
+        tags = "" if tag == "nsfw" else tag
+        try:
+            resp = await self.client.http.get(
+                "https://xbooru.com/index.php",
+                params={
+                    "page": "dapi", "s": "post", "q": "index",
+                    "json": 1, "limit": 20, "tags": tags,
+                },
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=12,
+            )
+        except Exception:
+            resp = None
+        posts = []
+        if resp is not None and resp.status_code == 200:
+            try:
+                data = resp.json()
+                if isinstance(data, list):
+                    posts = data
+            except Exception:
+                posts = []
+        import random
+        random.shuffle(posts)
+        for post in posts:
+            if str(post.get("rating") or "").lower() not in {"e", "explicit", "q", "questionable"}:
+                continue
+            url = post.get("sample_url") or post.get("file_url")
+            if not self._is_valid_non_gif(url):
+                continue
+            post_id = post.get("id")
+            source = post.get("source") or (
+                f"https://xbooru.com/index.php?page=post&s=view&id={post_id}" if post_id else None
+            )
+            artist = post.get("author") or "-"
+            return url, artist, {}, source
+        return await self._get_from_yandere_nsfw(tag)
 
     async def _get_from_yandere_nsfw(self, tag: str) -> tuple | None:
         """NSFW utama via yande.re (rating:e), tag difilter, fallback generic."""
