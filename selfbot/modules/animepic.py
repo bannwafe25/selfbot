@@ -72,7 +72,7 @@ class AnimePic(Module):
     # ── API routing registry (list_attr, method_name, pass_moe_tag) ───────────
     _API_REGISTRY = (
         ("yandere_tags",      "_get_from_yandere",      False),
-        ("nsfw_tags", "_get_from_danbooru_nsfw", False),
+        ("nsfw_tags", "_get_from_yandere_nsfw", False),
     )
 
     # ── Handlers ─────────────────────────────────────────────────────────────
@@ -514,46 +514,6 @@ class AnimePic(Module):
         source = post.get("source") or (f"https://yande.re/post/show/{post_id}" if post_id else None)
         artist = post.get("author")
         return url, artist, {}, source
-
-    async def _get_from_danbooru_nsfw(self, tag: str) -> tuple | None:
-        """NSFW utama via danbooru (rating:explicit), fallback yandere.re.
-
-        Danbooru nyembunyikan file_url di beberapa post (restricted), jadi
-        ambil beberapa kandidat sekaligus dan pilih yang punya URL valid.
-        Tag spesifik kosong -> fallback generic -> fallback yandere.
-        """
-        base_query = "rating:explicit order:random"
-        query = base_query if tag == "nsfw" else f"{base_query} {tag}"
-
-        for q in ({tag: query, "nsfw": base_query}.get(tag, query), base_query):
-            try:
-                resp = await self.client.http.get(
-                    "https://danbooru.donmai.us/posts.json",
-                    params={"limit": 20, "tags": q}, timeout=10,
-                )
-            except Exception:
-                resp = None
-            if resp is None or resp.status_code != 200:
-                continue
-            posts = resp.json() or []
-            if not isinstance(posts, list):
-                continue
-            for post in posts:
-                url = (post.get("large_file_url")
-                       or post.get("sample_url")
-                       or post.get("file_url"))
-                if not self._is_valid_non_gif(url):
-                    continue
-                post_id = post.get("id")
-                source = post.get("source") or (
-                    f"https://danbooru.donmai.us/posts/{post_id}" if post_id else None
-                )
-                artist = (post.get("tag_string_artist") or "").split(" ")[0] or "-"
-                return url, artist, {}, source
-            if tag == "nsfw":
-                break
-        # Danbooru gagal / tag gak ada -> engine lama yandere.re
-        return await self._get_from_yandere_nsfw(tag)
 
     async def _get_from_yandere_nsfw(self, tag: str) -> tuple | None:
         """NSFW utama via yande.re (rating:e), tag difilter, fallback generic."""
