@@ -55,26 +55,37 @@ class AnimePic(Module):
 
     tags = sorted(set(yandere_tags + nsfw_tags))
 
+    # Tag video/animasi (GIF loop dari tbib "animated")
+    vid_tags = ["vanimated", "vsex", "vhentai", "vanal", "voral",
+                "vpaizuri", "vcum", "vnakadashi", "vthreesome", "vuncensored"]
+
     msg_pattern = re.compile(
-        rf"^(?:\.?(?:pic)?tags|({'|'.join(re.escape(t) for t in tags)})|moe\s+(.+))$",
+        rf"^(?:\.?(?:pic)?tags|({'|'.join(re.escape(t) for t in tags + vid_tags)})|moe\s+(.+))$",
         re.IGNORECASE,
     )
     cb_pattern = re.compile(r"^animepic/next/(.+)$")
     tags_list_pattern = re.compile(r"^\.?(?:pic)?tags$", re.IGNORECASE)
 
-    cmds = f"{', '.join(tags)} | tags"
+    cmds = f"{', '.join(tags)} | {', '.join(vid_tags)} | tags"
     desc = {
-        "Info": "Kirim gambar anime NSFW (rich inline + slideshow).",
-        "tags": "Lihat daftar semua tag NSFW yang bisa dipakai.",
-        "e.g.": "hentai | nsfw | yuri | tags",
+        "Info": "Gambar/animasi anime NSFW (rich inline + slideshow).",
+        "v*": "Awalan v = versi video (GIF loop), mis. vsex, vhentai.",
+        "tags": "Lihat daftar semua tag yang bisa dipakai.",
+        "e.g.": "hentai | yuri | vsex | tags",
     }
 
 
     # ── API routing registry (list_attr, method_name, pass_moe_tag) ───────────
     _API_REGISTRY = (
-        ("yandere_tags",      "_get_from_yandere",      False),
-        ("nsfw_tags", "_get_from_yandere_nsfw", False),
+        ("yandere_tags", "_get_from_yandere", False),
+        ("nsfw_tags", "_get_from_tbib", False),
+        ("vid_tags", "_get_from_tbib_anim", False),
     )
+
+    # tbib.org — API booru langsung (tanpa key, tanpa gateway), dukung
+    # gambar + GIF/video animasi
+    TBIB_URL = "https://tbib.org/index.php"
+    TBIB_PARAMS = {"page": "dapi", "s": "post", "q": "index", "json": 1}
 
     # ── Handlers ─────────────────────────────────────────────────────────────
 
@@ -519,6 +530,70 @@ class AnimePic(Module):
         source = post.get("source") or (f"https://yande.re/post/show/{post_id}" if post_id else None)
         artist = post.get("author")
         return url, artist, {}, source
+
+    async def _tbib_fetch(self, tags: str, limit: int = 20) -> list:
+        """Fetch post tbib.org langsung — balikin list post (JSON)."""
+        try:
+            resp = await self.client.http.get(
+                self.TBIB_URL,
+                params={**self.TBIB_PARAMS, "tags": tags, "limit": limit},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=10,
+            )
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            return data if isinstance(data, list) else data.get("post") or []
+        except Exception:
+            return []
+
+    async def _get_from_tbib(self, tag: str) -> tuple | None:
+        """NSFW utama via tbib.org (langsung, tanpa key).
+
+        Ambil 20 kandidat rating e/q, pilih acak yang URL valid.
+        Kosong / error -> fallback yandere.re.
+        """
+        import random as _r
+        tags = "" if tag == "nsfw" else tag
+        posts = await self._tbib_fetch(tags)
+        _r.shuffle(posts)
+        for post in posts:
+            url = post.get("sample_url") or post.get("file_url")
+            if not self._is_valid_non_gif(url):
+                continue
+            rating = str(post.get("rating") or "").lower()
+            if rating not in {"e", "explicit", "q", "questionable"}:
+                continue
+            post_id = post.get("id")
+            source = post.get("source") or (
+                f"https://tbib.org/index.php?page=post&s=view&id={post_id}" if post_id else None
+            )
+            artist = post.get("owner") or "-"
+            return url, artist, {}, source
+        return await self._get_from_yandere_nsfw(tag)
+
+    async def _get_from_tbib_anim(self, tag: str) -> tuple | None:
+        """Tag video/animasi (vsex dll) — GIF loop dari tbib.
+
+        tags=animated+<base>, WAJIB file .gif/.mp4/.webm. Tidak ada
+        video -> fallback gambar biasa biar tetap muncul.
+        """
+        import random as _r
+        base = "animated" if tag == "vanimated" else tag[1:]  # vsex -> sex
+        posts = await self._tbib_fetch(f"animated {base}")
+        _r.shuffle(posts)
+        for post in posts:
+            url = post.get("file_url") or post.get("sample_url")
+            low = str(url or "").lower()
+            if not (low.endswith(".gif") or low.endswith(".mp4") or low.endswith(".webm")):
+                continue
+            post_id = post.get("id")
+            source = post.get("source") or (
+                f"https://tbib.org/index.php?page=post&s=view&id={post_id}" if post_id else None
+            )
+            artist = post.get("owner") or "-"
+            return url, artist, {}, source
+        return await self._get_from_tbib(base)
 
     async def _get_from_yandere_nsfw(self, tag: str) -> tuple | None:
         """NSFW utama via yande.re (rating:e), tag difilter, fallback generic."""
