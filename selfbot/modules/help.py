@@ -27,6 +27,7 @@ from pyrogram.types import (
     RichBlockTableCell,
     RichTextBold,
 )
+from pyrogram.types.messages_and_media.rich_text import RichTextCode
 
 from selfbot import __version__
 from selfbot.listener import handler, reply
@@ -344,7 +345,7 @@ class Help(Module):
             inner = []
             cmds_raw = (getattr(mod, "cmds", "") or "").strip()
             if cmds_raw:
-                inner.append(rp.preformatted(cmds_raw, language="bash"))
+                inner.append(rp.preformatted(RichTextCode(text=cmds_raw), language="bash"))
             desc = getattr(mod, "desc", None)
             if isinstance(desc, dict) and desc:
                 trows = [[
@@ -525,14 +526,16 @@ class Help(Module):
         ]
         if mod:
             blocks.append(
-                InputRichBlockPreformatted(text=str(mod.cmds), language="bash")
+                InputRichBlockPreformatted(
+                    text=RichTextCode(text=str(mod.cmds)), language="bash"
+                )
             )
             desc = mod.desc
             if isinstance(desc, dict):
                 rows = [
                     [
-                        RichBlockTableCell(text=RichTextBold(str(k))),
-                        RichBlockTableCell(text=str(v)),
+                        RichBlockTableCell(text=RichTextCode(text=RichTextBold(str(k)))),
+                        RichBlockTableCell(text=RichTextCode(text=str(v))),
                     ]
                     for k, v in desc.items()
                 ]
