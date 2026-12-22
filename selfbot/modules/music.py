@@ -129,7 +129,7 @@ def _download(vid, video):
         # TANPA --continue: resume ke googlevideo sering kena HTTP 416
         # (stream session expired) — mulai fresh tiap kali, --no-part.
         "--no-part",
-        "--concurrent-fragments", "3",
+        "--concurrent-fragments", "6",
         "--socket-timeout", "10",
         "--throttled-rate", "100K", "--retry-sleep", "1",
         "--no-write-thumbnail", "--no-write-info-json",
