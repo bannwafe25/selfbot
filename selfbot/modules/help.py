@@ -35,20 +35,6 @@ from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 
 
 from pyrogram import raw as _praw
-from pyrogram.types.messages_and_media.rich_text import (
-    RichText as _RichText,
-)
-
-
-class RichTextCopyable(_RichText):
-    """Monospace + tombol copy (raw TextCode, bukan TextFixed)."""
-
-    def __init__(self, text: str):
-        super().__init__()
-        self.text = text
-
-    async def write(self, client):
-        return _praw.types.TextFixed(text=await _RichText._write(client, self.text))
 
 
 pattern = re.compile(r"^help/?(mod|info|page|cat|catpage)?(?:/([\w\-]+))?$")
@@ -357,21 +343,24 @@ class Help(Module):
             name = mod.name or "?"
             if len(name) > 40:
                 name = name[:39] + "…"
-            trows = [[
-                rp.table_cell(rp.bold("Perintah"), is_header=True, align="left"),
-                rp.table_cell(rp.bold("Keterangan"), is_header=True, align="left"),
-            ]]
-            desc = getattr(mod, "desc", None)
+            # Perintah sebagai blok kode — bisa langsung di-copy (tombol copy Telegram)
+            inner = []
             cmds_raw = (getattr(mod, "cmds", "") or "").strip()
+            if cmds_raw:
+                inner.append(rp.preformatted(cmds_raw, language="bash"))
+            desc = getattr(mod, "desc", None)
             if isinstance(desc, dict) and desc:
+                trows = [[
+                    rp.table_cell(rp.bold("Param"), is_header=True, align="left"),
+                    rp.table_cell(rp.bold("Keterangan"), is_header=True, align="left"),
+                ]]
                 for k, v in desc.items():
                     trows.append([rp.table_cell(str(k), align="left"), rp.table_cell(str(v), align="left")])
-            elif cmds_raw:
-                trows.append([rp.table_cell(cmds_raw, align="left"), rp.table_cell("-", align="left")])
-            else:
-                trows.append([rp.table_cell("-", align="left"), rp.table_cell("-", align="left")])
+                inner.append(rp.table(trows, bordered=True))
+            elif desc:
+                inner.append(rp.para(str(desc)))
             summary = rp.marked(rp.bold(name))
-            blocks.append(rp.details(summary, rp.table(trows, bordered=True)))
+            blocks.append(rp.details(summary, *inner))
 
         blocks.append(rp.divider())
         blocks.append(
@@ -539,9 +528,7 @@ class Help(Module):
         ]
         if mod:
             blocks.append(
-                InputRichBlockPreformatted(
-                    text=RichTextCopyable(mod.cmds), language="bash"
-                )
+                InputRichBlockPreformatted(text=str(mod.cmds), language="bash")
             )
             desc = mod.desc
             if isinstance(desc, dict):
