@@ -122,17 +122,6 @@ def _download(vid, video):
     if os.path.exists(cache) and os.path.getsize(cache) > 10000:
         return cache, True
 
-    # Fallback pertama: ytmusic-bridge (yt-dlp terkelola + cache + tv_embedded).
-    # Gagal → yt-dlp lokal biasa.
-    try:
-        from selfbot.youtube import bridge_download_sync
-
-        dest = bridge_download_sync(vid, video)
-        if dest:
-            return dest, True
-    except Exception:
-        pass
-
     cookies = os.path.normpath(os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt"))
     out_tmpl = cache if video else os.path.join(CACHE_DIR, "%(id)s.%(ext)s")

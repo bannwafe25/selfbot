@@ -15,9 +15,6 @@ BASE = os.getenv("YTM_URL", "http://127.0.0.1:8100")
 API_KEY = os.getenv("YTM_API_KEY", "")
 HEADERS = {"X-API-Key": API_KEY, "User-Agent": "selfbot"}
 
-# Engine download cepat (ytmusic-bridge, port 8787) — yt-dlp + cache.
-BRIDGE_URL = os.getenv("BRIDGE_URL", "http://127.0.0.1:8787")
-
 AUTOPLAY_TIMEOUT = 20
 
 VIDEO_ID_RE = None  # (tak dipakai; parsing manual cukup)
@@ -146,48 +143,8 @@ async def get_autoplay(video_id: str, limit: int = 5, timeout: int = AUTOPLAY_TI
     return tracks[:limit]
 
 
-def bridge_download_sync(vid: str, video: bool, timeout: int = 180) -> str | None:
-    """Download via ytmusic-bridge (port 8787) — cepat + cache + singleflight.
-
-    Return path file hasil, atau None kalau bridge gak ada / gagal.
-    Dipanggil dari thread (sync), jadi pakai urllib standar.
-    """
-    import json as _json
-    import urllib.request
-
-    try:
-        payload = _json.dumps({"video_id": vid, "format": "mp4" if video else "opus"}).encode()
-        req = urllib.request.Request(
-            f"{BRIDGE_URL}/download?mode=json", data=payload,
-            headers={"X-API-Key": API_KEY, "Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            meta = _json.loads(r.read().decode())
-        furl = meta.get("file_url")
-        if not furl:
-            return None
-        ext = "mp4" if video else "opus"
-        dest = os.path.join(DOWNLOAD_DIR, f"{vid}.{ext}")
-        os.makedirs(DOWNLOAD_DIR, exist_ok=True)
-        req2 = urllib.request.Request(f"{BRIDGE_URL}{furl}", headers={"X-API-Key": API_KEY})
-        with urllib.request.urlopen(req2, timeout=timeout) as r, open(dest, "wb") as f:
-            while True:
-                chunk = r.read(1 << 16)
-                if not chunk:
-                    break
-                f.write(chunk)
-        if os.path.getsize(dest) > 10000:
-            return dest
-        os.remove(dest)
-        return None
-    except Exception:
-        return None
-
-
 def _download(vid: str, video: bool) -> tuple:
-    """Urutan: bridge (cepat, cached) → yt-dlp lokal. → (path, True)/(None, False)."""
-    dest = bridge_download_sync(vid, video)
-    if dest:
-        return dest, True
+    """yt-dlp lokal → (path, True) atau (None, False). Delegasi ke music._download."""
     from selfbot.modules.music import _download as _dl
 
     return _dl(vid, video)
