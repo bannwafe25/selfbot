@@ -385,10 +385,10 @@ class Music(Module):
             with contextlib.suppress(Exception):
                 self.logger.warning(f"rich card gagal: {e!r}")
         if not done:
-            caption = (f" sᴛᴀʀᴛᴇᴅ sᴛʀᴇᴀᴍɪɴɢ\n\n‣ **ᴛɪᴛʟᴇ :** {_wrap(info["title"])}\n"
-                       f"‣ **ᴅᴜʀᴀᴛɪᴏɴ :** `{info['duration_min']}`\n"
-                       f"‣ **ᴄʜᴀɴɴᴇʟ :** {info['author']}\n"
-                       f"‣ **ᴍᴏᴅᴇ :** {'Video' if info['video'] else 'Audio'}{pos}")
+            caption = (f"Started Streaming\n\n‣ **Title :** {_wrap(info["title"])}\n"
+                       f"‣ **Duration :** `{info['duration_min']}`\n"
+                       f"‣ **Channel :** {info['author']}\n"
+                       f"‣ **Mode :** {'Video' if info['video'] else 'Audio'}{pos}")
             kb = self._kb()
             try:
                 sent = await self.client.app.send_message(chat_id, caption, reply_markup=kb)
@@ -430,8 +430,8 @@ class Music(Module):
                 self.logger.warning(f"queue rich gagal: {e!r}")
         with contextlib.suppress(Exception):
             await self.client.app.send_message(
-                chat_id, f" ᴀᴅᴅᴇᴅ ᴛᴏ ǫᴜᴇᴜᴇ ᴀᴛ {position}\n\n‣ **ᴛɪᴛʟᴇ :** {_wrap(info["title"])}\n"
-                         f"‣ **ᴅᴜʀᴀᴛɪᴏɴ :** `{info['duration_min']}`")
+                chat_id, f"Added to Queue at {position}\n\n‣ **Title :** {_wrap(info["title"])}\n"
+                         f"‣ **Duration :** `{info['duration_min']}`")
 
     @staticmethod
     def _kb():
@@ -439,7 +439,7 @@ class Music(Module):
         return IKM([[
             IKB("‣‣I", callback_data="music:skip"),
             IKB("▢", callback_data="music:stop"),
-            IKB("", callback_data="music:close"),
+            IKB("Tutup", callback_data="music:close"),
         ]])
 
     async def _del_card(self, chat_id):
@@ -547,10 +547,10 @@ class Music(Module):
             return await self._answer(event, "Gak ada lagu yang diputar.")
 
         if action == "skip":
-            await self._answer(event, "sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ ")
+            await self._answer(event, "Stream skipped")
             await self._skip(chat_id)
         elif action == "stop":
-            await self._answer(event, "sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ ")
+            await self._answer(event, "Stream ended")
             await self._leave(chat_id)
         elif action.startswith("playnow:"):
             # PlayNow: cabut dr pending, langsung muter
