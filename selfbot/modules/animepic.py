@@ -38,14 +38,17 @@ class AnimePic(Module):
     yandere_tags = ["yande", "yandere", "blue_archive", "genshin_impact",
                     "honkai_star_rail", "idolmaster", "fate", "kancolle"]
 
-    # NSFW (yande.re — rating:e)
+    # NSFW (nekobot.xyz — type yang beneran hidup; tag gak dikenal -> fallback)
     nsfw_tags = [
-        "nsfw", "hentai", "sex", "yuri", "nipples", "pussy", "uncensored",
-        "cum", "nude", "naked", "huge_breasts", "breasts", "stockings",
-        "anal", "oral", "paizuri", "nakadashi", "threesome", "bondage",
-        "demon_girl", "glasses", "maid", "twintails",
+        "nsfw", "hentai", "anal", "thighs", "ass", "boobs", "feet",
+        "neko", "kitsune", "lewd",
     ]
-    nsfw_extra = {}
+    # Tag NSFW khusus yandere (nekobot gak punya padanannya)
+    nsfw_yandere_tags = [
+        "sex", "yuri", "nipples", "pussy", "uncensored", "cum", "nude",
+        "naked", "huge_breasts", "breasts", "stockings", "oral",
+        "paizuri", "nakadashi", "threesome", "bondage", "demon_girl",
+    ]
 
 
 
@@ -72,9 +75,26 @@ class AnimePic(Module):
 
     # ── API routing registry (list_attr, method_name, pass_moe_tag) ───────────
     _API_REGISTRY = (
-        ("yandere_tags",      "_get_from_yandere",      False),
-        ("nsfw_tags", "_get_from_yandere_nsfw", False),
+        ("yandere_tags", "_get_from_yandere", False),
+        ("nsfw_tags", "_get_from_nekobot", False),
+        ("nsfw_yandere_tags", "_get_from_yandere_nsfw", False),
     )
+
+    # nekobot.xyz — API NSFW anime gratis tanpa key (dari daftar
+    # github.com/Nekidev/anime-api). Type yang beneran hidup hasil tes.
+    NEKOBOT_URL = "https://nekobot.xyz/api/image"
+    NEKOBOT_TYPES = {
+        "nsfw": "hneko",
+        "hentai": "hneko",
+        "anal": "hanal",
+        "thighs": "hthigh",
+        "ass": "hass",
+        "boobs": "hboobs",
+        "feet": "feet",
+        "neko": "lewdneko",
+        "kitsune": "hkitsune",
+        "lewd": "lewdkitsune",
+    }
 
     # ── Handlers ─────────────────────────────────────────────────────────────
 
@@ -519,6 +539,27 @@ class AnimePic(Module):
         source = post.get("source") or (f"https://yande.re/post/show/{post_id}" if post_id else None)
         artist = post.get("author")
         return url, artist, {}, source
+
+    async def _get_from_nekobot(self, tag: str) -> tuple | None:
+        """NSFW via nekobot.xyz (tanpa key). Kosong/error -> fallback yandere."""
+        ntype = self.NEKOBOT_TYPES.get(tag, "hneko")
+        url = None
+        try:
+            resp = await self.client.http.get(
+                self.NEKOBOT_URL,
+                params={"type": ntype},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=10,
+            )
+            if resp.status_code == 200:
+                data = resp.json() or {}
+                if data.get("success"):
+                    url = data.get("message")
+        except Exception:
+            url = None
+        if url and self._is_valid_non_gif(url):
+            return url, "-", {}, url
+        return await self._get_from_yandere_nsfw(tag)
 
     async def _get_from_yandere_nsfw(self, tag: str) -> tuple | None:
         """NSFW utama via yande.re (rating:e), tag difilter, fallback generic."""
