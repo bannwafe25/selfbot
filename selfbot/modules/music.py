@@ -306,7 +306,7 @@ class Music(Module):
                     ))
                 except Exception as e2:
                     self.logger.warning(f"play fallback gagal: {e2!r}")
-                    await self._edit(event, f"❌ VC: <code>{e2}</code>")
+                    await self._edit(event, f" VC: <code>{e2}</code>")
                     q = self.queues.get(chat_id) or []
                     if q:
                         await self._stream(None, chat_id, q.pop(0))
@@ -314,7 +314,7 @@ class Music(Module):
                         await self._leave(chat_id)
                     return
             else:
-                await self._edit(event, f"❌ VC: <code>{e}</code>")
+                await self._edit(event, f" VC: <code>{e}</code>")
                 q = self.queues.get(chat_id) or []
                 if q:
                     await self._stream(None, chat_id, q.pop(0))
@@ -354,24 +354,24 @@ class Music(Module):
             from selfbot.emo_prem import ce
 
             trows = [
-                [rp.table_cell([ce("emo_klip", "🎵"), rp.bold(" Info Lagu")], is_header=True, align="left"),
-                 rp.table_cell([ce("emo_speed", "📊"), rp.bold("Detail")], is_header=True, align="center")],
-                [rp.table_cell([ce("emo_now", "🎙"), " Judul"], align="left"),
+                [rp.table_cell([rp.bold(" Info Lagu")], is_header=True, align="left"),
+                 rp.table_cell([rp.bold("Detail")], is_header=True, align="center")],
+                [rp.table_cell([" Judul"], align="left"),
                  rp.table_cell(info["title"][:40], align="center")],
-                [rp.table_cell([ce("emo_uptime", "⏱"), " Durasi"], align="left"),
+                [rp.table_cell([" Durasi"], align="left"),
                  rp.table_cell(info["duration_min"], align="center")],
-                [rp.table_cell([ce("emo_profil", "🥸"), " Channel"], align="left"),
+                [rp.table_cell([" Channel"], align="left"),
                  rp.table_cell(info["author"], align="center")],
-                [rp.table_cell([ce("emo_mode", "⚙️"), " Mode"], align="left"),
+                [rp.table_cell([" Mode"], align="left"),
                  rp.table_cell(f"{'Video' if info['video'] else 'Audio'}{pos}", align="center")],
             ]
             blocks = [
-                rp.heading([ce("emo_now", "🎙"), " ", rp.marked(rp.bold("Started Streaming"))], size=2),
+                rp.heading([rp.marked(rp.bold("Started Streaming"))], size=2),
                 rp.table(trows, bordered=True, striped=True, compact=False),
                 rp.buttons(
                     rp.btn("‣‣I", callback_data=b"music:skip", style=BS.PRIMARY),
                     rp.btn("▢", callback_data=b"music:stop", style=BS.DANGER),
-                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
+                    rp.btn("Tutup", callback_data=b"music:close", style=BS.DANGER),
                 ),
             ]
             done = await self.send_rich_blocks(event, blocks, query_prefix="music", chat_id=chat_id)
@@ -379,7 +379,7 @@ class Music(Module):
             with contextlib.suppress(Exception):
                 self.logger.warning(f"rich card gagal: {e!r}")
         if not done:
-            caption = (f"➻ sᴛᴀʀᴛᴇᴅ sᴛʀᴇᴀᴍɪɴɢ\n\n‣ **ᴛɪᴛʟᴇ :** {info['title'][:40]}\n"
+            caption = (f" sᴛᴀʀᴛᴇᴅ sᴛʀᴇᴀᴍɪɴɢ\n\n‣ **ᴛɪᴛʟᴇ :** {info['title'][:40]}\n"
                        f"‣ **ᴅᴜʀᴀᴛɪᴏɴ :** `{info['duration_min']}`\n"
                        f"‣ **ᴄʜᴀɴɴᴇʟ :** {info['author']}\n"
                        f"‣ **ᴍᴏᴅᴇ :** {'Video' if info['video'] else 'Audio'}{pos}")
@@ -394,28 +394,28 @@ class Music(Module):
                 await event.delete()
 
     async def _queue_card(self, chat_id, info, position):
-        """Kartu antrian: caption + ▶️ PlayNow + ❌ Close."""
+        """Kartu antrian: caption + ▶ PlayNow +  Close."""
         try:
             from selfbot import rp
             from pyrogram.enums import ButtonStyle as BS
             from selfbot.emo_prem import ce
 
             trows = [
-                [rp.table_cell([ce("emo_klip", "🎵"), rp.bold(" Info Lagu")], is_header=True, align="left"),
-                 rp.table_cell([ce("emo_net", "➕"), rp.bold("Antrian")], is_header=True, align="center")],
-                [rp.table_cell([ce("emo_now", "🎙"), " Judul"], align="left"),
+                [rp.table_cell([rp.bold(" Info Lagu")], is_header=True, align="left"),
+                 rp.table_cell([rp.bold("Antrian")], is_header=True, align="center")],
+                [rp.table_cell([" Judul"], align="left"),
                  rp.table_cell(info["title"][:40], align="center")],
-                [rp.table_cell([ce("emo_uptime", "⏱"), " Durasi"], align="left"),
+                [rp.table_cell([" Durasi"], align="left"),
                  rp.table_cell(info["duration_min"], align="center")],
-                [rp.table_cell([ce("emo_mode", "⚙️"), " Posisi"], align="left"),
+                [rp.table_cell([" Posisi"], align="left"),
                  rp.table_cell(f"#{position}", align="center")],
             ]
             blocks = [
-                rp.heading([ce("emo_net", "➕"), " ", rp.marked(rp.bold("Added to Queue"))], size=2),
+                rp.heading([rp.marked(rp.bold("Added to Queue"))], size=2),
                 rp.table(trows, bordered=True, striped=True, compact=False),
                 rp.buttons(
-                    rp.btn([ce("emo_cash", "▶️")], callback_data=f"music:playnow:{info['qid']}".encode(), style=BS.SUCCESS),
-                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"music:close", style=BS.DANGER),
+                    rp.btn("Play", callback_data=f"music:playnow:{info['qid']}".encode(), style=BS.SUCCESS),
+                    rp.btn("Tutup", callback_data=b"music:close", style=BS.DANGER),
                 ),
             ]
             return await self.send_rich_blocks(None, blocks, query_prefix="music", chat_id=chat_id)
@@ -424,7 +424,7 @@ class Music(Module):
                 self.logger.warning(f"queue rich gagal: {e!r}")
         with contextlib.suppress(Exception):
             await self.client.app.send_message(
-                chat_id, f"➻ ᴀᴅᴅᴇᴅ ᴛᴏ ǫᴜᴇᴜᴇ ᴀᴛ {position}\n\n‣ **ᴛɪᴛʟᴇ :** {info['title'][:40]}\n"
+                chat_id, f" ᴀᴅᴅᴇᴅ ᴛᴏ ǫᴜᴇᴜᴇ ᴀᴛ {position}\n\n‣ **ᴛɪᴛʟᴇ :** {info['title'][:40]}\n"
                          f"‣ **ᴅᴜʀᴀᴛɪᴏɴ :** `{info['duration_min']}`")
 
     @staticmethod
@@ -433,7 +433,7 @@ class Music(Module):
         return IKM([[
             IKB("‣‣I", callback_data="music:skip"),
             IKB("▢", callback_data="music:stop"),
-            IKB("❌", callback_data="music:close"),
+            IKB("", callback_data="music:close"),
         ]])
 
     async def _del_card(self, chat_id):
@@ -474,7 +474,7 @@ class Music(Module):
         # play / vplay
         if not query:
             return await self._status(event, "» ᴡʜᴀᴛ ᴅᴏ ʏᴏᴜ ᴡᴀɴɴᴀ ᴘʟᴀʏ ?")
-        mystic = await self._status(event, "🔎 sᴇᴀʀᴄʜɪɴɢ ᴏɴ ʏᴏᴜᴛᴜʙᴇ...")
+        mystic = await self._status(event, " sᴇᴀʀᴄʜɪɴɢ ᴏɴ ʏᴏᴜᴛᴜʙᴇ...")
         try:
             details = await asyncio.wait_for(asyncio.to_thread(_search, query), timeout=60)
             if not details:
@@ -541,10 +541,10 @@ class Music(Module):
             return await self._answer(event, "Gak ada lagu yang diputar.")
 
         if action == "skip":
-            await self._answer(event, "sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ 🥺")
+            await self._answer(event, "sᴛʀᴇᴀᴍ sᴋɪᴘᴘᴇᴅ ")
             await self._skip(chat_id)
         elif action == "stop":
-            await self._answer(event, "sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ ❄")
+            await self._answer(event, "sᴛʀᴇᴀᴍ ᴇɴᴅᴇᴅ ")
             await self._leave(chat_id)
         elif action.startswith("playnow:"):
             # PlayNow: cabut dr pending, langsung muter
@@ -562,7 +562,7 @@ class Music(Module):
             if idx is None:
                 return await self._answer(event, "Lagu gak ketemu di antrian.", alert=True)
             item = q.pop(idx)
-            await self._answer(event, "▶️ Playing now...")
+            await self._answer(event, "▶ Playing now...")
             await self._stream(None, chat_id, item)
 
     @staticmethod

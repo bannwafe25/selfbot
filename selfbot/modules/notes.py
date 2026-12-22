@@ -222,12 +222,12 @@ class Notes(Module):
                 blocks.append(
                     rp.details(
                         rp.bold(shown),
-                        rp.para(f"📦 {n_items} item", rp.italic(f"  ·  buka: .note {key}")),
+                        rp.para(f" {n_items} item", rp.italic(f"  ·  buka: .note {key}")),
                     )
                 )
             blocks.append(
                 rp.buttons(
-                    rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
+                    rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
                 )
             )
             if await self.send_rich_blocks(event, blocks, query_prefix="notes"):

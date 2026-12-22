@@ -122,9 +122,9 @@ class Call(Module):
 
         # Tabel hasil call
         trows = [
-            [rp.table_cell([ce("emo_speed", "📊"), rp.bold("Metrik")], is_header=True, align="left"),
-             rp.table_cell([ce("emo_net", "📢"), rp.bold("Detail Hasil")], is_header=True, align="center")],
-            [rp.table_cell([ce("emo_klip", "💬"), " Chat"], align="left"),
+            [rp.table_cell([rp.bold("Metrik")], is_header=True, align="left"),
+             rp.table_cell([rp.bold("Detail Hasil")], is_header=True, align="center")],
+            [rp.table_cell([" Chat"], align="left"),
              rp.table_cell(chat_label, align="center")],
         ]
         for line in extra:
@@ -133,27 +133,27 @@ class Call(Module):
                 k, v = plain.split(":", 1)
                 k = k.strip()
                 emo = {
-                    "Mute": ce("emo_mute", "🔈"),
+                    "Mute": "Mute",
                 }.get(k, "")
                 trows.append([
                     rp.table_cell([emo, f" {k}"] if emo else [rp.bold(k)], align="left"),
                     rp.table_cell(v.strip(), align="center"),
                 ])
         trows.append([
-            rp.table_cell([ce("emo_uptime", "⏱"), " Waktu Proses"], align="left"),
+            rp.table_cell([" Waktu Proses"], align="left"),
             rp.table_cell(f"{dur:.2f}s", align="center"),
         ])
         if not is_leave:
             trows.append([
-                rp.table_cell([ce("emo_warn", "🆔"), " ID Chat"], align="left"),
+                rp.table_cell([" ID Chat"], align="left"),
                 rp.table_cell(str(chat_id), align="center"),
             ])
 
         blocks = [
-            rp.heading([ce("emo_robot", "🤖"), " ", rp.marked(rp.bold("Call Left" if is_leave else "Call Joined"))], size=2),
+            rp.heading([rp.marked(rp.bold("Call Left" if is_leave else "Call Joined"))], size=2),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.buttons(
-                rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=ButtonStyle.DANGER)
+                rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER)
             ),
         ]
 
@@ -216,7 +216,7 @@ class Call(Module):
 
         await self._status(
             event,
-            '<emoji id="5427181942934088912">⏳</emoji> <code>Processing...</code>',
+            ' <code>Processing...</code>',
         )
 
         now = datetime.datetime.now(datetime.UTC)

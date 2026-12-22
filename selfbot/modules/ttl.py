@@ -228,7 +228,7 @@ def _sender(users, user_id):
 
 
 def _ttl_label(ttl):
-    return "view once 👁" if ttl == VIEW_ONCE else f"self-destruct ⏳ {ttl}s"
+    return "view once " if ttl == VIEW_ONCE else f"self-destruct  {ttl}s"
 
 
 async def _resend(client, spec, buf, caption):
@@ -257,7 +257,7 @@ async def _resend(client, spec, buf, caption):
         except Exception:
             buf.seek(0)
             await client.send_video(LOG_CHAT, buf,
-                                    caption=f"{caption}\n⚠️ disimpan sbg video biasa",
+                                    caption=f"{caption}\n disimpan sbg video biasa",
                                     duration=spec.duration,
                                     width=spec.width or DEFAULT_NOTE_LENGTH,
                                     height=spec.height or DEFAULT_NOTE_LENGTH)
@@ -284,7 +284,7 @@ class TTLGuard(Module):
         from pyrogram.types import CallbackQuery
         if not isinstance(cq, CallbackQuery):
             return
-        await cq.answer("🗑 Ditutup")
+        await cq.answer(" Ditutup")
         if cq.message:
             with contextlib.suppress(Exception):
                 await cq.message.delete()
@@ -330,10 +330,10 @@ class TTLGuard(Module):
             _STATS["lost"] += 1
             _event(kind, "Hilang", " | ".join(tried))
             with_now = f"<code>{html.escape(sender)}</code> (@{username})" if username else html.escape(sender)
-            await self._warn(f"⚠️ Media {_KINDS.get(kind, kind)} dari {with_now} "
+            await self._warn(f" Media {_KINDS.get(kind, kind)} dari {with_now} "
                              f"gak bisa diselamatkan:\n<code>{html.escape(' | '.join(tried))}</code>")
             return
-        cap = (f"<b>👁 View-Once Ditangkap</b>\n"
+        cap = (f"<b> View-Once Ditangkap</b>\n"
                f"‣ <b>Dari:</b> {html.escape(sender)}{f' (@{username})' if username else ''} "
                f"<code>{chat_id}</code>\n"
                f"‣ <b>Jenis:</b> {_KINDS.get(kind, kind)}  •  {_ttl_label(ttl)}\n"
@@ -363,7 +363,7 @@ class TTLGuard(Module):
         except Exception as e:
             _STATS["failed"] += 1
             _event(kind, "Gagal kirim", f"{type(e).__name__}: {e}")
-            await self._warn(f"⚠️ Kirim ulang gagal: <code>{html.escape(f'{type(e).__name__}: {e}')}</code> "
+            await self._warn(f" Kirim ulang gagal: <code>{html.escape(f'{type(e).__name__}: {e}')}</code> "
                              f"(media masih di buffer memori — hilang setelah ini)")
 
     async def _rich_save(self, spec, buf, sender, username, chat_id, ttl, text):
@@ -402,23 +402,23 @@ class TTLGuard(Module):
 
             who = f"{html.escape(sender)}{f' (@{username})' if username else ''}"
             blocks = [
-                rp.heading([ce("emo_warn", "👁"), " ", rp.marked(rp.bold("View-Once Ditangkap"))], size=2),
+                rp.heading([rp.marked(rp.bold("View-Once Ditangkap"))], size=2),
                 media,
                 rp.table([
-                    [rp.table_cell([ce("emo_profil", "🥸"), rp.bold(" Info")], is_header=True, align="left"),
-                     rp.table_cell([ce("emo_speed", "📊"), rp.bold("Detail")], is_header=True, align="center")],
-                    [rp.table_cell([ce("emo_profil", "🥸"), " Dari"], align="left"),
+                    [rp.table_cell([rp.bold(" Info")], is_header=True, align="left"),
+                     rp.table_cell([rp.bold("Detail")], is_header=True, align="center")],
+                    [rp.table_cell([" Dari"], align="left"),
                      rp.table_cell(who, align="center")],
-                    [rp.table_cell([ce("emo_mode", "⚙️"), " Jenis"], align="left"),
+                    [rp.table_cell([" Jenis"], align="left"),
                      rp.table_cell(f"{_KINDS.get(k, k)}  •  {_ttl_label(ttl)}", align="center")],
-                    [rp.table_cell([ce("emo_uptime", "⏱"), " Jam"], align="left"),
+                    [rp.table_cell([" Jam"], align="left"),
                      rp.table_cell(time.strftime("%H:%M %d/%m"), align="center")],
                 ], bordered=True, striped=True, compact=False),
-                rp.buttons(rp.btn([ce("emo_tutup", "❌")], callback_data=b"ttl:close", style=BS.DANGER)),
+                rp.buttons(rp.btn("Tutup", callback_data=b"ttl:close", style=BS.DANGER)),
             ]
             if text:
                 blocks.append(rp.expandable_quote(html.escape(text[:1000])))
-            cap = (f"<b>👁 View-Once Ditangkap</b>\n‣ <b>Dari:</b> {who} <code>{chat_id}</code>\n"
+            cap = (f"<b> View-Once Ditangkap</b>\n‣ <b>Dari:</b> {who} <code>{chat_id}</code>\n"
                    f"‣ <b>Jenis:</b> {_KINDS.get(k, k)}  •  {_ttl_label(ttl)}")
             await self.rich_send_direct(LOG_CHAT, blocks, fallback_text=cap)
             return True
@@ -437,7 +437,7 @@ class TTLGuard(Module):
         n = len(_LAST)
         rows = "\n".join(f"‣ <code>{t}</code> {k}: <b>{o}</b> {d}" for t, k, o, d in _LAST) or "‣ (kosong)"
         await event.edit_text(
-            f"<b>👁 TTL Guard</b>\n"
+            f"<b> TTL Guard</b>\n"
             f"‣ Tersimpan: <b>{s['saved']}</b>  •  Gagal: <b>{s['failed']}</b>  •  Hilang: <b>{s['lost']}</b>\n"
             f"‣ Log → grup <code>{LOG_CHAT}</code>\n\n"
             f"<b>Aktivitas terakhir ({n}):</b>\n{rows}")

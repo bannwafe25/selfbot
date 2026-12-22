@@ -22,7 +22,6 @@ from pyrogram.types import (
     InputRichBlockTable,
     InputRichBlockButtons,
     RichMessageButton,
-    RichTextCustomEmoji,
     InputRichMessage,
     Message,
     RichBlockTableCell,
@@ -111,12 +110,8 @@ class Help(Module):
 
     @staticmethod
     def _ce(key: str, fallback: str):
-        """Custom emoji premium (via inline) dengan fallback standar."""
-        from selfbot import rp
-        from selfbot.emo_prem import CUSTOM_EMOJI_IDS
-
-        cid = CUSTOM_EMOJI_IDS.get(key)
-        return rp.custom_emoji(str(cid), fallback) if cid else fallback
+        """Emoji biasa — custom emoji premium sudah dibuang."""
+        return fallback
 
     def _cat(cls, key: str) -> tuple:
         """Balikin (emoji_kategori, nama_kategori) buat modul."""
@@ -287,26 +282,26 @@ class Help(Module):
         me = self.client.app.me
         trows = [
             [
-                rp.table_cell([ce("emo_net", "🔍"), " ", rp.bold("Detail")], is_header=True, align="center"),
-                rp.table_cell([ce("emo_klip", "📂"), " ", rp.bold("Informasi")], is_header=True, align="center"),
+                rp.table_cell([rp.bold("Detail")], is_header=True, align="center"),
+                rp.table_cell([rp.bold("Informasi")], is_header=True, align="center"),
             ],
-            [rp.table_cell([ce("emo_profil", "👤"), " Pengguna"], align="left"),
+            [rp.table_cell([" Pengguna"], align="left"),
              rp.table_cell(me.first_name or str(me.id), align="center")],
-            [rp.table_cell([ce("emo_owner", "💎"), " Paket"], align="left"),
+            [rp.table_cell([" Paket"], align="left"),
              rp.table_cell(rp.bold("Selfbot"), align="center")],
-            [rp.table_cell([ce("emo_proses", "✏️"), " Prefix"], align="left"),
+            [rp.table_cell([" Prefix"], align="left"),
              rp.table_cell("Tanpa prefix", align="center")],
-            [rp.table_cell([ce("emo_speed", "😎"), " Total Plugin"], align="left"),
+            [rp.table_cell([" Total Plugin"], align="left"),
              rp.table_cell(str(total_mods), align="center")],
-            [rp.table_cell([ce("emo_uptime", "🗂"), " Kategori"], align="left"),
+            [rp.table_cell([" Kategori"], align="left"),
              rp.table_cell(str(len(ordered)), align="center")],
         ]
 
         blocks = [
-            rp.heading([ce("emo_robot", "🤖"), " ", rp.marked(rp.bold("Menu Bantuan Selfbot"))], size=2),
+            rp.heading([rp.marked(rp.bold("Menu Bantuan Selfbot"))], size=2),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.details(
-                [ce("emo_msg", "💬"), " ", rp.marked(rp.bold("Silakan pilih kategori di bawah ini:"))],
+                [rp.marked(rp.bold("Silakan pilih kategori di bawah ini:"))],
                 rp.para(rp.italic(f"{len(ordered)} kategori · {total_mods} modul")),
             ),
         ]
@@ -316,12 +311,12 @@ class Help(Module):
         for cname, (icon, mods) in ordered:
             key = cname.lower().replace(" ", "-").replace("&", "")
             emo_key, emo_fb = {
-                "Admin": ("emo_warn", "⚠️"), "Chat": ("emo_msg", "💬"),
-                "Unduhan": ("emo_down2", "📂"), "Kreatif": ("emo_klip", "🎵"),
-                "Anime": ("emo_robot", "👀"), "Info": ("emo_uptime", "⏰"),
-                "Riset & Pencarian": ("emo_net", "🔍"), "Sistem": ("emo_proses", "⌨"),
-                "Help": ("emo_sukses", "✅"),
-            }.get(cname, ("emo_klip", "📎"))
+                "Admin": ("emo_warn", ""), "Chat": ("emo_msg", ""),
+                "Unduhan": ("emo_down2", ""), "Kreatif": ("emo_klip", ""),
+                "Anime": ("emo_robot", ""), "Info": ("emo_uptime", ""),
+                "Riset & Pencarian": ("emo_net", ""), "Sistem": ("emo_proses", ""),
+                "Help": ("emo_sukses", ""),
+            }.get(cname, ("emo_klip", ""))
             btns.append(
                 rp.btn(
                     [self._ce(emo_key, emo_fb), f" {cname} {len(mods)}"],
@@ -334,9 +329,9 @@ class Help(Module):
 
         blocks.append(
             rp.buttons(
-                rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
+                rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
                 RichMessageButton(
-                    text=RichTextCustomEmoji(custom_emoji_id="5298608042479219229", alternative_text="🌐"),
+                    text="",
                     style=_BS.SUCCESS,
                     url="https://t.me/wass4pbruh",
                 ),
@@ -362,13 +357,13 @@ class Help(Module):
 
         # emoji kategori (NewsEmoji) sesuai fungsinya — bukan emo_klip semua
         _cat_emo = {
-            "Admin": ("emo_warn", "⚠️"), "Chat": ("emo_msg", "💬"),
-            "Unduhan": ("emo_down2", "📂"), "Kreatif": ("emo_klip", "🎵"),
-            "Anime": ("emo_robot", "👀"), "Info": ("emo_uptime", "⏰"),
-            "Riset & Pencarian": ("emo_net", "🔍"), "Sistem": ("emo_proses", "⌨"),
-            "Help": ("emo_sukses", "✅"),
+            "Admin": ("emo_warn", ""), "Chat": ("emo_msg", ""),
+            "Unduhan": ("emo_down2", ""), "Kreatif": ("emo_klip", ""),
+            "Anime": ("emo_robot", ""), "Info": ("emo_uptime", ""),
+            "Riset & Pencarian": ("emo_net", ""), "Sistem": ("emo_proses", ""),
+            "Help": ("emo_sukses", ""),
         }
-        emo_key, emo_fb = _cat_emo.get(cname_real, ("emo_klip", "📂"))
+        emo_key, emo_fb = _cat_emo.get(cname_real, ("emo_klip", ""))
         head_emo = self._ce(emo_key, emo_fb)
         blocks = [
             rp.heading([head_emo, " ", rp.marked(rp.bold(cname_real))], size=2),
@@ -399,11 +394,11 @@ class Help(Module):
         blocks.append(
             rp.buttons(
                 rp.btn(
-                    [ce("emo_back", "⬅️")],
+                    "Kembali",
                     callback_data=b"help/cat/back",
                     style=rp.Style.SUCCESS,
                 ),
-                rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=rp.Style.DANGER),
+                rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER),
                 align="center",
             )
         )

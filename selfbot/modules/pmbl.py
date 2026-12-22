@@ -77,9 +77,9 @@ class PMBL(Module):
         for i, (uid, name) in enumerate(appr.items(), 1):
             lines.append(f"{i}. {name} — <code>{uid}</code>")
             label = (name or uid)[:40]
-            rows.append([(f"🗑 {label}", "data", f"pmbl_rev:{uid}", "R")])
-        rows.append([("🗑 Bersihkan semua", "data", "pmbl_rev_all", "R")])
-        rows.append([("✖️ Tutup", "data", "pmbl_close", "D")])
+            rows.append([(f" {label}", "data", f"pmbl_rev:{uid}", "R")])
+        rows.append([(" Bersihkan semua", "data", "pmbl_rev_all", "R")])
+        rows.append([(" Tutup", "data", "pmbl_close", "D")])
         text = "<b>Approved</b>\n\n" + "\n".join(lines)
         return text, self.ikm(rows)
 
@@ -135,13 +135,13 @@ class PMBL(Module):
             uid = int(args[1])
             if head == "ok":
                 await self._appr_add(uid)
-                await self.respond(event, f"<b>PMBL</b>: ✅ <code>{uid}</code> boleh PM")
+                await self.respond(event, f"<b>PMBL</b>:  <code>{uid}</code> boleh PM")
             else:
                 await self._appr_del(uid)
                 with contextlib.suppress(Exception):
                     await self.client.app.unblock_user(uid)
                 await self.respond(
-                    event, f"<b>PMBL</b>: 🚫 <code>{uid}</code> dicabut"
+                    event, f"<b>PMBL</b>:  <code>{uid}</code> dicabut"
                 )
             return
 
@@ -244,11 +244,11 @@ class PMBL(Module):
             )
 
             blocks = [
-                rp.heading([ce("emo_pm", "⛔"), " ", rp.marked(rp.bold(self.msg))], size=2),
+                rp.heading([rp.marked(rp.bold(self.msg))], size=2),
                 rp.divider(),
                 rp.buttons(
-                    rp.btn([ce("emo_ok", "✅")], callback_data=f"pmbl_ok:{uid}".encode(), style=_BS.SUCCESS),
-                    rp.btn([ce("emo_no", "🚫")], callback_data=f"pmbl_no:{uid}".encode(), style=_BS.DANGER),
+                    rp.btn("OK", callback_data=f"pmbl_ok:{uid}".encode(), style=_BS.SUCCESS),
+                    rp.btn("Tidak", callback_data=f"pmbl_no:{uid}".encode(), style=_BS.DANGER),
                     align="center",
                 ),
             ]
@@ -260,8 +260,8 @@ class PMBL(Module):
         await self.answer(
             event,
             self.ikm([
-                [("✅", "data", f"pmbl_ok:{uid}", "G"),
-                 ("🚫", "data", f"pmbl_no:{uid}", "R")],
+                [("", "data", f"pmbl_ok:{uid}", "G"),
+                 ("", "data", f"pmbl_no:{uid}", "R")],
             ]),
             f"<blockquote><b>{self.msg}</b></blockquote>",
         )
@@ -287,9 +287,9 @@ class PMBL(Module):
                 await self._appr_add(int(uid))
             with contextlib.suppress(Exception):
                 await event.edit_message_text(
-                    "<b>✅ PM lu disetujui.</b>"
+                    "<b> PM lu disetujui.</b>"
                 )
-            await event.answer("Disetujui 👍", show_alert=True)
+            await event.answer("Disetujui ", show_alert=True)
             return
 
         if act == "pmbl_no":
@@ -297,8 +297,8 @@ class PMBL(Module):
                 with contextlib.suppress(Exception):
                     await self.client.app.block_user(int(uid))
             with contextlib.suppress(Exception):
-                await event.edit_message_text(f"<b>🚫 {self.msg}</b>")
-            await event.answer("Ditolak — diblok 🚫", show_alert=True)
+                await event.edit_message_text(f"<b> {self.msg}</b>")
+            await event.answer("Ditolak — diblok ", show_alert=True)
             return
 
         if act == "pmbl_rev":
@@ -307,7 +307,7 @@ class PMBL(Module):
             text, markup = await self._list_view()
             with contextlib.suppress(Exception):
                 await event.edit_message_text(text, reply_markup=markup)
-            await event.answer("Dicabut — orang ini kena PMBL lagi 🚫")
+            await event.answer("Dicabut — orang ini kena PMBL lagi ")
             return
 
         if act == "pmbl_rev_all":
@@ -315,7 +315,7 @@ class PMBL(Module):
             text, markup = await self._list_view()
             with contextlib.suppress(Exception):
                 await event.edit_message_text(text, reply_markup=markup)
-            await event.answer("Semua approve dicabut 🚫")
+            await event.answer("Semua approve dicabut ")
             return
 
         if act == "pmbl_close":

@@ -55,7 +55,7 @@ def _inline(text):
         pos = m.end()
     if pos < len(text):
         out.append(text[pos:])
-    return out or [""]
+    return out or []
 
 def md_to_blocks(md: str, max_len: int = 8000):
     """markdown jawaban AI → list blok: para / bullet_list / preformatted / heading."""

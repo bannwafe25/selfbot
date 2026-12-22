@@ -20,6 +20,8 @@ from pyrogram.utils import (
     unpack_inline_message_id,
 )
 
+from selfbot.methods.rich import Rich
+
 
 class Telegram:
     async def answer(
@@ -155,7 +157,7 @@ class Telegram:
                 bar = "▰" * filled + "▱" * (10 - filled)
 
                 blocks = [
-                    rp.heading(rp.bold(f"⬆️ {title}"), size=3),
+                    rp.heading(rp.bold(f" {title}"), size=3),
                     rp.divider(),
                     rp.para(rp.bold(f"{bar} {pct:.1f}%")),
                     rp.para(
@@ -190,7 +192,7 @@ class Telegram:
                     ),
                     rp.buttons(
                         rp.btn(
-                            rp.bold("✕ Cancel"),
+                            rp.bold(" Cancel"),
                             callback_data=b"0",
                             style=ButtonStyle.DANGER,
                         )
@@ -199,26 +201,27 @@ class Telegram:
 
                 self._rich_setup()
                 token = f"prog{id(event)}{int(__import__('time').time() * 1000)}"
-                self._rich_routes[token] = lambda _q: rp.blocks_message(*blocks)
+                Rich._rich_routes[token] = lambda _q: rp.blocks_message(*blocks)
                 try:
                     res = await event._client.get_inline_bot_results(bot.me.id, token)
                 finally:
-                    self._rich_routes.pop(token, None)
+                    Rich._rich_routes.pop(token, None)
                 if res and res.results:
                     if not getattr(event, "prog_inline", None):
                         await event.reply_inline_bot_result(res.query_id, res.results[0].id)
                         event.prog_inline = True
                     return True
                 return False
-            except Exception:
+            except Exception as e:
+                self.logger.warning(f"progress rich: {e!r}")
                 return False
 
-        # 2) Userbot: progress bar HTML dengan ⬛⬜ + mono block
+        # 2) Userbot: progress bar HTML dengan  + mono block
         pct = current / total * 100 if total else 0
         filled = round(pct / 10)
         bar = "▰" * filled + "▱" * (10 - filled)
         text = (
-            f"<b>⬆️ {title}</b>\n\n"
+            f"<b> {title}</b>\n\n"
             f"<b>{bar} {pct:.1f}%</b>\n"
             f"<code>{self.fmtbyte(current)} / {self.fmtbyte(total)} — "
             f"{self.fmtbyte(speed)}/s</code>"
@@ -328,9 +331,6 @@ class Telegram:
                         kwargs["style"] = ButtonStyle.DANGER
 
                     if length > 3:
-                        if length == 5:
-                            kwargs["icon_custom_emoji_id"] = i[4]
-
                         if i[3] in rgb:
                             kwargs["style"] = rgb[i[3]]
                         else:

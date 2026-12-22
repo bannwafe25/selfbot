@@ -28,7 +28,7 @@ class SGB(Module):
 
     @handler(filters.regex(pattern), 1)
     async def on_message_out(self, event: Message) -> None:
-        await self.respond(event, '<emoji id="5427181942934088912">⏳</emoji> <code>Processing...</code>')
+        await self.respond(event, ' <code>Processing...</code>')
         now = datetime.datetime.now(datetime.UTC)
         target = self._extract_target(event)
         if target is None:
@@ -71,7 +71,7 @@ class SGB(Module):
             from selfbot import rp
 
             blocks = [
-                rp.heading([ce("emo_profil", "👤"), " ", rp.marked(rp.bold("SangMata — History"))], size=2),
+                rp.heading([rp.marked(rp.bold("SangMata — History"))], size=2),
                 rp.para(result.strip()[:3600]),
             ]
             if await self.rich_send(event, blocks, prefix="sgb"):

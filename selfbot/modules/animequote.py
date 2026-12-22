@@ -52,7 +52,7 @@ class AnimeQuote(Module):
                 from pyrogram.enums import ButtonStyle as _BS
 
                 blocks = [
-                    rp.heading([ce("emo_msg", "💬"), " ", rp.marked(rp.bold("Anime Quote"))], size=2),
+                    rp.heading([rp.marked(rp.bold("Anime Quote"))], size=2),
                     rp.divider(),
                     rp.pull_quote(rp.italic(f"“{quote_id}”"), rp.bold(f"— {char}")),
                     rp.para(rp.italic(f"{anime}{ep_text}")),
@@ -62,7 +62,7 @@ class AnimeQuote(Module):
                             callback_data=f"animequote:en:{now_ts}".encode(),
                             style=_BS.DEFAULT,
                         ),
-                        rp.btn([ce("emo_tutup", "❌")], callback_data=b"0", style=_BS.DANGER),
+                        rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
                     ),
                 ]
                 if await self.send_rich_blocks(event, blocks, query_prefix="animequote"):

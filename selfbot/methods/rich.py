@@ -34,16 +34,20 @@ from selfbot import rp
 
 
 class Rich:
-    """Mixin: pengiriman rich + registry route inline query."""
+    """Mixin: pengiriman rich + registry route inline query.
+
+    Registry sengaja level class — satu bot, satu proses: semua modul menulis
+    ke dict yang sama dan handler inline hanya dipasang sekali.
+    """
 
     logger = logging.getLogger("Rich")
+    _rich_routes: dict = {}
+    _rich_ready: bool = False
 
     # ── handler inline (dipasang sekali per proses) ──────────────────
     def _rich_setup(self) -> None:
-        if getattr(self, "_rich_ready", False):
+        if Rich._rich_ready:
             return
-        if not getattr(self, "_rich_routes", None):
-            self._rich_routes = {}
 
         bot = self.client.bot
 
@@ -51,7 +55,7 @@ class Rich:
             if not isinstance(update, UpdateBotInlineQuery):
                 return
             q = str(update.query)
-            for token, builder in list(self._rich_routes.items()):
+            for token, builder in list(Rich._rich_routes.items()):
                 if not q.startswith(token):
                     continue
                 try:
@@ -82,23 +86,19 @@ class Rich:
                 return
 
         handler = RawUpdateHandler(_on_query)
-        disp = bot.dispatcher
-        if -2 not in disp.groups:
-            disp.groups[-2] = []
-            disp.groups = dict(sorted(disp.groups.items()))
-        disp.groups[-2].append(handler)
-        self._rich_ready = True
+        bot.add_handler(handler, group=-2)
+        Rich._rich_ready = True
 
     def rich_route(self, token: str, builder) -> None:
         """Daftarkan jawaban inline query. ``builder(query) -> InputRichMessage``."""
         self._rich_setup()
-        self._rich_routes[token] = builder
+        Rich._rich_routes[token] = builder
 
     # ── jalur kirim ─────────────────────────────────────────────────
-    async def _rich_send_raw(self, event, raw, token: str) -> bool:
-        """Kirim InputRichMessage yang sudah jadi sebagai balasan inline."""
+    async def _rich_send_raw(self, event, msg, token: str) -> bool:
+        """Kirim InputRichMessage (belum di-write) sebagai balasan inline."""
         self._rich_setup()
-        self._rich_routes[token] = lambda _q, _raw=raw: _raw
+        Rich._rich_routes[token] = lambda _q, _msg=msg: _msg
 
         bot = self.client.bot
         sender = event._client if event is not None else self.client.app
@@ -108,7 +108,7 @@ class Rich:
             self.logger.warning(f"inline lookup {token}: {e!r}")
             return False
         finally:
-            self._rich_routes.pop(token, None)
+            Rich._rich_routes.pop(token, None)
 
         if not res or not res.results:
             return False
@@ -124,27 +124,34 @@ class Rich:
         if not blocks:
             return False
         try:
-            raw_msg = rp.blocks_message(*list(blocks))
-            if event is not None:
-                raw = await raw_msg.write(client=self.client.bot)
-                token = f"{prefix}{int(datetime.datetime.now().timestamp() * 1000)}"
-                return await self._rich_send_raw(event, raw, token)
-            return await rp.send(self.client.bot, self.client.app.me.id, raw_msg,
-                                 fallback_text=fallback_text)
+            msg = rp.blocks_message(*list(blocks))
+            if event is None:
+                return await self.rich_send_direct(
+                    self.client.app.me.id, blocks, fallback_text=fallback_text)
+            token = f"{prefix}{int(datetime.datetime.now().timestamp() * 1000)}"
+            return await self._rich_send_raw(event, msg, token)
         except Exception as e:
             self.logger.warning(f"rich_send {prefix}: {e!r}")
             return False
 
-    async def rich_send_direct(self, chat_id, blocks, fallback_text: str | None = None) -> bool:
+    async def rich_send_direct(self, chat_id, blocks, fallback_text: str | None = None,
+                               delete=None) -> bool:
         """Kirim kartu rich langsung oleh bot (bukan inline)."""
         try:
-            return bool(
-                await rp.send(self.client.bot, chat_id, rp.blocks_message(*list(blocks)),
-                              fallback_text=fallback_text)
-            )
+            await self.client.bot.send_rich_message(
+                chat_id, rp.blocks_message(*list(blocks)))
         except Exception as e:
             self.logger.warning(f"rich_send_direct: {e!r}")
+            if fallback_text:
+                with contextlib.suppress(Exception):
+                    await self.client.bot.send_message(chat_id, fallback_text)
+                    return True
             return False
+
+        if delete is not None:
+            with contextlib.suppress(Exception):
+                await delete.delete()
+        return True
 
     # ── jawab inline query langsung ─────────────────────────────────
     async def rich_answer_inline(self, event, blocks, title: str = "Result") -> bool:
@@ -230,7 +237,7 @@ class Rich:
             if note:
                 blocks.append(rp.expandable_quote(rp.italic(note)))
 
-            btns = [rp.btn("❌", b"0", style=rp.Style.DANGER)]
+            btns = [rp.btn("", b"0", style=rp.Style.DANGER)]
             for btext, bdata, bstyle in (buttons or []):
                 btns.append(rp.btn(btext, bdata, style=bstyle or rp.Style.PRIMARY))
             blocks.append(rp.buttons(*btns))
@@ -242,8 +249,5 @@ class Rich:
 
 
 def ce(key: str, fallback: str):
-    """Custom emoji premium (render via inline) dengan fallback emoji biasa."""
-    from selfbot.emo_prem import CUSTOM_EMOJI_IDS
-
-    cid = CUSTOM_EMOJI_IDS.get(key)
-    return rp.custom_emoji(str(cid), fallback) if cid else fallback
+    """Emoji biasa — custom emoji premium sudah dibuang."""
+    return fallback

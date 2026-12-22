@@ -131,10 +131,10 @@ class GenAI(Module):
             from selfbot.methods.mdparser import md_to_blocks
 
             blocks = [
-                rp.heading([ce("emo_robot", "🤖"), " ", rp.marked(rp.bold(title))], size=2),
+                rp.heading([rp.marked(rp.bold(title))], size=2),
                 rp.divider(),
                 *md_to_blocks(answer),
-                rp.buttons(rp.btn([ce("emo_tutup", "❌")], callback_data=b"0",
+                rp.buttons(rp.btn("Tutup", callback_data=b"0",
                                   style=rp.Style.DANGER)),
             ]
             return await self.rich_send(event, blocks, prefix=query_prefix)

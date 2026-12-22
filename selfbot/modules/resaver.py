@@ -55,7 +55,7 @@ class RestrictedSaver(Module):
         if not links:
             return await event.edit_text("<b>Format:</b> <code>.sdl https://t.me/channel/123</code>")
         chat_id = event.chat.id
-        await event.edit_text(f"<b>📥</b> Mengunduh {len(links)} pesan...")
+        await event.edit_text(f"<b></b> Mengunduh {len(links)} pesan...")
         ok, fail = 0, []
         resolved = {}
         for chat, mid in links:
@@ -87,7 +87,7 @@ class RestrictedSaver(Module):
             with contextlib.suppress(Exception):
                 await event.delete()
         if fail or not ok:
-            text = f"<b>📥 Restricted Saver</b>\n‣ Berhasil: <b>{ok}</b>"
+            text = f"<b> Restricted Saver</b>\n‣ Berhasil: <b>{ok}</b>"
             if fail:
                 text += f"\n‣ Gagal: {' • '.join(fail[:5])}"
             if ok:
@@ -145,8 +145,7 @@ class RestrictedSaver(Module):
                     media = rp.video_block(InputMediaVideo(path))
                 else:
                     media = None  # voice/vnote/sticker/file: kirim biasa
-                info = [
-                    ce("emo_sukses", "✅"), " ", rp.marked(rp.bold("Tersimpan")), "\n",
+                info = [rp.marked(rp.bold("Tersimpan")), "\n",
                     (cap or jenis)[:200], "\n",
                     f"{jenis} • {size_mb:.1f} MB",
                 ]

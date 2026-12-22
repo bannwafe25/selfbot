@@ -108,8 +108,7 @@ class Scrapr(Module):
             bot = self.client.bot
             from selfbot.emo_prem import ce
 
-            info = [
-                ce("emo_sukses", "✅"), " ", rp.marked(rp.bold("Download Selesai")), "\n",
+            info = [rp.marked(rp.bold("Download Selesai")), "\n",
                 title.strip()[:200], "\n",
                 f"{plat} • {quality} • {size_mb:.1f} MB",
             ]

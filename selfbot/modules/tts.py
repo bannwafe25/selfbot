@@ -63,7 +63,7 @@ def _split_text(text: str, limit: int = 190) -> list[str]:
             cur = f"{cur} {word}".strip()
     if cur:
         parts.append(cur)
-    return parts or [""]
+    return parts or []
 
 
 class TTS(Module):

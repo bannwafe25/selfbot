@@ -58,39 +58,38 @@ class Qris(Module):
                 RichBlockTableCell,
                 RichMessageButton,
                 RichTextBold,
-                RichTextCustomEmoji,
             )
             from selfbot import rp
 
             rows = [
                 [
-                    RichBlockTableCell(text=RichTextBold("👤 Tujuan")),
+                    RichBlockTableCell(text=RichTextBold(" Tujuan")),
                     RichBlockTableCell(text="kedai zp"),
                 ],
                 [
-                    RichBlockTableCell(text=RichTextBold("💳 Metode")),
+                    RichBlockTableCell(text=RichTextBold(" Metode")),
                     RichBlockTableCell(text="QRIS — semua bank & e-wallet"),
                 ],
                 [
-                    RichBlockTableCell(text=RichTextBold("🌐 Cara bayar")),
+                    RichBlockTableCell(text=RichTextBold(" Cara bayar")),
                     RichBlockTableCell(text="Scan → nominal → konfirmasi"),
                 ],
                 [
-                    RichBlockTableCell(text=RichTextBold("⏱ Konfirmasi")),
+                    RichBlockTableCell(text=RichTextBold(" Konfirmasi")),
                     RichBlockTableCell(text="Kirim bukti transfer ke owner"),
                 ],
             ]
             photo = InputRichBlockPhoto(photo=InputMediaPhoto(QRIS_URL))
             table = InputRichBlockTable(rows, is_bordered=True, is_striped=True)
             buttons = InputRichBlockButtons([
-                RichMessageButton(text=RichTextCustomEmoji(custom_emoji_id="5445267414562389170", alternative_text="❌"),
+                RichMessageButton(text="",
                                   style=ButtonStyle.DANGER,
                                   callback_data=b"0"),
             ])
             rich = InputRichMessage(
                 blocks=[
                     photo,
-                    rp.heading([ce('emo_klip', '💳'), rp.marked(rp.bold(" QRIS Payment"))], size=2),
+                    rp.heading([ce('emo_klip', ''), rp.marked(rp.bold(" QRIS Payment"))], size=2),
                     table,
                     buttons,
                 ]

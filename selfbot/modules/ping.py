@@ -61,9 +61,9 @@ class Ping(Module):
             ("Waktu Server", wib.strftime("%H:%M:%S WIB")),
         ]
         trows = [[
-            rp.table_cell([ce("emo_net", "🔍"), " ", rp.bold("Metrik")],
+            rp.table_cell([rp.bold("Metrik")],
                           is_header=True, align="left"),
-            rp.table_cell([ce("emo_warn", "📢"), " ", rp.bold("Detail Hasil")],
+            rp.table_cell([rp.bold("Detail Hasil")],
                           is_header=True, align="center"),
         ]]
         for label, value in rows:
@@ -73,9 +73,9 @@ class Ping(Module):
             ])
 
         return [
-            rp.heading([ce("emo_ping", "⚡"), " ", rp.marked(rp.bold("PING"))], size=2),
+            rp.heading([rp.marked(rp.bold("PING"))], size=2),
             rp.table(trows, bordered=True, striped=True, compact=False),
-            rp.buttons(rp.btn([ce("emo_tutup", "❌")], callback_data=b"0",
+            rp.buttons(rp.btn("Tutup", callback_data=b"0",
                               style=rp.Style.DANGER)),
         ]
 
