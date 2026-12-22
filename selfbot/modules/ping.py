@@ -73,7 +73,7 @@ class Ping(Module):
             ])
 
         return [
-            rp.heading([rp.marked(rp.bold("PING"))], size=2),
+            rp.heading([rp.marked(rp.bold("Ping"))], size=2),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.buttons(rp.btn("Tutup", callback_data=b"0",
                               style=rp.Style.DANGER)),
