@@ -324,7 +324,7 @@ class Help(Module):
             rp.buttons(
                 rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
                 RichMessageButton(
-                    text="Kanal",
+                    text="Channel",
                     style=_BS.SUCCESS,
                     url="https://t.me/wass4pbruh",
                 ),
