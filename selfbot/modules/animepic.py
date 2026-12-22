@@ -464,16 +464,78 @@ class AnimePic(Module):
     # ── Image routing ─────────────────────────────────────────────────────────
 
     async def get_image_urls(self, tag: str, moe_tag: str | None = None, n: int = 10) -> list[tuple]:
-        # Paralel — sequential bikin inline query timeout (BOT_RESPONSE_TIMEOUT)
-        tasks = [asyncio.create_task(self.get_image_url(tag, moe_tag)) for _ in range(n * 2)]
-        results = []
-        for r in await asyncio.gather(*tasks, return_exceptions=True):
-            if isinstance(r, tuple) and r and r[0] and not self._is_gif_url(r[0]) \
-                    and r[0] not in [x[0] for x in results]:
-                results.append(r)
-            if len(results) >= n:
-                break
+        # Slideshow: hindari 20 request paralel ke yande.re (rate limit /
+        # baliknya identik) — yandere cukup SATU request limit besar.
+        # nekobot balikin 1 gambar acak per request, jadi tetap paralel.
+        results: list[tuple] = []
+        if tag in self.yandere_tags or tag in self.nsfw_yandere_tags:
+            is_char = tag in self.yandere_tags
+            rating = "rating:safe" if is_char else "rating:e"
+            tag_filter = None if tag in {"yande", "yandere", "nsfw"} else tag
+            if tag_filter:
+                query = f"{rating} {tag_filter}"
+            else:
+                query = rating
+            results = await self._yandere_batch(query, 100, want=n * 2)
+            if not results and tag_filter:
+                # Rating + tag kebanyakan kosong (tag jarang) -> buang rating
+                results = await self._yandere_batch(tag_filter, 100, want=n * 2)
+        elif tag in self.nsfw_tags:
+            tasks = [asyncio.create_task(self.get_image_url(tag, moe_tag)) for _ in range(n)]
+            for r in await asyncio.gather(*tasks, return_exceptions=True):
+                if isinstance(r, tuple) and r and r[0] and not self._is_gif_url(r[0]) \
+                        and r[0] not in [x[0] for x in results]:
+                    results.append(r)
+            # Pool nekobot kecil -> sisanya diisi yandere biar slideshow tetap penuh
+            if len(results) < 3:
+                for r in await self._yandere_batch("rating:e order:random", n * 2):
+                    if r[0] not in [x[0] for x in results]:
+                        results.append(r)
+                    if len(results) >= n:
+                        break
+        else:
+            tasks = [asyncio.create_task(self.get_image_url(tag, moe_tag)) for _ in range(n * 2)]
+            for r in await asyncio.gather(*tasks, return_exceptions=True):
+                if isinstance(r, tuple) and r and r[0] and not self._is_gif_url(r[0]) \
+                        and r[0] not in [x[0] for x in results]:
+                    results.append(r)
+                if len(results) >= n:
+                    break
         return results
+
+    async def _yandere_batch(self, query: str, limit: int, want: int = 10) -> list[tuple]:
+        """SATU request yande.re -> list tuple acak buat slideshow.
+
+        Tanpa order:random (sparse tag + rating sering balikin 1 post) —
+        fetch 100 post terbaru lalu shuffle client-side, ambil `want`.
+        """
+        import random as _r
+        out: list[tuple] = []
+        try:
+            resp = await self.client.http.get(
+                "https://yande.re/post.json",
+                params={"limit": limit, "tags": query},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=10,
+            )
+            if resp.status_code != 200:
+                return out
+            posts = resp.json() or []
+            _r.shuffle(posts)
+            for post in posts:
+                url = post.get("sample_url") or post.get("jpeg_url") or post.get("file_url")
+                if not self._is_valid_non_gif(url):
+                    continue
+                post_id = post.get("id")
+                source = post.get("source") or (
+                    f"https://yande.re/post/show/{post_id}" if post_id else None
+                )
+                out.append((url, post.get("author"), {}, source))
+                if len(out) >= want:
+                    break
+        except Exception:
+            pass
+        return out
 
     async def get_image_url(self, tag: str, moe_tag: str | None = None) -> tuple | None:
         for list_attr, func_name, use_moe in self._API_REGISTRY:
