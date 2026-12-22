@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import datetime
 import html
@@ -108,7 +109,9 @@ class AnimePic(Module):
                 )
             except Exception as inline_err:
                 err_str = str(inline_err).upper()
-                if "WEBPAGE_MEDIA_EMPTY" not in err_str and "WEBPAGE_CURL_FAILED" not in err_str:
+                if "BOT_RESPONSE_TIMEOUT" not in err_str \
+                        and "WEBPAGE_MEDIA_EMPTY" not in err_str \
+                        and "WEBPAGE_CURL_FAILED" not in err_str:
                     raise
 
                 result = await self.get_image_url(tag, moe_tag)
@@ -435,13 +438,15 @@ class AnimePic(Module):
     # ── Image routing ─────────────────────────────────────────────────────────
 
     async def get_image_urls(self, tag: str, moe_tag: str | None = None, n: int = 10) -> list[tuple]:
+        # Paralel — sequential bikin inline query timeout (BOT_RESPONSE_TIMEOUT)
+        tasks = [asyncio.create_task(self.get_image_url(tag, moe_tag)) for _ in range(n * 2)]
         results = []
-        for _ in range(n * 3):
+        for r in await asyncio.gather(*tasks, return_exceptions=True):
+            if isinstance(r, tuple) and r and r[0] and not self._is_gif_url(r[0]) \
+                    and r[0] not in [x[0] for x in results]:
+                results.append(r)
             if len(results) >= n:
                 break
-            r = await self.get_image_url(tag, moe_tag)
-            if r and r[0] and not self._is_gif_url(r[0]) and r[0] not in [x[0] for x in results]:
-                results.append(r)
         return results
 
     async def get_image_url(self, tag: str, moe_tag: str | None = None) -> tuple | None:
@@ -528,10 +533,10 @@ class AnimePic(Module):
                 "https://xbooru.com/index.php",
                 params={
                     "page": "dapi", "s": "post", "q": "index",
-                    "json": 1, "limit": 20, "tags": tags,
+                     "json": 1, "limit": 20, "tags": tags,
                 },
                 headers={"User-Agent": "Mozilla/5.0"},
-                timeout=12,
+                timeout=8,
             )
         except Exception:
             resp = None
