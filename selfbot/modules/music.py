@@ -126,7 +126,9 @@ def _download(vid, video):
     cmd = [
         "yt-dlp",
         "--no-warnings", "--quiet", "--geo-bypass",
-        "--retries", "2", "--continue", "--no-part",
+        # TANPA --continue: resume ke googlevideo sering kena HTTP 416
+        # (stream session expired) — mulai fresh tiap kali, --no-part.
+        "--no-part",
         "--concurrent-fragments", "3",
         "--socket-timeout", "10",
         "--throttled-rate", "100K", "--retry-sleep", "1",
@@ -147,6 +149,16 @@ def _download(vid, video):
             "--print", "after_move:filepath"]
     import subprocess
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    if r.returncode != 0 and "416" in (r.stderr or ""):
+        # 416 = file parsial sebelumnya meracuni range request — buang lalu
+        # coba sekali lagi dari nol.
+        import glob as _g
+        for junk in _g.glob(os.path.join(CACHE_DIR, f"{vid}.*")):
+            try:
+                os.remove(junk)
+            except OSError:
+                pass
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     printed = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
     if r.returncode != 0:
         raise RuntimeError(f"ytdlp fail: {r.stderr[-200:] if r.stderr else 'no file'}")
