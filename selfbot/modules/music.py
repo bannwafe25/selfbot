@@ -174,6 +174,23 @@ def _resolve_url(vid, video):
     return None
 
 
+def _wrap(text: str, width: int = 35) -> str:
+    """Pecah teks panjang jadi beberapa baris biar gak terpotong di sel tabel."""
+    text = (text or "-").strip()
+    if len(text) <= width:
+        return text
+    out, line = [], ""
+    for word in text.split():
+        if line and len(line) + 1 + len(word) > width:
+            out.append(line)
+            line = word
+        else:
+            line = f"{line} {word}".strip()
+    if line:
+        out.append(line)
+    return "\n".join(out)
+
+
 class Music(Module):
     name = "Music Assistant"
     cmds = "play|vplay <judul> | skip | stop"
@@ -371,7 +388,7 @@ class Music(Module):
             else:
                 dest, _ = await asyncio.to_thread(_download, info["vidid"], video)
             info["path"] = dest
-            self.logger.info(f"music: prefetch OK ({info['title'][:40]})")
+            self.logger.info(f"music: prefetch OK ({info["title"]})")
 
     # ── utils/rich_stream.py: NP & queue rich card ─────────────
 
@@ -389,7 +406,7 @@ class Music(Module):
                 [rp.table_cell([rp.bold(" Info Lagu")], is_header=True, align="left"),
                  rp.table_cell([rp.bold("Detail")], is_header=True, align="center")],
                 [rp.table_cell([" Judul"], align="left"),
-                 rp.table_cell(info["title"][:40], align="center")],
+                 rp.table_cell(_wrap(info["title"]), align="center")],
                 [rp.table_cell([" Durasi"], align="left"),
                  rp.table_cell(info["duration_min"], align="center")],
                 [rp.table_cell([" Channel"], align="left"),
@@ -411,7 +428,7 @@ class Music(Module):
             with contextlib.suppress(Exception):
                 self.logger.warning(f"rich card gagal: {e!r}")
         if not done:
-            caption = (f" sᴛᴀʀᴛᴇᴅ sᴛʀᴇᴀᴍɪɴɢ\n\n‣ **ᴛɪᴛʟᴇ :** {info['title'][:40]}\n"
+            caption = (f" sᴛᴀʀᴛᴇᴅ sᴛʀᴇᴀᴍɪɴɢ\n\n‣ **ᴛɪᴛʟᴇ :** {_wrap(info["title"])}\n"
                        f"‣ **ᴅᴜʀᴀᴛɪᴏɴ :** `{info['duration_min']}`\n"
                        f"‣ **ᴄʜᴀɴɴᴇʟ :** {info['author']}\n"
                        f"‣ **ᴍᴏᴅᴇ :** {'Video' if info['video'] else 'Audio'}{pos}")
@@ -436,7 +453,7 @@ class Music(Module):
                 [rp.table_cell([rp.bold(" Info Lagu")], is_header=True, align="left"),
                  rp.table_cell([rp.bold("Antrian")], is_header=True, align="center")],
                 [rp.table_cell([" Judul"], align="left"),
-                 rp.table_cell(info["title"][:40], align="center")],
+                 rp.table_cell(_wrap(info["title"]), align="center")],
                 [rp.table_cell([" Durasi"], align="left"),
                  rp.table_cell(info["duration_min"], align="center")],
                 [rp.table_cell([" Posisi"], align="left"),
@@ -456,7 +473,7 @@ class Music(Module):
                 self.logger.warning(f"queue rich gagal: {e!r}")
         with contextlib.suppress(Exception):
             await self.client.app.send_message(
-                chat_id, f" ᴀᴅᴅᴇᴅ ᴛᴏ ǫᴜᴇᴜᴇ ᴀᴛ {position}\n\n‣ **ᴛɪᴛʟᴇ :** {info['title'][:40]}\n"
+                chat_id, f" ᴀᴅᴅᴇᴅ ᴛᴏ ǫᴜᴇᴜᴇ ᴀᴛ {position}\n\n‣ **ᴛɪᴛʟᴇ :** {_wrap(info["title"])}\n"
                          f"‣ **ᴅᴜʀᴀᴛɪᴏɴ :** `{info['duration_min']}`")
 
     @staticmethod
