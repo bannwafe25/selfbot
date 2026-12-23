@@ -67,6 +67,9 @@ class Call(Module):
              rp.table_cell(chat_label, align="center")],
         ]
         for k, v in extra.items():
+            # Chat ID / ID Chat duplikat dengan baris "Chat" di atas
+            if k in ("Chat ID", "ID Chat"):
+                continue
             trows.append([
                 rp.table_cell([rp.bold(k)], align="left"),
                 rp.table_cell(str(v), align="center"),
@@ -75,11 +78,6 @@ class Call(Module):
             rp.table_cell([" Waktu Proses"], align="left"),
             rp.table_cell(f"{dur:.2f}s", align="center"),
         ])
-        if chat_id is not None and not is_leave:
-            trows.append([
-                rp.table_cell([" ID Chat"], align="left"),
-                rp.table_cell(str(chat_id), align="center"),
-            ])
         blocks = [
             rp.heading([rp.marked(rp.bold(title))], size=2),
             rp.table(trows, bordered=True, striped=True, compact=False),
