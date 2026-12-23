@@ -45,17 +45,20 @@ class Call(Module):
             self.client.unload(self)
             return
 
+    async def _ensure_call(self):
+        """Inisialisasi PyTgCalls sekali, on-demand (lazy)."""
         if getattr(self.client, "call", None) is None:
-            self.client.call = PyTgCalls(self.client.app, 1, 15)
-            try:
-                await self.client.call.start()
-            except Exception as e:
-                self.logger.error(f"{e.__class__.__name__}: {e}")
-                self.client.unload(self)
+            call = PyTgCalls(self.client.app)
+            await call.start()
+            self.client.call = call
+        return self.client.call
 
     async def on_started(self) -> None:
         # Auto-rejoin semua chat yang tersimpan (mongo call_chats)
         col = self.client.db["call_chats"]
+        if await col.count_documents({}) == 0:
+            return
+        await self._ensure_call()
         async for row in col.find({}):
             kwargs = {"chat_id": row["chat_id"]}
             if row.get("join_as"):
@@ -80,6 +83,7 @@ class Call(Module):
 
     @listener.handler(filters.regex(pattern) & ~listener.reply, 1)
     async def on_message_out(self, event: Message) -> None:
+        await self._ensure_call()
         await event.edit_text("<code>...</code>")
         now, (action, chat_id, join_as, mute, title) = (
             datetime.datetime.now(datetime.UTC),
