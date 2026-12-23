@@ -147,7 +147,7 @@ class Call(Module):
                 chat_id = chat.id
                 chat_obj = chat
 
-        chat_obj = None
+        chat_obj = event.chat
         func, kwargs, text = None, {"chat_id": chat_id}, {"data": {"Chat ID": chat_id}}
         if action == "join":
             func = self.client.call.play
@@ -214,8 +214,12 @@ class Call(Module):
 
             dur = (datetime.datetime.now(datetime.UTC) - t0).total_seconds()
             uname = getattr(chat_obj, "username", None)
+            gtitle = getattr(chat_obj, "title", None)
+            label = gtitle or str(chat_id)
+            if uname:
+                label = f"{label} (@{uname})"
             await self._rich_final(
                 event, text["head"], text["data"], dur,
-                chat_label=(f"@{uname}" if uname else str(chat_id)),
+                chat_label=label,
                 chat_id=chat_id,
             )
