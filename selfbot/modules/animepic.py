@@ -202,10 +202,12 @@ class AnimePic(Module):
                         animation=InputMediaAnimation(result[0])
                     )
                 else:
-                    # Slideshow: 3 foto dalam satu blok geser
+                    # Slideshow: url disaring dulu (curlable) biar gak
+                    # ditolak Telegram karena satu gambar bermasalah
                     multi = await self.get_image_urls(tag, moe_tag, self._SLIDESHOW_MAX)
-                    urls = [result[0]] + [r[0] for r in multi if r[0] != result[0]]
-                    urls = urls[:self._SLIDESHOW_MAX]
+                    urls = await self._curlable_urls(
+                        [result[0]] + [r[0] for r in multi if r[0] != result[0]]
+                    )
                     if len(urls) > 1:
                         media_block = InputRichBlockSlideshow(
                             blocks=[
@@ -361,10 +363,12 @@ class AnimePic(Module):
                         animation=InputMediaAnimation(result[0])
                     )
                 else:
-                    # Slideshow: 3 foto dalam satu blok geser
+                    # Slideshow: url disaring dulu (curlable) biar gak
+                    # ditolak Telegram karena satu gambar bermasalah
                     multi = await self.get_image_urls(tag, moe_tag, self._SLIDESHOW_MAX)
-                    urls = [result[0]] + [r[0] for r in multi if r[0] != result[0]]
-                    urls = urls[:self._SLIDESHOW_MAX]
+                    urls = await self._curlable_urls(
+                        [result[0]] + [r[0] for r in multi if r[0] != result[0]]
+                    )
                     if len(urls) > 1:
                         media_block = InputRichBlockSlideshow(
                             blocks=[
@@ -462,6 +466,26 @@ class AnimePic(Module):
         return tag
 
     # ── Image routing ─────────────────────────────────────────────────────────
+
+    async def _curlable_urls(self, urls: list[str], want: int = 8) -> list[str]:
+        """Saring URL buat slideshow: harus JPEG/PNG kecil biar server
+        Telegram berhasil curl (WEBPAGE_CURL_FAILED = slideshow utuh
+        ditolak, nekobot sering kasi PNG 5 MB+/GIF)."""
+        async def chk(u):
+            try:
+                h = await self.client.http.head(
+                    u, headers={"User-Agent": "Mozilla/5.0"},
+                    timeout=8, follow_redirects=True,
+                )
+                ct = h.headers.get("content-type", "")
+                cl = int(h.headers.get("content-length", "0") or 0)
+                if ct.startswith(("image/jpeg", "image/png")) and 0 < cl <= 1_500_000:
+                    return u
+            except Exception:
+                pass
+            return None
+        res = await asyncio.gather(*[chk(u) for u in urls])
+        return [u for u in res if u][:want]
 
     async def get_image_urls(self, tag: str, moe_tag: str | None = None, n: int = 10) -> list[tuple]:
         # Slideshow: hindari 20 request paralel ke yande.re (rate limit /
