@@ -38,9 +38,6 @@ from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 pattern = re.compile(r"^help/?(mod|info|page|cat|catpage)?(?:/([\w\-]+))?$")
 
 
-HELP_HEADER_URL = "https://i.pinimg.com/736x/0d/f4/65/0df465d1e98239ecb6283400605fc813.jpg"
-
-
 class Help(Module):
     name = "Selfbot Help"
     cmds = "help(/{name})?"
@@ -150,15 +147,15 @@ class Help(Module):
             if name in self.client.modules or any(
                 k.lower() == name for k in self.client.modules
             ):
-                rich_dispatch = await self._mod_rich_blocks(name)
+                rich_dispatch = self._mod_rich_blocks(name)
                 title = f"Bantuan: {name.title()}"
         elif len(parts) == 3 and parts[1] == "catpage":
-            rich_dispatch = await self._blocks_category_index(
+            rich_dispatch = self._blocks_category_index(
                 await self._get_quote(), int(parts[2])
             )
             title = "Bantuan: Kategori"
         elif len(parts) == 3 and parts[1] == "page":
-            rich_dispatch = await self._rich_blocks(
+            rich_dispatch = self._rich_blocks(
                 await self._get_quote(), int(parts[2])
             )
             title = "Menu Bantuan Selfbot"
@@ -234,45 +231,15 @@ class Help(Module):
         self.logger.info("help FALLBACK html dikirim")
         await self.answer(event, self.ikm(self.build()), header)
 
-    async def _header_photo(self):
-        """file_id foto header (di-upload sekali, di-cache di DB).
-
-        EditInlineBotMessage gak boleh upload media baru dari URL — harus
-        InputPhoto (file_id) biar blok foto gak dibuang pas edit halaman.
-        """
-        if getattr(self, "_hdr_photo", None):
-            return self._hdr_photo
-        col = self.client.db["rich_photos"]
-        doc = await col.find_one({"key": "help_header"})
-        if doc:
-            self._hdr_photo = doc["file_id"]
-            return self._hdr_photo
-        msg = await self.client.bot.send_photo(
-            self.client.bot.me.id, HELP_HEADER_URL
-        )
-        self._hdr_photo = msg.photo.file_id
-        await col.update_one(
-            {"key": "help_header"},
-            {"$set": {"file_id": self._hdr_photo}},
-            upsert=True,
-        )
-        return self._hdr_photo
-
-    async def _photo_block(self):
-        from pyrogram.types import InputMediaPhoto
-        from selfbot import rp
-
-        return rp.photo_block(InputMediaPhoto(await self._header_photo()))
-
-    async def _rich_blocks(
+    def _rich_blocks(
         self, quote: str, page: int = 0, category: str = ""
     ) -> list:
         # Mode 2: daftar modul di satu kategori
         if category:
-            return await self._blocks_by_category(quote, category)
+            return self._blocks_by_category(quote, category)
 
         # Mode 1 (utama): DAFTAR KATEGORI — klik salah satu buat lihat modulnya
-        return await self._blocks_category_index(quote, page)
+        return self._blocks_category_index(quote, page)
 
     def _group_by_category(self) -> dict:
         """Kelompokkan modul: {nama_kategori: (icon, [modul, ...])}"""
@@ -284,7 +251,7 @@ class Help(Module):
             groups[cname][1].append(mod)
         return groups
 
-    async def _blocks_category_index(self, quote: str, page: int = 0) -> list:
+    def _blocks_category_index(self, quote: str, page: int = 0) -> list:
         """Halaman utama: tabel info + collapsible + grid tombol kategori (3 per baris)."""
         from selfbot import rp
 
@@ -314,10 +281,7 @@ class Help(Module):
              rp.table_cell(str(len(ordered)), align="center")],
         ]
 
-
         blocks = [
-            # Foto header ala kartu /start TgMusicBot (file_id, biar lolos edit)
-            await self._photo_block(),
             rp.heading([rp.marked(rp.bold("Menu Bantuan Selfbot"))], size=2),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.details(
@@ -355,7 +319,7 @@ class Help(Module):
             blocks.append(rp.para(rp.spoiler(re.sub(r"<[^>]+>", "", quote))))
         return blocks
 
-    async def _blocks_by_category(self, quote: str, category: str) -> list:
+    def _blocks_by_category(self, quote: str, category: str) -> list:
         """Halaman kategori: accordion modul di kategori itu + tombol kembali."""
         from selfbot import rp
 
@@ -368,10 +332,7 @@ class Help(Module):
         if target is None:
             target, cname_real = [], category.title()
 
-
         blocks = [
-            # Foto header ala kartu /start TgMusicBot (file_id, biar lolos edit)
-            await self._photo_block(),
             rp.heading([rp.marked(rp.bold(cname_real))], size=2),
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
@@ -419,7 +380,7 @@ class Help(Module):
         self, event: InlineQuery, quote: str, category: str = "", blocks=None, title=None
     ) -> None:
         bot = self.client.bot
-        blocks = blocks if blocks is not None else await self._rich_blocks(quote, category=category)
+        blocks = blocks if blocks is not None else self._rich_blocks(quote, category=category)
         if title is None:
             title = (
                 "Menu Bantuan Selfbot"
@@ -475,14 +436,14 @@ class Help(Module):
                 if act == "mod":
                     # Detail modul polos: tanpa tombol apa pun
                     await self._navigate(
-                        event, await self._mod_rich_blocks(val), f"help/mod/{val}"
+                        event, self._mod_rich_blocks(val), f"help/mod/{val}"
                     )
                     return
                 if act == "catpage":
                     quote = await self._get_quote()
                     await self._navigate(
                         event,
-                        await self._blocks_category_index(quote, int(val)),
+                        self._blocks_category_index(quote, int(val)),
                         f"help/catpage/{int(val)}",
                     )
                     return
@@ -500,14 +461,14 @@ class Help(Module):
                     quote = await self._get_quote()
                     await self._navigate(
                         event,
-                        await self._rich_blocks(quote, category=val),
+                        self._rich_blocks(quote, category=val),
                         f"help/cat/{val}",
                     )
                     return
                 page = int(val)
                 quote = await self._get_quote()
                 await self._navigate(
-                    event, await self._rich_blocks(quote, page), f"help/page/{page}"
+                    event, self._rich_blocks(quote, page), f"help/page/{page}"
                 )
                 return
             except Exception as e:
@@ -551,20 +512,16 @@ class Help(Module):
             event, header, reply_markup=self.ikm(self.build(int(val)))
         )
 
-    async def _mod_rich_blocks(self, name: str) -> list:
+    def _mod_rich_blocks(self, name: str) -> list:
         mod = self.client.modules.get(name)
         if mod is None:
             for key, m in self.client.modules.items():
                 if key.lower() == name.lower():
                     mod = m
                     break
-
-
         blocks = [
-            # Foto header ala kartu /start TgMusicBot (file_id, biar lolos edit)
-            await self._photo_block(),
-            rp.heading(
-                [rp.marked(rp.bold(mod.name if mod else name.title()))], size=2
+            InputRichBlockParagraph(
+                text=RichTextBold(mod.name if mod else name.title())
             ),
         ]
         if mod:
