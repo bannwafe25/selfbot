@@ -45,60 +45,17 @@ class Call(Module):
             self.client.unload(self)
             return
 
-    async def _ensure_call(self):
-        """Inisialisasi PyTgCalls sekali, on-demand (lazy)."""
         if getattr(self.client, "call", None) is None:
-            call = PyTgCalls(self.client.app)
-            await call.start()
-            self.client.call = call
-        return self.client.call
-
-    async def _rich_final(self, event: Message, title: str, extra: dict,
-                          dur: float, chat_label: str = "-", chat_id=None):
-        """Hasil call sebagai kartu rich (tabel + Tutup), pola module lama."""
-        from selfbot import rp
-        from pyrogram.enums import ButtonStyle
-
-        is_leave = title.lower().startswith("left") or title.lower().startswith("ended")
-        trows = [
-            [rp.table_cell([rp.bold("Metrik")], is_header=True, align="left"),
-             rp.table_cell([rp.bold("Detail Hasil")], is_header=True, align="center")],
-            [rp.table_cell([" Chat"], align="left"),
-             rp.table_cell(chat_label, align="center")],
-        ]
-        for k, v in extra.items():
-            # Chat ID / ID Chat duplikat dengan baris "Chat" di atas
-            if k in ("Chat ID", "ID Chat"):
-                continue
-            trows.append([
-                rp.table_cell([rp.bold(k)], align="left"),
-                rp.table_cell(str(v), align="center"),
-            ])
-        trows.append([
-            rp.table_cell([" Waktu Proses"], align="left"),
-            rp.table_cell(f"{dur:.2f}s", align="center"),
-        ])
-        blocks = [
-            rp.heading([rp.marked(rp.bold(title))], size=2),
-            rp.table(trows, bordered=True, striped=True, compact=False),
-            rp.buttons(
-                rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER)
-            ),
-        ]
-        if await self.rich_send(event, blocks, prefix="call"):
-            return
-        lines = [f"{k}: {v}" for k, v in extra.items()]
-        await event.edit_text(
-            self.fmtmsg(title, "\n".join(lines), self.fmtsec(
-                datetime.datetime.now(datetime.UTC)))
-        )
+            self.client.call = PyTgCalls(self.client.app, 1, 15)
+            try:
+                await self.client.call.start()
+            except Exception as e:
+                self.logger.error(f"{e.__class__.__name__}: {e}")
+                self.client.unload(self)
 
     async def on_started(self) -> None:
         # Auto-rejoin semua chat yang tersimpan (mongo call_chats)
         col = self.client.db["call_chats"]
-        if await col.count_documents({}) == 0:
-            return
-        await self._ensure_call()
         async for row in col.find({}):
             kwargs = {"chat_id": row["chat_id"]}
             if row.get("join_as"):
@@ -123,7 +80,6 @@ class Call(Module):
 
     @listener.handler(filters.regex(pattern) & ~listener.reply, 1)
     async def on_message_out(self, event: Message) -> None:
-        await self._ensure_call()
         await event.edit_text("<code>...</code>")
         now, (action, chat_id, join_as, mute, title) = (
             datetime.datetime.now(datetime.UTC),
@@ -145,9 +101,7 @@ class Call(Module):
                 return
             else:
                 chat_id = chat.id
-                chat_obj = chat
 
-        chat_obj = event.chat
         func, kwargs, text = None, {"chat_id": chat_id}, {"data": {"Chat ID": chat_id}}
         if action == "join":
             func = self.client.call.play
@@ -183,7 +137,6 @@ class Call(Module):
             func = self.client.call.leave_call
             text["head"] = "Left Call"
 
-        t0 = datetime.datetime.now(datetime.UTC)
         try:
             await func(**kwargs)
         except RPCError as e:
@@ -212,14 +165,4 @@ class Call(Module):
                     {"chat_id": chat_id}
                 )
 
-            dur = (datetime.datetime.now(datetime.UTC) - t0).total_seconds()
-            uname = getattr(chat_obj, "username", None)
-            gtitle = getattr(chat_obj, "title", None)
-            label = gtitle or str(chat_id)
-            if uname:
-                label = f"{label} (@{uname})"
-            await self._rich_final(
-                event, text["head"], text["data"], dur,
-                chat_label=label,
-                chat_id=chat_id,
-            )
+            await event.edit_text(self.fmtmsg(**text, foot=self.fmtsec(now)))
