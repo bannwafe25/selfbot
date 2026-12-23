@@ -338,7 +338,13 @@ class Help(Module):
         if target is None:
             target, cname_real = [], category.title()
 
+        from pyrogram.types import InputMediaPhoto
+
         blocks = [
+            # Foto header ala kartu /start TgMusicBot
+            rp.photo_block(InputMediaPhoto(
+                "https://i.pinimg.com/736x/0d/f4/65/0df465d1e98239ecb6283400605fc813.jpg"
+            )),
             rp.heading([rp.marked(rp.bold(cname_real))], size=2),
             rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
         ]
@@ -525,9 +531,16 @@ class Help(Module):
                 if key.lower() == name.lower():
                     mod = m
                     break
+
+        from pyrogram.types import InputMediaPhoto
+
         blocks = [
-            InputRichBlockParagraph(
-                text=RichTextBold(mod.name if mod else name.title())
+            # Foto header ala kartu /start TgMusicBot
+            rp.photo_block(InputMediaPhoto(
+                "https://i.pinimg.com/736x/0d/f4/65/0df465d1e98239ecb6283400605fc813.jpg"
+            )),
+            rp.heading(
+                [rp.marked(rp.bold(mod.name if mod else name.title()))], size=2
             ),
         ]
         if mod:
