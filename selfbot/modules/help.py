@@ -281,7 +281,13 @@ class Help(Module):
              rp.table_cell(str(len(ordered)), align="center")],
         ]
 
+        from pyrogram.types import InputMediaPhoto
+
         blocks = [
+            # Foto header ala kartu /start TgMusicBot
+            rp.photo_block(InputMediaPhoto(
+                "https://i.pinimg.com/736x/0d/f4/65/0df465d1e98239ecb6283400605fc813.jpg"
+            )),
             rp.heading([rp.marked(rp.bold("Menu Bantuan Selfbot"))], size=2),
             rp.table(trows, bordered=True, striped=True, compact=False),
             rp.details(
