@@ -19,7 +19,7 @@ load = True
 
 try:
     from pytgcalls import PyTgCalls
-    from pytgcalls.types import GroupCallConfig, MediaStream
+    from pytgcalls.types import GroupCallConfig
 except Exception:
     load = False
 
@@ -167,20 +167,6 @@ class Call(Module):
     # Get / start PyTgCalls
     # --------------------------------------------------------
 
-    async def _ensure_silent_file(self) -> str:
-        """Audio silent 12 jam (ffmpeg) buat jagain koneksi VC."""
-        import os
-
-        path = "/tmp/call_silent.mp3"
-        if os.path.isfile(path) and os.path.getsize(path) > 10000:
-            return path
-        proc = await asyncio.create_subprocess_exec(
-            "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi",
-            "-i", "anullsrc=r=44100:cl=stereo", "-t", "43200", path,
-        )
-        await proc.wait()
-        return path
-
     async def _get_call(self):
         """
         Membuat PyTgCalls hanya sekali dan memastikan
@@ -294,11 +280,6 @@ class Call(Module):
                 return
 
             func = call.play
-
-            # play() TANPA media = stream kosong selesai sendiri ->
-            # pytgcalls auto-leave dari VC. Play file silent 12 jam biar
-            # koneksi dijaga terus (audio di-mute di bawah).
-            kwargs["stream"] = MediaStream(await self._ensure_silent_file())
 
             head = "Joined Call"
 
