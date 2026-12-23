@@ -53,6 +53,48 @@ class Call(Module):
             self.client.call = call
         return self.client.call
 
+    async def _rich_final(self, event: Message, title: str, extra: dict,
+                          dur: float, chat_label: str = "-", chat_id=None):
+        """Hasil call sebagai kartu rich (tabel + Tutup), pola module lama."""
+        from selfbot import rp
+        from pyrogram.enums import ButtonStyle
+
+        is_leave = title.lower().startswith("left") or title.lower().startswith("ended")
+        trows = [
+            [rp.table_cell([rp.bold("Metrik")], is_header=True, align="left"),
+             rp.table_cell([rp.bold("Detail Hasil")], is_header=True, align="center")],
+            [rp.table_cell([" Chat"], align="left"),
+             rp.table_cell(chat_label, align="center")],
+        ]
+        for k, v in extra.items():
+            trows.append([
+                rp.table_cell([rp.bold(k)], align="left"),
+                rp.table_cell(str(v), align="center"),
+            ])
+        trows.append([
+            rp.table_cell([" Waktu Proses"], align="left"),
+            rp.table_cell(f"{dur:.2f}s", align="center"),
+        ])
+        if chat_id is not None and not is_leave:
+            trows.append([
+                rp.table_cell([" ID Chat"], align="left"),
+                rp.table_cell(str(chat_id), align="center"),
+            ])
+        blocks = [
+            rp.heading([rp.marked(rp.bold(title))], size=2),
+            rp.table(trows, bordered=True, striped=True, compact=False),
+            rp.buttons(
+                rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER)
+            ),
+        ]
+        if await self.rich_send(event, blocks, prefix="call"):
+            return
+        lines = [f"{k}: {v}" for k, v in extra.items()]
+        await event.edit_text(
+            self.fmtmsg(title, "\n".join(lines), self.fmtsec(
+                datetime.datetime.now(datetime.UTC)))
+        )
+
     async def on_started(self) -> None:
         # Auto-rejoin semua chat yang tersimpan (mongo call_chats)
         col = self.client.db["call_chats"]
@@ -105,7 +147,9 @@ class Call(Module):
                 return
             else:
                 chat_id = chat.id
+                chat_obj = chat
 
+        chat_obj = None
         func, kwargs, text = None, {"chat_id": chat_id}, {"data": {"Chat ID": chat_id}}
         if action == "join":
             func = self.client.call.play
@@ -141,6 +185,7 @@ class Call(Module):
             func = self.client.call.leave_call
             text["head"] = "Left Call"
 
+        t0 = datetime.datetime.now(datetime.UTC)
         try:
             await func(**kwargs)
         except RPCError as e:
@@ -169,4 +214,10 @@ class Call(Module):
                     {"chat_id": chat_id}
                 )
 
-            await event.edit_text(self.fmtmsg(**text, foot=self.fmtsec(now)))
+            dur = (datetime.datetime.now(datetime.UTC) - t0).total_seconds()
+            uname = getattr(chat_obj, "username", None)
+            await self._rich_final(
+                event, text["head"], text["data"], dur,
+                chat_label=(f"@{uname}" if uname else str(chat_id)),
+                chat_id=chat_id,
+            )
