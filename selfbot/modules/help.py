@@ -260,6 +260,7 @@ class Help(Module):
 
     async def _photo_block(self):
         from pyrogram.types import InputMediaPhoto
+        from selfbot import rp
 
         return rp.photo_block(InputMediaPhoto(await self._header_photo()))
 
