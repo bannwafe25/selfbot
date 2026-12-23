@@ -195,6 +195,27 @@ class Call(Module):
 
         if self.call is None:
             self.call = PyTgCalls(self.client.app)
+
+            # 24/7: kalo stream silent abis (12 jam), langsung puter ulang
+            # buat chat yang masih terdaftar di call_chats.
+            from pytgcalls import types as pt
+
+            @self.call.on_update()
+            async def _keep_alive(_, update):
+                if not isinstance(update, pt.StreamEnded):
+                    return
+                try:
+                    col = self.client.db["call_chats"]
+                    doc = await col.find_one({"chat_id": update.chat_id})
+                    if not doc:
+                        return
+                    silent = await self._ensure_silent_file()
+                    await self.call.play(update.chat_id, MediaStream(silent))
+                    if doc.get("mute"):
+                        await self.call.mute_stream(update.chat_id)
+                except Exception as e:
+                    self.logger.warning(f"call keep-alive gagal: {e!r}")
+
             await self.call.start()
 
         return self.call
