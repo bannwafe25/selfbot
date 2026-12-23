@@ -248,7 +248,7 @@ class Help(Module):
             self._hdr_photo = doc["file_id"]
             return self._hdr_photo
         msg = await self.client.bot.send_photo(
-            self.client.home, HELP_HEADER_URL
+            self.client.bot.me.id, HELP_HEADER_URL
         )
         self._hdr_photo = msg.photo.file_id
         await col.update_one(
