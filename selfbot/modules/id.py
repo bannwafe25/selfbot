@@ -85,21 +85,10 @@ class Id(Module):
 
         from pyrogram.types.messages_and_media.rich_text import RichTextCode
 
-        trows = [[
-            rp.table_cell(rp.bold("Field"), is_header=True, align="left"),
-            rp.table_cell(rp.bold("Value"), is_header=True, align="left"),
-        ]]
-        for k, v in rows:
-            trows.append([
-                rp.table_cell(k, align="left"),
-                rp.table_cell(str(v), align="left"),
-            ])
-
         blocks = [
             rp.heading([rp.marked(rp.bold(heading))], size=2),
-            # Blok bash copyable — bisa langsung di-copy dari pesan
+            # Blok bash monospace copyable — tinggal sentuh buat copy
             rp.preformatted(RichTextCode(text=block_text), language="bash"),
-            rp.table(trows, bordered=True, striped=True),
             rp.buttons(
                 rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER),
                 align="center",
