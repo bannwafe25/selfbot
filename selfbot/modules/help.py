@@ -434,7 +434,7 @@ class Help(Module):
                         quote = await self._get_quote()
                         await self._navigate(
                             event,
-                            self._rich_blocks(quote),
+                            await self._rich_blocks(quote),
                             "help",
                         )
                         return
