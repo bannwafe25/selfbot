@@ -96,12 +96,12 @@ class Call(Module):
     @listener.handler(filters.regex(pattern) & ~listener.reply, 1)
     async def on_message_out(self, event: Message) -> None:
         await self._ensure_call()
-        self.logger.info(f"call: action={action} chat={chat_id} as={join_as}")
         await event.edit_text("<code>...</code>")
         now, (action, chat_id, join_as, mute, title) = (
             datetime.datetime.now(datetime.UTC),
             pattern.match(event.text).groups(),
         )
+        self.logger.info(f"call: action={action} chat={chat_id} as={join_as}")
         if not chat_id:
             chat_id = event.chat.id
         else:
@@ -120,7 +120,9 @@ class Call(Module):
                 chat_id = chat.id
                 chat_obj = chat
 
-        chat_obj = event.chat
+        if chat_obj is None:
+            chat_obj = event.chat
+        chat_obj = None
         func, kwargs, text = None, {"chat_id": chat_id}, {"data": {"Chat ID": chat_id}}
         if action == "join":
             func = self.client.call.play
