@@ -37,9 +37,6 @@ from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 
 pattern = re.compile(r"^help/?(mod|info|page|cat|catpage)?(?:/([\w\-]+))?$")
 
-HELP_HEADER_URL = "https://i.pinimg.com/736x/0d/f4/65/0df465d1e98239ecb6283400605fc813.jpg"
-
-
 class Help(Module):
     name = "Selfbot Help"
     cmds = "help(/{name})?"
@@ -234,39 +231,6 @@ class Help(Module):
         await self.answer(event, self.ikm(self.build()), header)
 
 
-    async def _header_photo(self):
-        """file_id foto header — upload sekali, cache mongo.
-
-        SetInlineBotResults/EditInlineBotMessage gak bisa upload media dari
-        URL; InputPhoto (file_id) yang sudah ada lolos di keduanya.
-        """
-        if getattr(self, "_hdr_photo", None):
-            return self._hdr_photo
-        col = self.client.db["rich_photos"]
-        doc = await col.find_one({"key": "help_header"})
-        if doc:
-            self._hdr_photo = doc["file_id"]
-            return self._hdr_photo
-        from pyrogram.types import InputMediaPhoto
-
-        msg = await self.client.bot.send_photo(
-            self.client.bot.me.id, HELP_HEADER_URL
-        )
-        self._hdr_photo = msg.photo.file_id
-        await col.update_one(
-            {"key": "help_header"},
-            {"$set": {"file_id": self._hdr_photo}},
-            upsert=True,
-        )
-        return self._hdr_photo
-
-    async def _photo_block(self):
-        from pyrogram.types import InputMediaPhoto
-
-        from selfbot import rp
-
-        return rp.photo_block(InputMediaPhoto(await self._header_photo()))
-
     async def _rich_blocks(
         self, quote: str, page: int = 0, category: str = ""
     ) -> list:
@@ -301,8 +265,6 @@ class Help(Module):
 
         me = self.client.app.me
         blocks = [
-            # Foto header (file_id cached — lolos inline & edit)
-            await self._photo_block(),
             rp.heading([rp.marked(rp.bold(f"Welcome, {me.first_name or me.id}"))],
                        size=2),
             rp.para(rp.italic(
@@ -355,7 +317,6 @@ class Help(Module):
             target, cname_real = [], category.title()
 
         blocks = [
-            await self._photo_block(),
             rp.heading([rp.marked(rp.bold(cname_real))], size=2),
             rp.para(rp.italic(f"{len(target)} modul — pilih untuk lihat detail")),
             rp.divider(),
@@ -542,7 +503,6 @@ class Help(Module):
                     mod = m
                     break
         blocks = [
-            await self._photo_block(),
             rp.heading(
                 [rp.marked(rp.bold(mod.name if mod else name.title()))], size=2
             ),
