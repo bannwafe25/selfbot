@@ -37,6 +37,8 @@ from selfbot.apis import FERDEV_ANIMEQUOTE, FERDEV_APIKEY
 
 pattern = re.compile(r"^help/?(mod|info|page|cat|catpage)?(?:/([\w\-]+))?$")
 
+HELP_HEADER_URL = "https://i.pinimg.com/736x/0d/f4/65/0df465d1e98239ecb6283400605fc813.jpg"
+
 
 class Help(Module):
     name = "Selfbot Help"
@@ -147,15 +149,15 @@ class Help(Module):
             if name in self.client.modules or any(
                 k.lower() == name for k in self.client.modules
             ):
-                rich_dispatch = self._mod_rich_blocks(name)
+                rich_dispatch = await self._mod_rich_blocks(name)
                 title = f"Bantuan: {name.title()}"
         elif len(parts) == 3 and parts[1] == "catpage":
-            rich_dispatch = self._blocks_category_index(
+            rich_dispatch = await self._blocks_category_index(
                 await self._get_quote(), int(parts[2])
             )
             title = "Bantuan: Kategori"
         elif len(parts) == 3 and parts[1] == "page":
-            rich_dispatch = self._rich_blocks(
+            rich_dispatch = await self._rich_blocks(
                 await self._get_quote(), int(parts[2])
             )
             title = "Menu Bantuan Selfbot"
@@ -231,15 +233,49 @@ class Help(Module):
         self.logger.info("help FALLBACK html dikirim")
         await self.answer(event, self.ikm(self.build()), header)
 
-    def _rich_blocks(
+
+    async def _header_photo(self):
+        """file_id foto header — upload sekali, cache mongo.
+
+        SetInlineBotResults/EditInlineBotMessage gak bisa upload media dari
+        URL; InputPhoto (file_id) yang sudah ada lolos di keduanya.
+        """
+        if getattr(self, "_hdr_photo", None):
+            return self._hdr_photo
+        col = self.client.db["rich_photos"]
+        doc = await col.find_one({"key": "help_header"})
+        if doc:
+            self._hdr_photo = doc["file_id"]
+            return self._hdr_photo
+        from pyrogram.types import InputMediaPhoto
+
+        msg = await self.client.bot.send_photo(
+            self.client.bot.me.id, HELP_HEADER_URL
+        )
+        self._hdr_photo = msg.photo.file_id
+        await col.update_one(
+            {"key": "help_header"},
+            {"$set": {"file_id": self._hdr_photo}},
+            upsert=True,
+        )
+        return self._hdr_photo
+
+    async def _photo_block(self):
+        from pyrogram.types import InputMediaPhoto
+
+        from selfbot import rp
+
+        return rp.photo_block(InputMediaPhoto(await self._header_photo()))
+
+    async def _rich_blocks(
         self, quote: str, page: int = 0, category: str = ""
     ) -> list:
         # Mode 2: daftar modul di satu kategori
         if category:
-            return self._blocks_by_category(quote, category)
+            return await self._blocks_by_category(quote, category)
 
         # Mode 1 (utama): DAFTAR KATEGORI — klik salah satu buat lihat modulnya
-        return self._blocks_category_index(quote, page)
+        return await self._blocks_category_index(quote, page)
 
     def _group_by_category(self) -> dict:
         """Kelompokkan modul: {nama_kategori: (icon, [modul, ...])}"""
@@ -251,7 +287,7 @@ class Help(Module):
             groups[cname][1].append(mod)
         return groups
 
-    def _blocks_category_index(self, quote: str, page: int = 0) -> list:
+    async def _blocks_category_index(self, quote: str, page: int = 0) -> list:
         """Halaman utama: tabel info + collapsible + grid tombol kategori (3 per baris)."""
         from selfbot import rp
 
@@ -264,30 +300,15 @@ class Help(Module):
         total_mods = sum(len(v[1]) for _, v in ordered)
 
         me = self.client.app.me
-        trows = [
-            [
-                rp.table_cell([rp.bold("Detail")], is_header=True, align="center"),
-                rp.table_cell([rp.bold("Informasi")], is_header=True, align="center"),
-            ],
-            [rp.table_cell([" Pengguna"], align="left"),
-             rp.table_cell(me.first_name or str(me.id), align="center")],
-            [rp.table_cell([" Paket"], align="left"),
-             rp.table_cell(rp.bold("Selfbot"), align="center")],
-            [rp.table_cell([" Prefix"], align="left"),
-             rp.table_cell("Tanpa prefix", align="center")],
-            [rp.table_cell([" Total Plugin"], align="left"),
-             rp.table_cell(str(total_mods), align="center")],
-            [rp.table_cell([" Kategori"], align="left"),
-             rp.table_cell(str(len(ordered)), align="center")],
-        ]
-
         blocks = [
-            rp.heading([rp.marked(rp.bold("Menu Bantuan Selfbot"))], size=2),
-            rp.table(trows, bordered=True, striped=True, compact=False),
-            rp.details(
-                [rp.marked(rp.bold("Silakan pilih kategori di bawah ini:"))],
-                rp.para(rp.italic(f"{len(ordered)} kategori · {total_mods} modul")),
-            ),
+            # Foto header (file_id cached — lolos inline & edit)
+            await self._photo_block(),
+            rp.heading([rp.marked(rp.bold(f"Welcome, {me.first_name or me.id}"))],
+                       size=2),
+            rp.para(rp.italic(
+                f"{total_mods} modul · {len(ordered)} kategori · tanpa prefix"
+            )),
+            rp.divider(),
         ]
 
         # Grid tombol kategori: 3 per baris — emoji custom di teks tombol
@@ -306,12 +327,13 @@ class Help(Module):
 
         blocks.append(
             rp.buttons(
-                rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
+                rp.btn("Info", callback_data=b"help/info", style=_BS.SUCCESS),
                 RichMessageButton(
                     text="Channel",
                     style=_BS.SUCCESS,
                     url="https://t.me/wass4pbruh",
                 ),
+                rp.btn("Tutup", callback_data=b"0", style=_BS.DANGER),
                 align="center",
             )
         )
@@ -319,7 +341,7 @@ class Help(Module):
             blocks.append(rp.para(rp.spoiler(re.sub(r"<[^>]+>", "", quote))))
         return blocks
 
-    def _blocks_by_category(self, quote: str, category: str) -> list:
+    async def _blocks_by_category(self, quote: str, category: str) -> list:
         """Halaman kategori: accordion modul di kategori itu + tombol kembali."""
         from selfbot import rp
 
@@ -333,32 +355,30 @@ class Help(Module):
             target, cname_real = [], category.title()
 
         blocks = [
+            await self._photo_block(),
             rp.heading([rp.marked(rp.bold(cname_real))], size=2),
-            rp.para(rp.italic(f"{len(target)} modul di kategori ini")),
+            rp.para(rp.italic(f"{len(target)} modul — pilih untuk lihat detail")),
+            rp.divider(),
         ]
 
+        # Tombol per modul (2 per baris) — klik langsung buka detail
+        from pyrogram.enums import ButtonStyle as _BS2
+
+        mod_btns = []
         for mod in sorted(target, key=lambda x: str(x.name)):
-            name = mod.name or "?"
-            if len(name) > 40:
-                name = name[:39] + "…"
-            # Perintah sebagai blok kode — bisa langsung di-copy (tombol copy Telegram)
-            inner = []
-            cmds_raw = (getattr(mod, "cmds", "") or "").strip()
-            if cmds_raw:
-                inner.append(rp.preformatted(RichTextCode(text=cmds_raw), language="bash"))
-            desc = getattr(mod, "desc", None)
-            if isinstance(desc, dict) and desc:
-                trows = [[
-                    rp.table_cell(rp.bold("Param"), is_header=True, align="left"),
-                    rp.table_cell(rp.bold("Keterangan"), is_header=True, align="left"),
-                ]]
-                for k, v in desc.items():
-                    trows.append([rp.table_cell(str(k), align="left"), rp.table_cell(str(v), align="left")])
-                inner.append(rp.table(trows, bordered=True))
-            elif desc:
-                inner.append(rp.para(str(desc)))
-            summary = rp.marked(rp.bold(name))
-            blocks.append(rp.details(summary, *inner))
+            label = str(mod.name or "?")
+            if len(label) > 22:
+                label = label[:21] + "…"
+            key = str(mod.__class__.__name__).lower()
+            mod_btns.append(
+                rp.btn(label, callback_data=f"help/mod/{key}".encode(),
+                       style=_BS2.DEFAULT)
+            )
+        for i in range(0, len(mod_btns), 2):
+            row = mod_btns[i : i + 2]
+            if len(row) == 1:
+                row.append(rp.btn(" ", callback_data=b"0", style=_BS2.DEFAULT))
+            blocks.append(rp.buttons(*row, align="stretch"))
 
         blocks.append(rp.divider())
         blocks.append(
@@ -380,7 +400,7 @@ class Help(Module):
         self, event: InlineQuery, quote: str, category: str = "", blocks=None, title=None
     ) -> None:
         bot = self.client.bot
-        blocks = blocks if blocks is not None else self._rich_blocks(quote, category=category)
+        blocks = blocks if blocks is not None else await self._rich_blocks(quote, category=category)
         if title is None:
             title = (
                 "Menu Bantuan Selfbot"
@@ -436,14 +456,14 @@ class Help(Module):
                 if act == "mod":
                     # Detail modul polos: tanpa tombol apa pun
                     await self._navigate(
-                        event, self._mod_rich_blocks(val), f"help/mod/{val}"
+                        event, await self._mod_rich_blocks(val), f"help/mod/{val}"
                     )
                     return
                 if act == "catpage":
                     quote = await self._get_quote()
                     await self._navigate(
                         event,
-                        self._blocks_category_index(quote, int(val)),
+                        await self._blocks_category_index(quote, int(val)),
                         f"help/catpage/{int(val)}",
                     )
                     return
@@ -461,14 +481,14 @@ class Help(Module):
                     quote = await self._get_quote()
                     await self._navigate(
                         event,
-                        self._rich_blocks(quote, category=val),
+                        await self._rich_blocks(quote, category=val),
                         f"help/cat/{val}",
                     )
                     return
                 page = int(val)
                 quote = await self._get_quote()
                 await self._navigate(
-                    event, self._rich_blocks(quote, page), f"help/page/{page}"
+                    event, await self._rich_blocks(quote, page), f"help/page/{page}"
                 )
                 return
             except Exception as e:
@@ -512,7 +532,9 @@ class Help(Module):
             event, header, reply_markup=self.ikm(self.build(int(val)))
         )
 
-    def _mod_rich_blocks(self, name: str) -> list:
+    async def _mod_rich_blocks(self, name: str) -> list:
+        from selfbot import rp
+
         mod = self.client.modules.get(name)
         if mod is None:
             for key, m in self.client.modules.items():
@@ -520,33 +542,51 @@ class Help(Module):
                     mod = m
                     break
         blocks = [
-            InputRichBlockParagraph(
-                text=RichTextBold(mod.name if mod else name.title())
+            await self._photo_block(),
+            rp.heading(
+                [rp.marked(rp.bold(mod.name if mod else name.title()))], size=2
             ),
         ]
         if mod:
-            blocks.append(
-                InputRichBlockPreformatted(
-                    text=RichTextCode(text=str(mod.cmds)), language="bash"
-                )
-            )
-            desc = mod.desc
-            if isinstance(desc, dict):
-                rows = [
-                    [
-                        RichBlockTableCell(text=RichTextCode(text=RichTextBold(str(k)))),
-                        RichBlockTableCell(text=RichTextCode(text=str(v))),
-                    ]
-                    for k, v in desc.items()
-                ]
-                if rows:
-                    blocks.append(
-                        InputRichBlockTable(
-                            rows, is_bordered=True, is_striped=True, is_compact=False
-                        )
-                    )
+            desc = getattr(mod, "desc", None)
+            if isinstance(desc, dict) and desc:
+                blocks.append(rp.para(
+                    rp.italic(str(desc.get("desc", desc.get("Deskripsi", ""))))
+                ) if (desc.get("desc") or desc.get("Deskripsi")) else rp.divider())
             elif desc:
-                blocks.append(InputRichBlockParagraph(text=str(desc)))
+                blocks.append(rp.para(str(desc)))
+            cmds_raw = (getattr(mod, "cmds", "") or "").strip()
+            if cmds_raw:
+                blocks.append(rp.preformatted(
+                    RichTextCode(text=cmds_raw), language="bash"
+                ))
+            if isinstance(desc, dict) and len(desc) > 1:
+                trows = [[
+                    rp.table_cell(rp.bold("Param"), is_header=True, align="left"),
+                    rp.table_cell(rp.bold("Keterangan"), is_header=True, align="left"),
+                ]]
+                for k, v in desc.items():
+                    if k in ("desc", "Deskripsi", "e.g."):
+                        continue
+                    trows.append([
+                        rp.table_cell(str(k), align="left"),
+                        rp.table_cell(str(v), align="left"),
+                    ])
+                if len(trows) > 1:
+                    blocks.append(rp.table(trows, bordered=True, striped=True))
+            if isinstance(desc, dict) and desc.get("e.g."):
+                blocks.append(rp.para([
+                    rp.bold("Contoh: "),
+                    RichTextCode(text=str(desc["e.g."])),
+                ]))
+        blocks.append(
+            rp.buttons(
+                rp.btn("Kembali", callback_data=b"help/cat/back",
+                       style=rp.Style.SUCCESS),
+                rp.btn("Tutup", callback_data=b"0", style=rp.Style.DANGER),
+                align="center",
+            )
+        )
         return blocks
 
     async def _navigate(self, event: CallbackQuery, blocks, query: str) -> None:
