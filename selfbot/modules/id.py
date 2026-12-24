@@ -1,3 +1,4 @@
+import contextlib
 import datetime
 import re
 
@@ -20,7 +21,12 @@ class Id(Module):
     }
 
     async def on_message_out(self, event: Message) -> None:
-        await event.edit_text("<code>...</code>")
+        # Guard ganda: regex filter pyrogram pakai finditer — pastikan
+        # beneran diawali "id" sebelum proses, jangan ikut teks lain.
+        if not pattern.match(event.text or ""):
+            return
+        with contextlib.suppress(Exception):
+            await event.edit_text("<code>...</code>")
         now = datetime.datetime.now(datetime.UTC)
 
         target = None
@@ -51,12 +57,13 @@ class Id(Module):
         try:
             chat = await event._client.get_chat(target) if target else event.chat
         except RPCError as e:
-            await event.edit_text(
-                self.fmtmsg(
-                    e.__class__.__name__, e.MESSAGE.format(value=e.value),
-                    self.fmtsec(now),
+            with contextlib.suppress(Exception):
+                await event.edit_text(
+                    self.fmtmsg(
+                        e.__class__.__name__, e.MESSAGE.format(value=e.value),
+                        self.fmtsec(now),
+                    )
                 )
-            )
             return
 
         rows = [
@@ -97,10 +104,11 @@ class Id(Module):
         if await self.rich_send(event, blocks, prefix="id"):
             return
         # Fallback HTML kalau rich gagal
-        await event.edit_text(
-            self.fmtmsg(
-                heading,
-                "\n".join(f"{k}: {v}" for k, v in rows),
-                self.fmtsec(now),
+        with contextlib.suppress(Exception):
+            await event.edit_text(
+                self.fmtmsg(
+                    heading,
+                    "\n".join(f"{k}: {v}" for k, v in rows),
+                    self.fmtsec(now),
+                )
             )
-        )
