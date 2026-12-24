@@ -266,7 +266,7 @@ class Help(Module):
 
         me = self.client.app.me
         blocks = [
-            rp.heading([rp.marked(rp.bold(f"Welcome, {me.first_name or me.id}"))],
+            rp.heading([rp.marked(rp.bold("Selfbot"))],
                        size=2),
             rp.para(rp.italic(
                 f"{total_mods} modul · {len(ordered)} kategori · tanpa prefix"
