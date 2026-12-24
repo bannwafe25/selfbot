@@ -146,8 +146,15 @@ class Call(Module):
             # kurigram gak punya create_video_chat — raw phone.CreateGroupCall
             async def _start_vc(chat_id, _title=None):
                 from pyrogram.raw import functions as rawfn
+                from pyrogram.raw import types as rawty
                 from random import randint
-                peer = await event._client.resolve_peer(chat_id)
+                # resolve_peer bisa salah tebak jadi peer user ->
+                # PhoneNotOccupied. Susun InputPeerChannel manual dari
+                # chat yang sudah di-resolve di atas.
+                peer = rawty.InputPeerChannel(
+                    channel_id=get_channel_id(chat_obj.id),
+                    access_hash=getattr(chat_obj, "access_hash", 0),
+                )
                 await event._client.invoke(rawfn.phone.CreateGroupCall(
                     peer=peer, random_id=randint(0, 2**31 - 1),
                     title=_title,
@@ -161,7 +168,10 @@ class Call(Module):
             async def _end_vc(chat_id):
                 from pyrogram.raw import functions as rawfn
                 from pyrogram.raw import types as rawty
-                peer = await event._client.resolve_peer(chat_id)
+                peer = rawty.InputPeerChannel(
+                    channel_id=get_channel_id(chat_obj.id),
+                    access_hash=getattr(chat_obj, "access_hash", 0),
+                )
                 full = await event._client.invoke(
                     rawfn.channels.GetFullChannel(channel=peer)
                 )
