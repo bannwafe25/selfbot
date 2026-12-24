@@ -102,8 +102,10 @@ class Call(Module):
             pattern.match(event.text).groups(),
         )
         self.logger.info(f"call: action={action} chat={chat_id} as={join_as}")
+        chat_obj = None
         if not chat_id:
             chat_id = event.chat.id
+            chat_obj = event.chat
         else:
             try:
                 chat = await event._client.get_chat(chat_id, False)
@@ -120,9 +122,6 @@ class Call(Module):
                 chat_id = chat.id
                 chat_obj = chat
 
-        if chat_obj is None:
-            chat_obj = event.chat
-        chat_obj = None
         func, kwargs, text = None, {"chat_id": chat_id}, {"data": {"Chat ID": chat_id}}
         if action == "join":
             func = self.client.call.play
