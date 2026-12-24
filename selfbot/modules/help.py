@@ -336,10 +336,7 @@ class Help(Module):
                        style=_BS2.DEFAULT)
             )
         for i in range(0, len(mod_btns), 2):
-            row = mod_btns[i : i + 2]
-            if len(row) == 1:
-                row.append(rp.btn(" ", callback_data=b"0", style=_BS2.DEFAULT))
-            blocks.append(rp.buttons(*row, align="stretch"))
+            blocks.append(rp.buttons(*mod_btns[i : i + 2], align="stretch"))
 
         blocks.append(rp.divider())
         blocks.append(
