@@ -143,13 +143,37 @@ class Call(Module):
 
             text["data"]["Mute"] = bool(mute)
         elif action == "start":
-            func = event._client.create_video_chat
+            # kurigram gak punya create_video_chat — raw phone.CreateGroupCall
+            async def _start_vc(chat_id, _title=None):
+                from pyrogram.raw import functions as rawfn
+                from random import randint
+                peer = await event._client.resolve_peer(chat_id)
+                await event._client.invoke(rawfn.phone.CreateGroupCall(
+                    peer=peer, random_id=randint(0, 2**62),
+                    title=_title,
+                ))
+            func = _start_vc
             text["head"] = "Started Call"
             if title:
-                kwargs["title"] = title
+                kwargs["_title"] = title
                 text["data"]["Title"] = title
         elif action == "end":
-            func = event._client.discard_group_call
+            async def _end_vc(chat_id):
+                from pyrogram.raw import functions as rawfn
+                from pyrogram.raw import types as rawty
+                peer = await event._client.resolve_peer(chat_id)
+                full = await event._client.invoke(
+                    rawfn.channels.GetFullChannel(channel=peer)
+                )
+                call = full.full_chat.call
+                if call is None:
+                    raise ValueError("Tidak ada VC aktif di chat ini")
+                await event._client.invoke(rawfn.phone.DiscardGroupCall(
+                    call=rawty.InputGroupCall(
+                        id=call.id, access_hash=call.access_hash
+                    )
+                ))
+            func = _end_vc
             text["head"] = "Ended Call"
         else:  # leave
             func = self.client.call.leave_call
