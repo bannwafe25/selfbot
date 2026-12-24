@@ -290,7 +290,6 @@ class Help(Module):
 
         blocks.append(
             rp.buttons(
-                rp.btn("Info", callback_data=b"help/info", style=_BS.SUCCESS),
                 RichMessageButton(
                     text="Channel",
                     style=_BS.SUCCESS,
