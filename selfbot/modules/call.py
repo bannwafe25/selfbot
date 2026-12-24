@@ -149,7 +149,7 @@ class Call(Module):
                 from random import randint
                 peer = await event._client.resolve_peer(chat_id)
                 await event._client.invoke(rawfn.phone.CreateGroupCall(
-                    peer=peer, random_id=randint(0, 2**62),
+                    peer=peer, random_id=randint(0, 2**31 - 1),
                     title=_title,
                 ))
             func = _start_vc
