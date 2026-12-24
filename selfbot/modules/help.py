@@ -73,6 +73,7 @@ class Help(Module):
         "aniquotes": ("", "Anime"),
         # Info & sistem
         "alive": ("", "Info"),
+        "id": ("", "Info"),
         "info": ("", "Info"),
         "ping": ("", "Info"),
         "sysinfo": ("", "Info"),
