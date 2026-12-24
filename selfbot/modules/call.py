@@ -153,7 +153,7 @@ class Call(Module):
                 # chat yang sudah di-resolve di atas.
                 peer = rawty.InputPeerChannel(
                     channel_id=get_channel_id(chat_obj.id),
-                    access_hash=getattr(chat_obj, "access_hash", 0),
+                    access_hash=chat_obj.access_hash,
                 )
                 await event._client.invoke(rawfn.phone.CreateGroupCall(
                     peer=peer, random_id=randint(0, 2**31 - 1),
@@ -170,7 +170,7 @@ class Call(Module):
                 from pyrogram.raw import types as rawty
                 peer = rawty.InputPeerChannel(
                     channel_id=get_channel_id(chat_obj.id),
-                    access_hash=getattr(chat_obj, "access_hash", 0),
+                    access_hash=chat_obj.access_hash,
                 )
                 full = await event._client.invoke(
                     rawfn.channels.GetFullChannel(channel=peer)
