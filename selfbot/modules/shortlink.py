@@ -116,11 +116,11 @@ class Shortlink(Module):
         await self.respond(event, "<code>Resolving...</code>")
 
         try:
-            result, htype, hname = await asyncio.wait_for(self._resolve(url), 75)
+            result, htype, hname = await asyncio.wait_for(self._resolve(url), 140)
         except asyncio.TimeoutError:
             with contextlib.suppress(Exception):
                 await event.edit_text(
-                    self.fmtmsg("Timeout", "Resolver gak selesai dalam 75 detik.")
+                    self.fmtmsg("Timeout", "Resolver gak selesai dalam 140 detik (move2link butuh ~45 detik).")
                 )
             return
         except Exception as e:
