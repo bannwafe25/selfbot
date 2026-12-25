@@ -5,9 +5,10 @@ import re
 
 from pyrogram import enums, filters
 from pyrogram.errors import RPCError
-from pyrogram.types import Message
+from pyrogram.types import CallbackQuery, Message
 
 from selfbot import listener
+from selfbot import rp
 from selfbot.module import Module
 
 pattern = re.compile(r"^(asupan|cewek|cowok|pap|ppcp)$")
@@ -51,6 +52,58 @@ class Asupan(Module):
         self._cache[cmd] = ids
         return ids
 
+    @listener.handler(filters.regex(re.compile(r"^asupan/next/(asupan|cewek|cowok|pap|ppcp)$")), 4)
+    async def on_inline_callback(self, event: CallbackQuery) -> None:
+        """Tombol Lagi — rebuild kartu dengan media baru, edit inline."""
+        (cmd,) = event.matches[0].groups()
+        await event.answer("Loading...")
+        try:
+            ids = await self._collect(cmd)
+            if not ids:
+                await event.answer("Sumber kosong.", show_alert=True)
+                return
+
+            from pyrogram.enums import ButtonStyle
+            from pyrogram.raw import functions as rawfn
+            from pyrogram.types import (
+                InputMediaPhoto, InputMediaVideo,
+            )
+            from pyrogram.utils import unpack_inline_message_id
+
+            media = random.choice(ids)
+            blocks = []
+            if cmd == "asupan":
+                blocks.append(rp.video_block(InputMediaVideo(media)))
+            else:
+                blocks.append(rp.photo_block(InputMediaPhoto(media)))
+            if cmd == "ppcp":
+                pair = random.sample(ids, 2)
+                blocks = [
+                    rp.photo_block(InputMediaPhoto(pair[0])),
+                    rp.photo_block(InputMediaPhoto(pair[1])),
+                ]
+            blocks += [
+                rp.heading([rp.marked(rp.bold(self.name))], size=2),
+                rp.para(rp.italic(self.desc.get(cmd, ""))),
+                rp.buttons(
+                    rp.btn("Lagi", callback_data=f"asupan/next/{cmd}".encode(),
+                           style=ButtonStyle.SUCCESS),
+                    rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER),
+                    align="center",
+                ),
+            ]
+            raw = await rp.message(*blocks).write(
+                client=self.client.bot, chat_id=self.client.bot.me.id
+            )
+            await self.client.bot.invoke(
+                rawfn.messages.EditInlineBotMessage(
+                    id=unpack_inline_message_id(event.inline_message_id),
+                    rich_message=raw,
+                )
+            )
+        except Exception as e:
+            self.logger.warning(f"asupan lagu callback: {e!r}")
+
     @listener.handler(filters.regex(pattern) & ~listener.reply, 1)
     async def on_message_out(self, event: Message) -> None:
         await event.edit_text("<code>...</code>")
@@ -73,12 +126,48 @@ class Asupan(Module):
             )
             return
 
-        kwargs = {"reply_to_message_id": event.id}
+        # ── Rich card: media + heading + tombol (pola animepic) ──
+        try:
+            from selfbot import rp
+            from pyrogram.enums import ButtonStyle
+            from pyrogram.types import (
+                InputMediaPhoto, InputMediaVideo,
+            )
+
+            media = random.choice(ids)
+            if cmd == "ppcp":
+                pair = random.sample(ids, 2)
+                media = pair[0]
+                second = rp.photo_block(InputMediaPhoto(pair[1]))
+            is_video = cmd == "asupan"
+            if is_video:
+                mblock = rp.video_block(InputMediaVideo(media))
+            else:
+                mblock = rp.photo_block(InputMediaPhoto(media))
+            blocks = [
+                mblock,
+                rp.heading([rp.marked(rp.bold(self.name))], size=2),
+                rp.para(rp.italic(self.desc.get(cmd, ""))),
+            ]
+            if cmd == "ppcp":
+                blocks.insert(1, second)
+            blocks.append(rp.buttons(
+                rp.btn("Lagi", callback_data=f"asupan/next/{cmd}".encode(),
+                       style=ButtonStyle.SUCCESS),
+                rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER),
+                align="center",
+            ))
+            if await self.rich_send(event, blocks, prefix="asupan"):
+                return
+        except Exception as e:
+            self.logger.warning(f"asupan rich: {e!r}")
+
+        # ── Fallback: kirim media polos ──
         with contextlib.suppress(Exception):
             await event.delete()
+        kwargs = {"reply_to_message_id": event.id}
         try:
             if cmd == "ppcp":
-                # Ambil 2 foto acak jadi couple
                 pair = random.sample(ids, 2)
                 await self.client.app.send_media_group(
                     event.chat.id,
