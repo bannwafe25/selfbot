@@ -11,6 +11,7 @@ from selfbot.module import Module
 
 # ULANGAN? tidak — ini modul baru: bypass shortlink (sumber: KaramelliS/shortlink-bypass, MIT)
 from selfbot.vendor.shortlink.bypass import bypass, get_handler
+from selfbot.vendor.shortlink import move2link
 
 pattern = re.compile(r"^(?:bypass|unshort|sl)(?:\s+([\s\S]+))?$", re.IGNORECASE)
 
@@ -29,6 +30,16 @@ class Shortlink(Module):
     async def _resolve(self, url: str):
         """Jalanin resolver di thread (bypass() itu blocking: curl subprocess)."""
         loop = asyncio.get_running_loop()
+
+        # move2link: Cloudflare challenge + 3 halaman tunggu -> pakai API siendu
+        if move2link.is_supported(url):
+            try:
+                got = await loop.run_in_executor(None, move2link.resolve, url)
+                if got:
+                    return got, "move2link", "siendu"
+            except Exception as e:
+                self.logger.warning(f"shortlink move2link: {e!r}")
+
         handler_fn, htype = get_handler(url)
         result = await loop.run_in_executor(None, bypass, url)
         return result, htype, getattr(handler_fn, "__name__", None)
@@ -126,7 +137,7 @@ class Shortlink(Module):
                     self.fmtmsg(
                         "Gak kebuka",
                         {"Domain": url, "Metode": htype},
-                        "Shortener ini gak didukung / butuh browser.",
+                        "Shortener ini gak didukung / dilindungi Cloudflare.",
                     )
                 )
             return
