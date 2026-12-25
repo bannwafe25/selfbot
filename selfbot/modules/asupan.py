@@ -37,6 +37,7 @@ class Asupan(Module):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self._cache: dict[str, list] = {}
+        self._meta: dict[str, dict] = {}
 
     async def _collect(self, cmd: str, limit: int = 300) -> list:
         """file_id media dari channel sumber; di-cache biar gak search ulang."""
@@ -46,7 +47,13 @@ class Asupan(Module):
         ids = []
         async for m in self.client.app.search_messages(src, filter=flt, limit=limit):
             if m.video or m.animation:
-                ids.append(m.video.file_id if m.video else m.animation.file_id)
+                fid = m.video.file_id if m.video else m.animation.file_id
+                ids.append(fid)
+                self._meta[fid] = {
+                    "width": m.video.width or 0,
+                    "height": m.video.height or 0,
+                    "duration": m.video.duration or 0,
+                }
             elif m.photo:
                 ids.append(m.photo.file_id)
         self._cache[cmd] = ids
@@ -70,18 +77,29 @@ class Asupan(Module):
             )
             from pyrogram.utils import unpack_inline_message_id
 
+            import os
+            import tempfile
+
             media = random.choice(ids)
             blocks = []
-            if cmd == "asupan":
-                blocks.append(rp.video_block(InputMediaVideo(media)))
-            else:
-                blocks.append(rp.photo_block(InputMediaPhoto(media)))
-            if cmd == "ppcp":
-                pair = random.sample(ids, 2)
-                blocks = [
-                    rp.photo_block(InputMediaPhoto(pair[0])),
-                    rp.photo_block(InputMediaPhoto(pair[1])),
-                ]
+            with tempfile.TemporaryDirectory(dir="selfbot") as td:
+                path = await self.client.app.download_media(media, file_name=td + "/")
+                if not path or not os.path.exists(path):
+                    raise RuntimeError("download gagal")
+                if cmd == "asupan":
+                    v = self._meta.get(media, {})
+                    blocks.append(rp.video_block(InputMediaVideo(
+                        path, width=v.get("width", 0), height=v.get("height", 0),
+                        duration=v.get("duration", 0), supports_streaming=True,
+                    )))
+                else:
+                    blocks.append(rp.photo_block(InputMediaPhoto(path)))
+                if cmd == "ppcp":
+                    p2 = await self.client.app.download_media(
+                        random.choice([i for i in ids if i != media]),
+                        file_name=td + "/",
+                    )
+                    blocks.insert(0, rp.photo_block(InputMediaPhoto(p2)))
             blocks += [
                 rp.heading([rp.marked(rp.bold(self.name))], size=2),
                 rp.para(rp.italic(self.desc.get(cmd, ""))),
@@ -126,39 +144,52 @@ class Asupan(Module):
             )
             return
 
-        # ── Rich card: media + heading + tombol (pola animepic) ──
+        # ── Rich card: download file ke temp dulu (file_id akun gak
+        # bisa dipakai bot di inline — RICH_MESSAGE_*_INVALID), pola resaver
         try:
+            import os
+            import tempfile
+
             from selfbot import rp
             from pyrogram.enums import ButtonStyle
             from pyrogram.types import (
                 InputMediaPhoto, InputMediaVideo,
             )
 
+            def _block(path):
+                if cmd == "asupan":
+                    v = self._meta.get(path, {})
+                    return rp.video_block(InputMediaVideo(
+                        path, width=v.get("width", 0), height=v.get("height", 0),
+                        duration=v.get("duration", 0), supports_streaming=True,
+                    ))
+                return rp.photo_block(InputMediaPhoto(path))
+
             media = random.choice(ids)
-            if cmd == "ppcp":
-                pair = random.sample(ids, 2)
-                media = pair[0]
-                second = rp.photo_block(InputMediaPhoto(pair[1]))
-            is_video = cmd == "asupan"
-            if is_video:
-                mblock = rp.video_block(InputMediaVideo(media))
-            else:
-                mblock = rp.photo_block(InputMediaPhoto(media))
-            blocks = [
-                mblock,
-                rp.heading([rp.marked(rp.bold(self.name))], size=2),
-                rp.para(rp.italic(self.desc.get(cmd, ""))),
-            ]
-            if cmd == "ppcp":
-                blocks.insert(1, second)
-            blocks.append(rp.buttons(
-                rp.btn("Lagi", callback_data=f"asupan/next/{cmd}".encode(),
-                       style=ButtonStyle.SUCCESS),
-                rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER),
-                align="center",
-            ))
-            if await self.rich_send(event, blocks, prefix="asupan"):
-                return
+            blocks = []
+            with tempfile.TemporaryDirectory(dir="selfbot") as td:
+                path = await self.client.app.download_media(media, file_name=td + "/")
+                if not path or not os.path.exists(path):
+                    raise RuntimeError("download gagal")
+                blocks.append(_block(path))
+                if cmd == "ppcp":
+                    p2 = await self.client.app.download_media(
+                        random.choice([i for i in ids if i != media]),
+                        file_name=td + "/",
+                    )
+                    blocks.insert(0, rp.photo_block(InputMediaPhoto(p2)))
+                blocks += [
+                    rp.heading([rp.marked(rp.bold(self.name))], size=2),
+                    rp.para(rp.italic(self.desc.get(cmd, ""))),
+                    rp.buttons(
+                        rp.btn("Lagi", callback_data=f"asupan/next/{cmd}".encode(),
+                               style=ButtonStyle.SUCCESS),
+                        rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER),
+                        align="center",
+                    ),
+                ]
+                if await self.rich_send(event, blocks, prefix="asupan"):
+                    return
         except Exception as e:
             self.logger.warning(f"asupan rich: {e!r}")
 
