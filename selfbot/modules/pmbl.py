@@ -9,7 +9,6 @@ from pyrogram.raw import functions as rawfn
 from pyrogram.types import InlineQuery, Message
 
 from selfbot.listener import handler
-from selfbot.emo_prem import ce
 from selfbot.module import Module
 
 # Deteksi awal command; isi argumen di-parse manual (biar gampang dibaca).

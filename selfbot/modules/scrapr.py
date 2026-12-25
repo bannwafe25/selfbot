@@ -106,7 +106,6 @@ class Scrapr(Module):
             from pyrogram.types import InputMediaVideo, InputMediaPhoto
 
             bot = self.client.bot
-            from selfbot.emo_prem import ce
 
             info = [rp.marked(rp.bold("Download Selesai")), "\n",
                 title.strip()[:200], "\n",

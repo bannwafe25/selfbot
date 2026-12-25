@@ -8,7 +8,6 @@ import sys
 import pyrogram
 from pyrogram import filters
 from pyrogram import types
-from selfbot.emo_prem import ce
 from pyrogram.raw import functions as rawfn
 from pyrogram.raw.types import (
     InputBotInlineMessageRichMessage,
@@ -17,15 +16,10 @@ from pyrogram.raw.types import (
 from pyrogram.types import (
     CallbackQuery,
     InlineQuery,
-    InputRichBlockParagraph,
-    InputRichBlockPreformatted,
-    InputRichBlockTable,
     InputRichBlockButtons,
     RichMessageButton,
     InputRichMessage,
     Message,
-    RichBlockTableCell,
-    RichTextBold,
 )
 from pyrogram.types.messages_and_media.rich_text import RichTextCode
 
@@ -53,19 +47,16 @@ class Help(Module):
         "delete": ("", "Admin"),
         "pmbl": ("", "Admin"),
         "ttlguard": ("", "Admin"),
-        "broadcast": ("", "Chat"),
         "notes": ("", "Chat"),
         "quotly": ("", "Chat"),
         # Media & unduhan
         "toss": ("", "Unduhan"),
         "scrapr": ("", "Unduhan"),
         "ytmp3": ("", "Unduhan"),
-        "resaver": ("", "Unduhan"),
         "restrictedsaver": ("", "Unduhan"),
         "upload": ("", "Unduhan"),
         "sticker": ("", "Kreatif"),
         "brat": ("", "Kreatif"),
-        "ppcouple": ("", "Kreatif"),
         "screenshot": ("", "Kreatif"),
         # Anime & hiburan
         "animepic": ("", "Anime"),
@@ -75,11 +66,9 @@ class Help(Module):
         # Info & sistem
         "alive": ("", "Info"),
         "id": ("", "Info"),
-        "info": ("", "Info"),
         "ping": ("", "Info"),
         "sysinfo": ("", "Info"),
         "speedtest": ("", "Info"),
-        "pinsearch": ("", "Riset & Pencarian"),
         "genai": ("", "Chat"),
         # Sistem / dev
         "debug": ("", "Sistem"),
@@ -92,11 +81,6 @@ class Help(Module):
         "tts": ("", "Help"),
         "help": ("", "Help"),
     }
-
-    @staticmethod
-    def _ce(key: str, fallback: str):
-        """Emoji biasa — custom emoji premium sudah dibuang."""
-        return fallback
 
     def _cat(cls, key: str) -> tuple:
         """Balikin (emoji_kategori, nama_kategori) buat modul."""
@@ -258,8 +242,6 @@ class Help(Module):
         from selfbot import rp
 
         from pyrogram.enums import ButtonStyle as _BS
-
-        from selfbot.emo_prem import ce
 
         groups = self._group_by_category()
         ordered = sorted(groups.items(), key=lambda kv: kv[0].lower())
@@ -607,7 +589,6 @@ class Help(Module):
     def build(self, page: int = 0) -> list:
         idx = max(0, min(page, len(self.ikbs) - 1))
         ikb = self.ikbs[idx][:]
-        ikb.append([("ℹInfo", "data", b"help/info")])
         nav = []
         if idx > 0:
             nav.append((f"« ({idx})", "data", f"help/page/{idx - 1}".encode(), "G"))
