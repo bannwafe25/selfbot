@@ -28,8 +28,47 @@ async def _cb(flt, event):
     return bool(re.match(r"^music:(skip|stop|close|playnow:[0-9a-f]{8})$", data))
 
 
+def _ytsp_search(query):
+    """YouTube search via yt-search-python (Innertube, tanpa API key) → dict track, atau None."""
+    from youtubesearchpython import VideosSearch
+
+    res = VideosSearch(query, limit=1).result().get("result") or []
+    if not res:
+        return None
+    v = res[0]
+    vid = v.get("id")
+    if not vid:
+        return None
+    dur = str(v.get("duration") or "")
+    dur_sec = 0
+    m = re.match(r"(?:(\d+):)?(\d+):(\d+)", dur)
+    if m:
+        parts = [int(x) for x in m.groups() if x is not None]
+        dur_sec = sum(p * 60**i for i, p in enumerate(reversed(parts)))
+    chan = v.get("channel")
+    author = (chan.get("name") if isinstance(chan, dict) else chan) or "-"
+    thumbs = v.get("thumbnails") or []
+    thumb = (thumbs[-1].get("url") if thumbs and isinstance(thumbs[-1], dict) else "") or \
+        f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+    return {
+        "vidid": vid,
+        "title": v.get("title") or "?",
+        "author": author,
+        "duration_min": dur or "-",
+        "duration_sec": dur_sec,
+        "thumb": thumb,
+    }
+
+
 def _search(query):
-    """YouTube search via ytscrape → fallback yt-dlp (flat). Dict track ala YouTube.track."""
+    """YouTube search via yt-search-python (0.5s) → fallback ytscrape → fallback yt-dlp (flat)."""
+    try:
+        hit = _ytsp_search(query)
+        if hit:
+            return hit
+    except Exception:
+        pass
+
     dur_sec = 0
     try:
         from ytscrape import YouTube
