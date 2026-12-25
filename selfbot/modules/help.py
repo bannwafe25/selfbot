@@ -52,6 +52,7 @@ class Help(Module):
         # Media & unduhan
         "toss": ("", "Unduhan"),
         "scrapr": ("", "Unduhan"),
+        "shortlink": ("", "Unduhan"),
         "ytmp3": ("", "Unduhan"),
         "restrictedsaver": ("", "Unduhan"),
         "upload": ("", "Unduhan"),
