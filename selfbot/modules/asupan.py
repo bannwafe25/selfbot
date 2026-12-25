@@ -100,25 +100,26 @@ class Asupan(Module):
                         file_name=td + "/",
                     )
                     blocks.insert(0, rp.photo_block(InputMediaPhoto(p2)))
-            blocks += [
-                rp.heading([rp.marked(rp.bold(self.name))], size=2),
-                rp.para(rp.italic(self.desc.get(cmd, ""))),
-                rp.buttons(
-                    rp.btn("Lagi", callback_data=f"asupan/next/{cmd}".encode(),
-                           style=ButtonStyle.SUCCESS),
-                    rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER),
-                    align="center",
-                ),
-            ]
-            raw = await rp.message(*blocks).write(
-                client=self.client.bot, chat_id=self.client.bot.me.id
-            )
-            await self.client.bot.invoke(
-                rawfn.messages.EditInlineBotMessage(
-                    id=unpack_inline_message_id(event.inline_message_id),
-                    rich_message=raw,
+                blocks += [
+                    rp.heading([rp.marked(rp.bold(self.name))], size=2),
+                    rp.para(rp.italic(self.desc.get(cmd, ""))),
+                    rp.buttons(
+                        rp.btn("Lagi", callback_data=f"asupan/next/{cmd}".encode(),
+                               style=ButtonStyle.SUCCESS),
+                        rp.btn("Tutup", callback_data=b"0", style=ButtonStyle.DANGER),
+                        align="center",
+                    ),
+                ]
+                # write DI DALAM with — upload butuh file temp masih ada
+                raw = await rp.message(*blocks).write(
+                    client=self.client.bot, chat_id=self.client.bot.me.id
                 )
-            )
+                await self.client.bot.invoke(
+                    rawfn.messages.EditInlineBotMessage(
+                        id=unpack_inline_message_id(event.inline_message_id),
+                        rich_message=raw,
+                    )
+                )
         except Exception as e:
             self.logger.warning(f"asupan lagu callback: {e!r}")
 
