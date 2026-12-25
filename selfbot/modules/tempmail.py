@@ -13,10 +13,9 @@ import re
 import string
 
 from pyrogram import filters
-from pyrogram.errors import RPCError
 from pyrogram.types import CallbackQuery, Message
 
-from selfbot.listener import handler, reply
+from selfbot.listener import handler
 from selfbot.module import Module
 
 API = "https://tempmail.plus/api"
