@@ -22,7 +22,7 @@ dependencies = [
     "httpx>=0.28.1",
     "aiohttp>=3.9.0",
     "h2>=4.4.1",
-    "ytscrape>=2.2.0",
+    "yt-search-python>=2.2.2",
 ]
 
 [project.scripts]

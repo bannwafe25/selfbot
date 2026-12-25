@@ -61,32 +61,11 @@ def _ytsp_search(query):
 
 
 def _search(query):
-    """YouTube search via yt-search-python (0.5s) → fallback ytscrape → fallback yt-dlp (flat)."""
+    """YouTube search via yt-search-python (0.5s) → fallback yt-dlp (flat)."""
     try:
         hit = _ytsp_search(query)
         if hit:
             return hit
-    except Exception:
-        pass
-
-    dur_sec = 0
-    try:
-        from ytscrape import YouTube
-
-        with YouTube() as yt:
-            for v in yt.search(query, max_results=1):
-                m = re.match(r"(?:(\d+):)?(\d+):(\d+)", v.duration or "")
-                if m:
-                    parts = [int(x) for x in m.groups() if x is not None]
-                    dur_sec = sum(p * 60**i for i, p in enumerate(reversed(parts)))
-                return {
-                    "vidid": v.video_id,
-                    "title": v.title or "?",
-                    "author": v.channel or "-",
-                    "duration_min": v.duration or "-",
-                    "duration_sec": dur_sec,
-                    "thumb": v.thumbnail or f"https://i.ytimg.com/vi/{v.video_id}/hqdefault.jpg",
-                }
     except Exception:
         pass
 
