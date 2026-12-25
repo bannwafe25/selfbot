@@ -60,85 +60,8 @@ def _ytsp_search(query):
     }
 
 
-def _ytm_search(query):
-    """YouTube search via engine ytmusic lokal (127.0.0.1:8100 /search) → dict track, atau None."""
-    import httpx
-
-    base = os.getenv("YTM_URL", "http://127.0.0.1:8100")
-    r = httpx.get(f"{base}/search", params={"q": query},
-                  headers={"X-API-Key": os.getenv("YTM_API_KEY", ""), "User-Agent": "selfbot"},
-                  timeout=10)
-    if r.status_code != 200:
-        return None
-    data = r.json()
-
-    found = []
-
-    def _walk(node):
-        if len(found) >= 1:
-            return
-        if isinstance(node, dict):
-            for k, v in node.items():
-                if k == "musicResponsiveListItemRenderer" and isinstance(v, dict):
-                    vid = (v.get("playlistItemData") or {}).get("videoId")
-                    cols = v.get("flexColumns") or []
-                    if not vid or len(cols) < 2:
-                        continue
-                    c0 = cols[0]["musicResponsiveListItemFlexColumnRenderer"]["text"]["runs"]
-                    c1 = cols[1]["musicResponsiveListItemFlexColumnRenderer"]["text"]["runs"]
-                    title = "".join(x.get("text", "") for x in c0).strip()
-                    kind = (c1[0].get("text") if c1 else "") or ""
-                    if "Song" not in kind and "Video" not in kind:
-                        continue  # skip playlist/podcast/artist
-                    dur = next((x.get("text", "") for x in c1 if re.match(r"^\d+:\d+$", x.get("text", ""))), "")
-                    author = next((x.get("text", "").strip() for x in c1[1:]
-                                   if x.get("text", "").strip() not in ("•", "") and
-                                   not re.match(r"^[\d:.]+$", x.get("text", "").strip()) and
-                                   "play" not in x.get("text", "").lower() and
-                                   "view" not in x.get("text", "").lower()), "")
-                    if not author:
-                        # WEB_REMIX tanpa subtitle: nama artis ada di label tombol play
-                        # ("Play Teh Hijau - Tulus")
-                        lbl = (((((v.get("overlay") or {}).get("musicItemThumbnailOverlayRenderer") or {})
-                                .get("content") or {}).get("musicPlayButtonRenderer") or {})
-                               .get("accessibilityPlayData") or {}).get("accessibilityData", {}).get("label", "")
-                        if " - " in lbl:
-                            author = lbl.rsplit(" - ", 1)[-1].strip()
-                    author = author or "-"
-                    thumbs = (((v.get("thumbnail") or {}).get("musicThumbnailRenderer") or {})
-                              .get("thumbnail") or {}).get("thumbnails") or []
-                    thumb = (thumbs[-1].get("url") if thumbs else "") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
-                    found.append({
-                        "vidid": vid,
-                        "title": title or "?",
-                        "author": author,
-                        "duration_min": dur or "-",
-                        "duration_sec": _dur_sec(dur),
-                        "thumb": thumb,
-                    })
-                    return
-                _walk(v)
-        elif isinstance(node, list):
-            for v in node:
-                _walk(v)
-
-    _walk(data)
-    return found[0] if found else None
-
-
-def _dur_sec(dur):
-    parts = [int(x) for x in re.findall(r"\d+", dur or "")]
-    return sum(p * 60 ** i for i, p in enumerate(reversed(parts))) if parts else 0
-
-
 def _search(query):
-    """YouTube search via engine ytmusic lokal (API sendiri) → yt-search-python → yt-dlp flat."""
-    try:
-        hit = _ytm_search(query)
-        if hit and hit["duration_sec"] > 0:
-            return hit
-    except Exception:
-        pass
+    """YouTube search via yt-search-python (0.5s) → fallback yt-dlp (flat)."""
     try:
         hit = _ytsp_search(query)
         if hit:
@@ -165,41 +88,6 @@ def _search(query):
         "duration_sec": dur,
         "thumb": f"https://i.ytimg.com/vi/{e.get('id')}/hqdefault.jpg",
     }
-
-
-async def _download_ytm(vid, video):
-    """Engine lokal ytmusic (127.0.0.1:8100) — stream langsung ke file cache.
-    Return (path, False) atau None kalau server tidak ada / gagal.
-
-    CATATAN: endpoint /watch di engine cuma menyajikan format audio-only
-    (models/Youtube.go milih `audioOnly`). Jadi untuk vplay (video=True)
-    engine ini DILEWATI — kalau dipakai, file audio tersimpan sebagai .mp4
-    dan pytgcalls gagal karena tidak ada stream video.
-    """
-    if video:
-        return None
-    base = os.getenv("YTM_URL", "http://127.0.0.1:8100")
-    import aiohttp
-
-    cache = os.path.join(CACHE_DIR, f"{vid}.{'mp4' if video else 'm4a'}")
-    if os.path.exists(cache) and os.path.getsize(cache) > 10000:
-        return cache, False
-    try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=180)) as sess:
-            async with sess.get(f"{base}/watch", params={"v": vid},
-                                headers={"User-Agent": "selfbot", "X-API-Key": os.getenv("YTM_API_KEY", "")}) as r:
-                if r.status != 200:
-                    return None
-                with open(cache, "wb") as f:
-                    async for chunk in r.content.iter_chunked(1 << 16):
-                        f.write(chunk)
-        if os.path.getsize(cache) < 10000:
-            return None
-        return cache, False
-    except Exception as e:
-        print(f"ytm fail: {e!r}")
-        return None
-
 
 def _download(vid, video):
     """yt-dlp dengan params persis TgMusicBot (internal/downloader/youtube.go).
@@ -402,15 +290,11 @@ class Music(Module):
     # ── utils/stream/stream.py: fetch + join_call ──────────────
 
     async def _stream(self, event, chat_id, info):
-        # Engine ala TgMusicBot: download file dulu (ytm /watch → yt-dlp
-        # tuning TgMusicBot), baru di-stream ke VC. Tanpa resolve URL.
+        # Ala TgMusicBot: download file utuh dulu (yt-dlp tuning TgMusicBot),
+        # baru di-stream ke VC. Tanpa resolve URL.
         dest = None
         try:
-            og = await _download_ytm(info["vidid"], info["video"])
-            if og:
-                dest, direct = og
-            else:
-                dest, direct = await asyncio.to_thread(_download, info["vidid"], info["video"])
+            dest, direct = await asyncio.to_thread(_download, info["vidid"], info["video"])
         except Exception as e:
             self.logger.warning(f"download gagal: {e!r}")
             await self._edit(event, f"» ᴅᴏᴡɴʟᴏᴀᴅ ғᴀɪʟᴇᴅ\n**ᴇʀʀᴏʀ :** `{e}`")
@@ -470,13 +354,9 @@ class Music(Module):
             t["video"] = last.get("video", False)
             t["req"] = "Autoplay"
             if not t.get("path"):
-                og = await _download_ytm(t["vidid"], False)
-                if og:
-                    t["path"] = og[0]
-                else:
-                    t["path"], _ = await asyncio.to_thread(
-                        _download, t["vidid"], t["video"]
-                    )
+                t["path"], _ = await asyncio.to_thread(
+                    _download, t["vidid"], t["video"]
+                )
             self._auto_pref[chat_id] = t
         except Exception as e:
             self.logger.warning(f"prefetch autoplay gagal: {e!r}")
@@ -484,11 +364,7 @@ class Music(Module):
     async def _prefetch(self, info):
         video = bool(info.get("video"))
         with contextlib.suppress(Exception):
-            og = await _download_ytm(info["vidid"], video)
-            if og:
-                dest, _ = og
-            else:
-                dest, _ = await asyncio.to_thread(_download, info["vidid"], video)
+            dest, _ = await asyncio.to_thread(_download, info["vidid"], video)
             info["path"] = dest
             self.logger.info(f"music: prefetch OK ({info["title"]})")
 
