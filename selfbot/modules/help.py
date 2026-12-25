@@ -69,6 +69,7 @@ class Help(Module):
         "screenshot": ("", "Kreatif"),
         # Anime & hiburan
         "animepic": ("", "Anime"),
+        "asupan": ("", "Anime"),
         "animequote": ("", "Anime"),
         "aniquotes": ("", "Anime"),
         # Info & sistem
