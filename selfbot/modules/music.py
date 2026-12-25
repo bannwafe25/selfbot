@@ -60,8 +60,85 @@ def _ytsp_search(query):
     }
 
 
+def _ytm_search(query):
+    """YouTube search via engine ytmusic lokal (127.0.0.1:8100 /search) → dict track, atau None."""
+    import httpx
+
+    base = os.getenv("YTM_URL", "http://127.0.0.1:8100")
+    r = httpx.get(f"{base}/search", params={"q": query},
+                  headers={"X-API-Key": os.getenv("YTM_API_KEY", ""), "User-Agent": "selfbot"},
+                  timeout=10)
+    if r.status_code != 200:
+        return None
+    data = r.json()
+
+    found = []
+
+    def _walk(node):
+        if len(found) >= 1:
+            return
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if k == "musicResponsiveListItemRenderer" and isinstance(v, dict):
+                    vid = (v.get("playlistItemData") or {}).get("videoId")
+                    cols = v.get("flexColumns") or []
+                    if not vid or len(cols) < 2:
+                        continue
+                    c0 = cols[0]["musicResponsiveListItemFlexColumnRenderer"]["text"]["runs"]
+                    c1 = cols[1]["musicResponsiveListItemFlexColumnRenderer"]["text"]["runs"]
+                    title = "".join(x.get("text", "") for x in c0).strip()
+                    kind = (c1[0].get("text") if c1 else "") or ""
+                    if "Song" not in kind and "Video" not in kind:
+                        continue  # skip playlist/podcast/artist
+                    dur = next((x.get("text", "") for x in c1 if re.match(r"^\d+:\d+$", x.get("text", ""))), "")
+                    author = next((x.get("text", "").strip() for x in c1[1:]
+                                   if x.get("text", "").strip() not in ("•", "") and
+                                   not re.match(r"^[\d:.]+$", x.get("text", "").strip()) and
+                                   "play" not in x.get("text", "").lower() and
+                                   "view" not in x.get("text", "").lower()), "")
+                    if not author:
+                        # WEB_REMIX tanpa subtitle: nama artis ada di label tombol play
+                        # ("Play Teh Hijau - Tulus")
+                        lbl = (((((v.get("overlay") or {}).get("musicItemThumbnailOverlayRenderer") or {})
+                                .get("content") or {}).get("musicPlayButtonRenderer") or {})
+                               .get("accessibilityPlayData") or {}).get("accessibilityData", {}).get("label", "")
+                        if " - " in lbl:
+                            author = lbl.rsplit(" - ", 1)[-1].strip()
+                    author = author or "-"
+                    thumbs = (((v.get("thumbnail") or {}).get("musicThumbnailRenderer") or {})
+                              .get("thumbnail") or {}).get("thumbnails") or []
+                    thumb = (thumbs[-1].get("url") if thumbs else "") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+                    found.append({
+                        "vidid": vid,
+                        "title": title or "?",
+                        "author": author,
+                        "duration_min": dur or "-",
+                        "duration_sec": _dur_sec(dur),
+                        "thumb": thumb,
+                    })
+                    return
+                _walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                _walk(v)
+
+    _walk(data)
+    return found[0] if found else None
+
+
+def _dur_sec(dur):
+    parts = [int(x) for x in re.findall(r"\d+", dur or "")]
+    return sum(p * 60 ** i for i, p in enumerate(reversed(parts))) if parts else 0
+
+
 def _search(query):
-    """YouTube search via yt-search-python (0.5s) → fallback yt-dlp (flat)."""
+    """YouTube search via engine ytmusic lokal (API sendiri) → yt-search-python → yt-dlp flat."""
+    try:
+        hit = _ytm_search(query)
+        if hit and hit["duration_sec"] > 0:
+            return hit
+    except Exception:
+        pass
     try:
         hit = _ytsp_search(query)
         if hit:
