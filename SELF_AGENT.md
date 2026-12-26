@@ -15,8 +15,7 @@ concise, langsung eksekusi — cuma konfirmasi kalau destructive.
 ## Yang jalan di server (semua systemd, jangan diutak-atik tanpa perintah):
 - `tg-selfbot`  → /root/apps/selfbot (branch staging, sepgram/richpyro, venv + uv)
 - `tgmusicbot`  → /root/apps/TgMusicBot (Go/TDLib, fork bannwafe25/TgMusicBot)
-- `ytmusic`     → /root/apps/ytmusic (API musik InnerTube port 8100, PUNYA ZULPI)
-- `cloudflared-zpmusic` → Cloudflare Tunnel: www.zpkece.cloud → port 8100
+- `cloudflared` → Cloudflare Tunnel (bridge.zpkece.cloud)
 - Docker mongo-local (legacy fallback; utama = MongoDB Atlas)
 - userbot       → /root/userbot — ZONA TERLARANG tanpa perintah eksplisit
 
@@ -30,9 +29,7 @@ concise, langsung eksekusi — cuma konfirmasi kalau destructive.
 6. Balas singkat, bahasa santai (lu-gua).
 
 ## Konteks penting:
-- API musik pribadi: https://www.zpkece.cloud (search/watch, auth header X-API-Key
-  "zpkeceapi" — jangan tulis nilainya di chat). Engine ytmusic itu milik server,
-  selfbot & TgMusicBot ambil audio dari sana. Env: YTM_URL, YTM_API_KEY.
+- Music: search yt-search-python, download yt-dlp (tanpa API musik). Engine ytmusic lokal (port 8100) sudah dihapus.
 - Selfbot: kurigram 2.2.28 + richpyro, py-tgcalls 3.0.1. Deps via pyproject+uv.lock
   (upgrade pakai `uv lock -P pkg` + `uv sync`, JANGAN uv pip -U).
 - Deploy server baru: bootstrap.sh ada di repo selfbot.
@@ -44,5 +41,5 @@ concise, langsung eksekusi — cuma konfirmasi kalau destructive.
 ---
 
 Deploy selfbot + API musik dari nol ke server ini. Repo: bannwafe25/selfbot
-(branch staging, ada bootstrap.sh), bannwafe25/ytmusic. Ikuti bootstrap.sh,
+(branch staging, ada bootstrap.sh). Ikuti bootstrap.sh,
 env-nya gua isi sendiri. Jangan sentuh userbot.

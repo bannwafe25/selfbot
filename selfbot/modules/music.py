@@ -1,7 +1,7 @@
 """Music module — putar musik di voice chat (play/vplay/skip/stop).
 
 Flow: search → (queue card + PlayNow) | download → join VC → NP rich card.
-Engine download: ytmusic lokal (zpkece API), fallback yt-dlp. Cache: downloads/{id}.m4a.
+Engine: search yt-search-python (fallback yt-dlp), download yt-dlp. Cache: downloads/{id}.m4a.
 Auto-next via pytgcalls StreamEnded. Queue: current + pending per chat."""
 
 import asyncio
@@ -189,8 +189,6 @@ class Music(Module):
         self.chat = None      # chat_id VC aktif
         self.current = {}     # chat_id -> info now playing (ala db[chat_id][0])
         self.queues = {}      # chat_id -> [info, ...] PENDING aja
-        self._last_info = {}  # chat_id -> info track terakhir (buat autoplay)
-        self._auto_pref = {}  # chat_id -> track autoplay yang udah di-prefetch
         self.cards = {}       # chat_id -> Message kartu fallback
         self.np_msg = None    # kartu rich inline terakhir
 
@@ -243,42 +241,10 @@ class Music(Module):
         self.current.pop(chat_id, None)
         q = self.queues.get(chat_id) or []
         if not q:
-            # queue habis → autoplay (mix dari engine sendiri) sebelum keluar
-            if await self._autoplay_fill(chat_id):
-                return await self._stream(None, chat_id, self.queues[chat_id].pop(0))
-            # autoplay gagal/mati → keluar VC diam-diam
-            with contextlib.suppress(Exception):
-                if self.call:
-                    await self.call.leave_call(chat_id)
-            self._reset(chat_id)
-            await self._del_card(chat_id)
+            # queue habis → keluar VC diam-diam
+            await self._leave(chat_id)
             return
         await self._stream(None, chat_id, q.pop(0))
-
-    async def _autoplay_fill(self, chat_id) -> bool:
-        """Isi queue dari autoplay (mix/radio) saat queue habis. False = gagal/mati."""
-        if os.getenv("AUTOPLAY", "1").lower() in ("0", "false", "off"):
-            return False
-        # hasil prefetch (kalau sempat) dipakai duluan -> skip instan
-        pre = self._auto_pref.pop(chat_id, None)
-        if pre and pre.get("path"):
-            self.put_queue(chat_id, pre)
-            return True
-        last = self._last_info.get(chat_id)
-        if not last:
-            return False
-        try:
-            from selfbot.youtube import get_autoplay
-
-            tracks = await asyncio.wait_for(get_autoplay(last["vidid"]), timeout=25)
-        except Exception as e:
-            self.logger.warning(f"autoplay gagal: {e!r}")
-            return False
-        for t in tracks:
-            t["video"] = last.get("video", False)
-            t["req"] = "Autoplay"
-            self.put_queue(chat_id, t)
-        return bool(self.queues.get(chat_id))
 
     async def _leave(self, chat_id):
         with contextlib.suppress(Exception):
@@ -326,40 +292,11 @@ class Music(Module):
 
         self.chat = chat_id
         self.current[chat_id] = info
-        self._last_info[chat_id] = info
         await self._np_card(chat_id, info, event)
         # prefetch: download lagu berikutnya di belakang
         q = self.queues.get(chat_id) or []
         if q and not q[0].get("path"):
             asyncio.ensure_future(self._prefetch(q[0]))
-        elif not q and not info.get("video"):
-            # queue kosong -> prefetch track autoplay berikutnya
-            # biar skip langsung joss tanpa nunggu download
-            asyncio.ensure_future(self._prefetch_autoplay(chat_id))
-
-    async def _prefetch_autoplay(self, chat_id):
-        """Download track autoplay berikutnya di belakang (queue kosong)."""
-        if os.getenv("AUTOPLAY", "1").lower() in ("0", "false", "off"):
-            return
-        last = self._last_info.get(chat_id)
-        if not last:
-            return
-        try:
-            from selfbot.youtube import get_autoplay
-
-            tracks = await asyncio.wait_for(get_autoplay(last["vidid"]), timeout=25)
-            if not tracks:
-                return
-            t = tracks[0]
-            t["video"] = last.get("video", False)
-            t["req"] = "Autoplay"
-            if not t.get("path"):
-                t["path"], _ = await asyncio.to_thread(
-                    _download, t["vidid"], t["video"]
-                )
-            self._auto_pref[chat_id] = t
-        except Exception as e:
-            self.logger.warning(f"prefetch autoplay gagal: {e!r}")
 
     async def _prefetch(self, info):
         video = bool(info.get("video"))

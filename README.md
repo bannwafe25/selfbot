@@ -34,8 +34,6 @@ Panduan lengkap step-by-step: [docs/DEPLOY.txt](docs/DEPLOY.txt)
 | `IMGBB_API_KEY` | scrapr | upload host gambar |
 | `IMGUR_CLIENT_ID` | scrapr | upload host gambar |
 | `FERDEV_API_KEY` | scrapr | api.fdevs.com |
-| `YTM_API_KEY` | music | key API ytmusic (zpkece.cloud) |
-| `YTM_URL` | music | base URL engine ytmusic (default `http://127.0.0.1:8100`) |
 | `LOG_GROUP` | opsional | grup log untuk foto profil (`info`) |
 
 `DATABASE_URL` masih diterima sebagai fallback, tapi harus berisi MongoDB URI.
