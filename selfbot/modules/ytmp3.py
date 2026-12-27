@@ -41,6 +41,7 @@ def _yt_search(query: str) -> tuple[str, str, str] | None:
     except Exception:
         pass
 
+    import urllib.parse
     import urllib.request
 
     url = "https://www.youtube.com/results?q=" + urllib.parse.quote(query)
