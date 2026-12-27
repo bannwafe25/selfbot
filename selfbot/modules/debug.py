@@ -62,17 +62,6 @@ class Debug(Module):
             "appcall": self.app_call,  # PyTgCalls akun utama — await appcall()
         }
 
-    async def on_started(self) -> None:
-        # music/VC assistant (buat lagu) — PyTgCalls di atas akun assistant
-        with contextlib.suppress(Exception):
-            music = self.client.modules.get("Music")
-            if music is not None and getattr(music, "call", None) is not None:
-                from pytgcalls.types import MediaStream
-
-                self.kwargs["music"] = music
-                self.kwargs["musiccall"] = music.call
-                self.kwargs["MediaStream"] = MediaStream
-
     # ── Handlers ──────────────────────────────────────────────────────────
     @handler(filters.regex(pattern), 1)
     async def on_message_out(self, event: Message) -> None:

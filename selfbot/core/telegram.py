@@ -192,38 +192,6 @@ class Telegram(abc.ABC):
 
             raise
 
-        # Client assistant (untuk music/voice call) — opsional:
-        # pakai string session dari DB kalau ada
-        self.assistant = None
-        try:
-            kv = await self.db.kv_store.find_one(
-                {"_id": "assistant_session_string"}
-            )
-            # Assistant harus akun BERBEDA dari app (konflik updates kalau sama)
-            if kv and kv.get("value"):
-                self.assistant = Client(
-                    name="assistant",
-                    api_id=30210334,
-                    api_hash="df2087051573c44fa5e0aea6ca4d7937",
-                    app_version="2.2 K",
-                    device_model="Chrome 143",
-                    workdir="./selfbot/",
-                    parse_mode=ParseMode.HTML,
-                    sleep_threshold=25,
-                    client_platform=ClientPlatform.ANDROID,
-                    session_string=kv["value"],
-                    link_preview_options=LinkPreviewOptions(is_disabled=True),
-                )
-                await self.assistant.start()
-                self.logger.info(
-                    f"Assistant ready: {self.assistant.me.first_name} "
-                    f"(id {self.assistant.me.id})"
-                )
-        except RPCError as e:
-            self.logger.warning(f"Assistant gagal start: {e.__class__.__name__}: {e}")
-            self.assistant = None
-
-
         self.config.pop("BOT_TOKEN", None)
         await asyncio.gather(
             self.app.resolve_peer(self.bot.me.username), asyncio.to_thread(self.loads)
@@ -297,13 +265,6 @@ class Telegram(abc.ABC):
                 "inline_callback",
             ),
         }
-        if self.assistant:
-            events["message_assistant_out"] = (
-                self.assistant,
-                MessageHandler,
-                (flt.me & (flt.text | flt.caption)) & ~flt.via_bot,
-                -1,
-            )
         for name, ev in events.items():
             client, handler, filters, group = ev[:4]
             bound = ev[4] if len(ev) > 4 else name
