@@ -5,8 +5,6 @@ import json
 import os
 import re
 import tempfile
-import time
-import urllib.parse
 import urllib.request
 
 from pyrogram import filters
@@ -17,18 +15,51 @@ from selfbot.module import Module
 
 pattern = re.compile(r"^(?:scrapr|dl)(?:\s+([\s\S]+))?$", re.IGNORECASE)
 
-# Deteksi platform dari URL → label tampilan.
-PLATFORMS = [
-    (r"tiktok\.com|vt\.tiktok", "TikTok"),
-    (r"instagram\.com|instagr\.am", "Instagram"),
+BRIDGE = os.path.expanduser("~/apps/selfbot/scrapr/bridge.js")
+
+# Deteksi platform dari URL → action scrapr
+ROUTES = [
+    (r"tiktok\.com|vt\.tiktok", "tiktok.snaptik"),
+    (r"instagram\.com", "instagram.snapsave"),
+    (r"mediafire\.com", "resolver.mediafire"),
+    (r"sfile\.mobi|sfile\.com", "resolver.sfile"),
+    (r"safelinku|sfl\.gl", "resolver.safelinku"),
+    (r"rekonise\.com", "resolver.rekonise"),
+    (r"sub2unlock", "resolver.sub2unlock"),
+    (r"terabox", "terabox.sechno"),
+    (r"facebook\.com|fb\.watch", "facebook.fdown"),
+    (r"twitter\.com|x\.com", "twitter.tvd"),
+    (r"soundcloud\.com", "soundcloud.klickaud"),
+    (r"spotify\.com", "spotify.spotidown"),
+    (r"pin\.it|pinterest\.com", "pinterest.pindown"),
+    (r"reddit\.com", "reddit.rapidsave"),
+    (r"threads\.net", "threads.threadster"),
+    (r"bilibili\.com", "bilibili.direct"),
+    (r"douyin\.com", "douyin.direct"),
+    (r"pixiv\.net", "pixiv.ajax"),
+    (r"bandcamp\.com", "bandcamp.bandcampdownloader"),
+    (r"music\.apple\.com", "applemusic.aplmate"),
+    (r"xiaohongshu|rednote", "rednote.direct"),
 ]
 
 
 def _detect(url: str) -> str | None:
-    for rx, label in PLATFORMS:
+    for rx, action in ROUTES:
         if re.search(rx, url, re.IGNORECASE):
-            return label
+            return action
     return None
+
+
+async def _run_bridge(action: str, url: str) -> dict:
+    proc = await asyncio.create_subprocess_exec(
+        "node", BRIDGE, action, url,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )
+    out, _ = await asyncio.wait_for(proc.communicate(), timeout=90)
+    data = json.loads(out.decode().strip() or "{}")
+    if not data.get("status"):
+        raise RuntimeError(data.get("error") or data.get("message") or "scrapr gagal")
+    return data["result"]
 
 
 def _download(url: str, dest: str) -> None:
@@ -43,179 +74,28 @@ def _download(url: str, dest: str) -> None:
         raise RuntimeError("file kecil/kosong")
 
 
-# ───────────────────────── TikTok (snaptik.app) ─────────────────────────
-SNAPTIK_BASE = "https://snaptik.app"
-SNAPTIK_SALT = "sn4pt1k_v3r1fy2026"
-_SNAPTIK_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-               "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-
-
-def _snaptik_verify(ident: str, payload: str) -> str:
-    """Decrypt challenge snaptik (AES-256-CBC, key=sha256(salt:id)) lalu jawab."""
-    import base64
-    import hashlib
-
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-
-    raw = base64.b64decode(payload)
-    iv, enc = raw[:16], raw[16:]
-    key = hashlib.sha256(f"{SNAPTIK_SALT}:{ident}".encode()).digest()
-    dec = Cipher(algorithms.AES(key), modes.CBC(iv)).decryptor()
-    ch = json.loads((dec.update(enc) + dec.finalize()).rstrip(b"\0").decode())
-    t = ch["t"]
-    if t == "b":
-        r = ((ch["a"] ^ ch["b"]) >> ch["s"]) & 255
-    elif t == "r":
-        r = sum(ch["n"]) * 2 + 1
-    elif t == "c":
-        r = ord(ch["w"][ch["i"]]) * ch["m"]
-    elif t == "m":
-        r = ((ch["a"] + ch["b"]) % 100) * ch["c"]
-    elif t == "n":
-        r = ch["a"] * ch["b"] + ch["b"] * ch["c"] + ch["c"] * ch["a"] - ch["a"]
-    else:
-        raise RuntimeError(f"challenge unknown: {t}")
-    return f"{ident}:{r}:{ch['_e']}:{ch['_h']}"
-
-
-def _snaptik_fetch(url: str, tries: int = 4):
-    """TikTok lewat snaptik.app: token → challenge → extract → link unduhan."""
-    import http.cookiejar
-
-    import urllib.error
-
-    last = "snaptik gagal"
-    for _ in range(tries):
-        try:
-            cj = http.cookiejar.CookieJar()
-            op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
-            op.addheaders = [("User-Agent", _SNAPTIK_UA)]
-            op.open(SNAPTIK_BASE + "/en3", timeout=25).read()
-            tk = json.loads(op.open(urllib.request.Request(
-                SNAPTIK_BASE + "/api/token", data=b"{}",
-                headers={"X-Requested-With": "XMLHttpRequest", "Content-Type": "application/json",
-                         "Referer": SNAPTIK_BASE + "/en3", "Origin": SNAPTIK_BASE},
-            ), timeout=25).read())
-            verify = _snaptik_verify(tk["id"], tk["p"])
-            res = json.loads(op.open(urllib.request.Request(
-                SNAPTIK_BASE + "/api/extract?url=" + urllib.parse.quote(url, safe=""),
-                headers={"X-Requested-With": "XMLHttpRequest", "X-Verify": verify,
-                         "Referer": SNAPTIK_BASE + "/en3", "Origin": SNAPTIK_BASE,
-                         "User-Agent": _SNAPTIK_UA},
-            ), timeout=30).read())
-            if not res.get("success") or not res.get("data"):
-                last = res.get("error") or "snaptik gagal"
-                continue
-            d = res["data"]
-            base = re.sub(r"[^\w\- ]+", "", (d.get("title") or "tiktok"))[:50].strip() or "tiktok"
-            items: list[dict] = []
-            dl = d.get("downloadUrl")
-            if dl:
-                if dl.startswith("/"):
-                    dl = SNAPTIK_BASE + dl
-                items.append({"url": dl, "type": "video", "filename": f"{base}.mp4"})
-            # slideshow foto: snaptik kadang kasih list images
-            for i, img in enumerate((d.get("images") or [])[:3]):
-                u = img.get("url") if isinstance(img, dict) else img
-                if u:
-                    items.append({"url": u, "type": "photo", "filename": f"{base}_{i+1}.jpg"})
-            if items:
-                return items[:3]
-            last = "snaptik gak kasih link"
-        except Exception as e:
-            last = str(e)[:120]
-            time.sleep(1.5)
-    raise RuntimeError(last)
-
-
-# ───────────────────────── Instagram (saveinsta) ─────────────────────────
-INSTA_BASES = ["https://saveinsta.to", "https://snapinsta.to"]
-_INSTA_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-             "(KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36")
-
-
-def _insta_fetch(url: str) -> list[dict]:
-    """Instagram lewat saveinsta.to (tanpa login, jalan dari IP server).
-    Return list item {"url","type","filename"}."""
-    import http.cookiejar
-
-    last = "instagram gagal"
-    for base in INSTA_BASES:
-        try:
-            cj = http.cookiejar.CookieJar()
-            opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
-            opener.addheaders = [("User-Agent", _INSTA_UA), ("Referer", base + "/en")]
-            page = opener.open(base + "/en", timeout=25).read().decode("utf-8", "ignore")
-            ke = re.search(r'k_exp\s*=\s*["\']([^"\']+)', page)
-            kt = re.search(r'k_token\s*=\s*["\']([^"\']+)', page)
-            if not ke or not kt:
-                continue
-
-            ajax = {"X-Requested-With": "XMLHttpRequest", "Origin": base}
-
-            def post(path: str, data: dict) -> dict:
-                body = urllib.parse.urlencode(data).encode()
-                req = urllib.request.Request(base + path, data=body, headers=ajax)
-                with opener.open(req, timeout=30) as r:
-                    return json.loads(r.read().decode())
-
-            tok = post("/api/userverify", {"url": url}).get("token")
-            if not tok:
-                continue
-
-            res = post("/api/ajaxSearch", {
-                "k_exp": ke.group(1), "k_token": kt.group(1),
-                "q": url, "t": "media", "lang": "en", "v": "v2",
-                "cftoken": tok, "html": "",
-            })
-            if res.get("status") != "ok":
-                last = res.get("mess") or last
-                continue
-            d = res.get("data") or ""
-            if not d:
-                last = res.get("mess") or "konten private / gak ketemu"
-                continue
-
-            blocks = re.findall(r"<li\b[^>]*>([\s\S]*?)</li>", d) or [d]
-            vids: list[str] = []
-            imgs: list[str] = []
-            for blk in blocks:
-                # tiap link ada label (Thumbnail / Video / Image) di teks di dalam <a>
-                for href, label in re.findall(
-                    r'href=["\'](https://dl\.snapcdn\.app/[^"\']+)["\'][^>]*>((?:(?!</a>).)*)</a>',
-                    blk, re.S | re.I,
-                ):
-                    link = href.replace("&amp;", "&")
-                    lab = re.sub(r"<[^>]+>", " ", label).strip().lower()
-                    if "video" in lab:
-                        vids.append(link)
-                    elif "thumbnail" in lab:
-                        continue
-                    elif "image" in lab or "photo" in lab:
-                        imgs.append(link)
-            if not vids and not imgs:
-                for href in re.findall(r'href=["\'](https://dl\.snapcdn\.app/[^"\']+)["\']', d):
-                    imgs.append(href.replace("&amp;", "&"))
-
-            items: list[dict] = []
-            for v in vids[:2]:
-                items.append({"url": v, "type": "video", "filename": f"ig_{len(items)+1}.mp4"})
-            if not items:
-                for i in imgs[:3]:
-                    items.append({"url": i, "type": "photo", "filename": f"ig_{len(items)+1}.jpg"})
-            if items:
-                return items[:3]
-            last = "gak ada media di hasil saveinsta"
-        except Exception as e:
-            last = str(e)[:120]
-    raise RuntimeError(last)
+def _pick_downloads(result: dict) -> list[dict]:
+    """Pilih media terbaik dari hasil scrapr (maks 3 file)."""
+    dls = result.get("downloads") or []
+    if not dls and result.get("url"):
+        dls = [{"url": result["url"], "type": result.get("type", "file"),
+                "quality": result.get("quality", "")}]
+    # urutkan: video > audio; quality tinggi dulu
+    def rank(d):
+        q = str(d.get("quality", ""))
+        num = 0
+        m = re.search(r"(\d{3,4})p", q)
+        if m:
+            num = int(m.group(1))
+        return (d.get("type") == "video", num)
+    return sorted(dls, key=rank, reverse=True)[:3]
 
 
 class Scrapr(Module):
     name = "Scrapr"
     cmds = "scrapr|dl {url}"
     desc = {
-        "{url}": "Link TikTok / Instagram — download video, audio, atau foto.",
+        "{url}": "Link sosmed/file — auto detect platform (TikTok, IG, MediaFire, dll).",
         "e.g.": "dl https://vt.tiktok.com/xxx",
     }
 
@@ -224,6 +104,8 @@ class Scrapr(Module):
         try:
             from selfbot import rp
             from pyrogram.types import InputMediaVideo, InputMediaPhoto
+
+            bot = self.client.bot
 
             info = [rp.marked(rp.bold("Download Selesai")), "\n",
                 title.strip()[:200], "\n",
@@ -237,6 +119,7 @@ class Scrapr(Module):
                 media,
                 rp.divider(),
                 rp.para(info),
+                rp.footer("@zpfuckappbot"),
             ]
             return await self.rich_send(event, blocks, prefix="scrapr")
         except Exception as e:
@@ -254,66 +137,76 @@ class Scrapr(Module):
             return
         url = m.group(0)
 
-        plat = _detect(url)
-        if not plat:
-            await self.respond(event, "<code>Cuma TikTok &amp; Instagram yang didukung.</code>")
+        action = _detect(url)
+        if not action:
+            await self.respond(event, "<code>Platform gak dikenali.</code>")
             return
 
-        status = await self.respond(event, f"<code>Resolving {html.escape(plat)}...</code>")
-        loop = asyncio.get_event_loop()
+        status = await self.respond(event, f"<code>Resolving {html.escape(action)}...</code>")
 
         try:
-            if plat == "TikTok":
-                with contextlib.suppress(Exception):
-                    await status.edit("<code>Resolving TikTok (snaptik)...</code>")
-                items = await loop.run_in_executor(None, _snaptik_fetch, url)
-            else:
-                items = await loop.run_in_executor(None, _insta_fetch, url)
+            result = await _run_bridge(action, url)
         except Exception as e:
             with contextlib.suppress(Exception):
-                await status.edit(f"<code>Gagal: {html.escape(str(e)[:200])}</code>")
+                await status.edit(f"<code>Resolve gagal: {e}</code>")
             return
 
-        items = [i for i in items if i.get("url")][:3]
-        if not items:
+        title = result.get("title") or result.get("filename") or "media"
+        dls = _pick_downloads(result)
+        if not dls:
             with contextlib.suppress(Exception):
                 await status.edit("<code>Gak ada media yang bisa diunduh.</code>")
             return
 
-        title = (items[0].get("filename") or "media").rsplit(".", 1)[0]
         with contextlib.suppress(Exception):
             await status.edit(f"<code>Downloading: {html.escape(title[:100])}</code>")
 
+        plat = action.split(".")[0].capitalize()
         tmp_dir = tempfile.mkdtemp(prefix="scrapr_")
         sent = 0
-        for i, item in enumerate(items):
-            durl = item.get("url")
+        for d in dls:
+            durl = d.get("url")
             if not durl:
                 continue
-            dtype = str(item.get("type", "video")).lower()
-            ext = ".mp4" if dtype == "video" else (".mp3" if dtype == "audio" else ".jpg")
-            dest = os.path.join(tmp_dir, f"media{i}{ext}")
+            dtype = str(d.get("type", "file")).lower()
+            # normalisasi: "mp4"->video, "mp3/m4a"->audio, "jpg/png"->image
+            dtype = {"mp4": "video", "mkv": "video", "webm": "video",
+                     "mp3": "audio", "m4a": "audio",
+                     "jpg": "image", "jpeg": "image", "png": "image"}.get(dtype, dtype)
+            # Deteksi ext dari URL kalau type gak jelas
+            ext = {"video": ".mp4", "audio": ".mp3", "image": ".jpg"}.get(dtype, "")
+            if not ext:
+                um = re.search(r"\.(mp4|mkv|webm|m4a|mp3|jpg|jpeg|png|gif)(\?|$)", durl, re.IGNORECASE)
+                ext = f".{um.group(1).lower()}" if um else ".bin"
+                if ext in (".mp4", ".mkv", ".webm"):
+                    dtype = "video"
+                elif ext in (".m4a", ".mp3"):
+                    dtype = "audio"
+                elif ext in (".jpg", ".jpeg", ".png", ".gif"):
+                    dtype = "image"
+            dest = os.path.join(tmp_dir, f"media{ext}")
             try:
+                loop = asyncio.get_event_loop()
                 await loop.run_in_executor(None, _download, durl, dest)
-                size_mb = os.path.getsize(dest) / 1048576
                 cap = f"<b>{html.escape(title[:200])}</b>"
-                if dtype == "audio":
-                    await self.client.app.send_audio(event.chat.id, dest, caption=cap)
-                elif dtype in ("image", "photo"):
-                    ok = False
-                    if sent == 0:
-                        ok = await self._rich_media(event, dest, "photo", title, plat, "photo", size_mb)
-                    if not ok:
-                        await self.client.app.send_photo(event.chat.id, dest, caption=cap)
-                else:
-                    ok = False
-                    if sent == 0:
-                        ok = await self._rich_media(event, dest, "video", title, plat, "video", size_mb)
-                    if not ok:
+                if d.get("quality"):
+                    cap += f"\n{d['quality']}"
+                size_mb = os.path.getsize(dest) / 1048576
+                mtype = "photo" if dtype == "image" else "video"
+                ok = False
+                if sent == 0:
+                    ok = await self._rich_media(
+                        event, dest, mtype, title, plat, d.get("quality") or dtype, size_mb
+                    )
+                if not ok:
+                    if dtype == "video":
                         await self.client.app.send_video(event.chat.id, dest, caption=cap)
+                    elif dtype == "image":
+                        await self.client.app.send_photo(event.chat.id, dest, caption=cap)
+                    else:
+                        await self.client.app.send_document(event.chat.id, dest, caption=cap)
                 sent += 1
-            except Exception as e:
-                self.logger.warning(f"scrapr item fail: {e!r}")
+            except Exception:
                 continue
             if sent >= 3:
                 break

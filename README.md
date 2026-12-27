@@ -113,15 +113,16 @@ sudo journalctl -u tg-selfbot -f   # lihat log live
 
 ### 6b. `dl` / `scrapr` (TikTok & Instagram)
 
-Modul `dl` cuma butuh koneksi keluar — **tanpa Docker, tanpa Node, tanpa login**.
+Modul `dl` butuh **Node.js** (bridge `scrapr/bridge.js`) — tanpa Docker, tanpa login.
 
-- **TikTok** -> **snaptik.app** (token + challenge AES → link unduh, video no-watermark; ada retry kalau verification gagal).
-- **Instagram** -> scrape **saveinsta.to** (post publik, carousel, reel; tanpa cookie).
+- **TikTok** -> `tiktok.snaptik` via node bridge `@coflyn/scrapr` (butuh Node.js + `npm install` di `scrapr/`).
+- **Instagram** -> `instagram.snapsave` (bridge yang sama).
+- Platform lain (mediafire, sfile, terabox, fb, x, tiktok, dll) juga lewat bridge yang sama.
 
 Cek manual tanpa bot:
 
 ```bash
-python3 -c "import sys; sys.path.insert(0,'.'); from selfbot.modules.scrapr import _snaptik_fetch; print(_snaptik_fetch('https://www.tiktok.com/@tiktok/video/7106594312292453675'))"
+node scrapr/bridge.js tiktok.snaptik "https://www.tiktok.com/@tiktok/video/7106594312292453675" | head -c 300
 ```
 
 Gak ada env yang perlu diisi buat dua platform ini.
