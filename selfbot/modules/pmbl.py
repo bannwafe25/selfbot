@@ -5,7 +5,6 @@ import re
 
 from pyrogram import filters
 from pyrogram.enums import ButtonStyle as _BS
-from pyrogram.raw import functions as rawfn
 from pyrogram.types import InlineQuery, Message
 
 from selfbot.listener import handler
@@ -237,11 +236,6 @@ class PMBL(Module):
         # Gagal → fallback ke kartu HTML lama otomatis.
         try:
             from selfbot import rp
-            from pyrogram.raw.types import (
-                InputBotInlineMessageRichMessage,
-                InputBotInlineResult,
-            )
-
             blocks = [
                 rp.heading([rp.marked(rp.bold(self.msg))], size=2),
                 rp.divider(),

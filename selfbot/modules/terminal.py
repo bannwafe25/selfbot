@@ -72,7 +72,6 @@ class Terminal(Module):
                 try:
                     from selfbot import rp
 
-                    from selfbot.emo_prem import ce
 
                     blocks = [
                         rp.heading([rp.marked(rp.bold("Terminal"))], size=2),

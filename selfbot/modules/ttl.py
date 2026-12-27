@@ -376,7 +376,6 @@ class TTLGuard(Module):
         try:
             from selfbot import rp
             from pyrogram.enums import ButtonStyle as BS
-            from selfbot.emo_prem import ce
 
             buf.seek(0)
             k = spec.kind

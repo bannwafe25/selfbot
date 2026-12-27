@@ -7,7 +7,6 @@ from pyrogram import filters
 from pyrogram.types import Message
 
 from selfbot.listener import handler, reply
-from selfbot.emo_prem import ce
 from selfbot.module import Module
 
 pattern = re.compile(r"^speed(?:test)?$")

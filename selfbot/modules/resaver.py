@@ -97,31 +97,6 @@ class RestrictedSaver(Module):
                 with contextlib.suppress(Exception):
                     await event.edit_text(text)
 
-    def _media_block(self, msg, path):
-        """Blok rich sesuai jenis media, atau None (kirim biasa)."""
-        from selfbot import rp
-        if msg.photo:
-            return rp.photo_block(rp.photo_media(path))
-        if msg.video:
-            v = msg.video
-            return rp.video_block(rp.video_media(path, width=v.width or 0,
-                                                height=v.height or 0,
-                                                duration=v.duration or 0,
-                                                supports_streaming=True))
-        if msg.animation:
-            a = msg.animation
-            return rp.animation_block(rp.animation_media(path, width=a.width or 0,
-                                                         height=a.height or 0,
-                                                         duration=a.duration or 0))
-        if msg.audio:
-            a = msg.audio
-            return rp.audio_block(rp.audio_media(path, duration=a.duration or 0,
-                                                 performer=a.performer or None,
-                                                 title=a.title or None))
-        if msg.sticker or not (msg.voice or msg.video_note):
-            return rp.document_block(rp.document_media(path))
-        return None  # voice & video note: block tidak tersedia
-
     async def _save_card(self, chat_id, event, msg) -> bool:
         """Kartu rich ala scrapr: media block + divider + para + footer."""
         cap = (msg.caption.markdown or "")[:200] if msg.caption else ""
@@ -132,7 +107,6 @@ class RestrictedSaver(Module):
             try:
                 from selfbot import rp
                 from pyrogram.types import InputMediaPhoto, InputMediaVideo
-                from selfbot.emo_prem import ce
 
                 jenis = ("Foto" if msg.photo else "Video" if msg.video else
                          "GIF" if msg.animation else "Audio" if msg.audio else

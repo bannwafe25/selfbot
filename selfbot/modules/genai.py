@@ -1,4 +1,3 @@
-from selfbot.emo_prem import ce
 import asyncio
 import collections
 import html

@@ -2,11 +2,9 @@ import contextlib
 import datetime
 import re
 
-from pyrogram import filters
 from pyrogram.errors import RPCError
 from pyrogram.types import Message
 
-from selfbot import listener
 from selfbot.module import Module
 
 pattern = re.compile(r"^id$|^id\s(@[a-zA-Z0-9_]{3,32}|-100\d{10}|\d{5,})$")

@@ -13,7 +13,6 @@ from pyrogram.types import (
 )
 
 from selfbot import rp
-from selfbot.emo_prem import ce
 from selfbot.listener import handler, reply
 from selfbot.module import Module
 

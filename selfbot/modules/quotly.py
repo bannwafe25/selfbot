@@ -1,6 +1,5 @@
 import base64
 import html
-import io
 import logging
 import random
 import re

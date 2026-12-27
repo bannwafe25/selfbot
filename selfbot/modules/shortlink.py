@@ -1,6 +1,5 @@
 import asyncio
 import contextlib
-import html
 import re
 
 from pyrogram import filters
