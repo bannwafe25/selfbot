@@ -115,13 +115,13 @@ sudo journalctl -u tg-selfbot -f   # lihat log live
 
 Modul `dl` cuma butuh koneksi keluar — **tanpa Docker, tanpa Node, tanpa login**.
 
-- **TikTok** -> API publik **tikwm.com** (video HD + audio mp3 + slideshow foto). Kalau tikwm kena Cloudflare 403, otomatis fallback ke **api.ttget.com** (free 5 request/hari per IP).
+- **TikTok** -> **snaptik.app** (token + challenge AES → link unduh, video no-watermark). Kalau gagal, fallback **tikwm.com** lalu **api.ttget.com** (free 5 req/hari per IP).
 - **Instagram** -> scrape **saveinsta.to** (post publik, carousel, reel; tanpa cookie).
 
 Cek manual tanpa bot:
 
 ```bash
-curl -s "https://api.ttget.com/free/tiktok?url=https://www.tiktok.com/@tiktok/video/7106594312292453675" | head -c 200
+python3 -c "import sys; sys.path.insert(0,'.'); from selfbot.modules.scrapr import _snaptik_fetch; print(_snaptik_fetch('https://www.tiktok.com/@tiktok/video/7106594312292453675'))"
 ```
 
 Gak ada env yang perlu diisi buat dua platform ini.

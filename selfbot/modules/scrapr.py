@@ -98,6 +98,91 @@ def _tikwm_items(data: dict) -> list[dict]:
     return items
 
 
+# ───────────────────────── TikTok (snaptik.app) ─────────────────────────
+SNAPTIK_BASE = "https://snaptik.app"
+SNAPTIK_SALT = "sn4pt1k_v3r1fy2026"
+_SNAPTIK_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+
+
+def _snaptik_verify(ident: str, payload: str) -> str:
+    """Decrypt challenge snaptik (AES-256-CBC, key=sha256(salt:id)) lalu jawab."""
+    import base64
+    import hashlib
+
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    raw = base64.b64decode(payload)
+    iv, enc = raw[:16], raw[16:]
+    key = hashlib.sha256(f"{SNAPTIK_SALT}:{ident}".encode()).digest()
+    dec = Cipher(algorithms.AES(key), modes.CBC(iv)).decryptor()
+    ch = json.loads((dec.update(enc) + dec.finalize()).rstrip(b"\0").decode())
+    t = ch["t"]
+    if t == "b":
+        r = ((ch["a"] ^ ch["b"]) >> ch["s"]) & 255
+    elif t == "r":
+        r = sum(ch["n"]) * 2 + 1
+    elif t == "c":
+        r = ord(ch["w"][ch["i"]]) * ch["m"]
+    elif t == "m":
+        r = ((ch["a"] + ch["b"]) % 100) * ch["c"]
+    elif t == "n":
+        r = ch["a"] * ch["b"] + ch["b"] * ch["c"] + ch["c"] * ch["a"] - ch["a"]
+    else:
+        raise RuntimeError(f"challenge unknown: {t}")
+    return f"{ident}:{r}:{ch['_e']}:{ch['_h']}"
+
+
+def _snaptik_fetch(url: str, tries: int = 4):
+    """TikTok lewat snaptik.app: token → challenge → extract → link unduhan."""
+    import http.cookiejar
+
+    import urllib.error
+
+    last = "snaptik gagal"
+    for _ in range(tries):
+        try:
+            cj = http.cookiejar.CookieJar()
+            op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+            op.addheaders = [("User-Agent", _SNAPTIK_UA)]
+            op.open(SNAPTIK_BASE + "/en3", timeout=25).read()
+            tk = json.loads(op.open(urllib.request.Request(
+                SNAPTIK_BASE + "/api/token", data=b"{}",
+                headers={"X-Requested-With": "XMLHttpRequest", "Content-Type": "application/json",
+                         "Referer": SNAPTIK_BASE + "/en3", "Origin": SNAPTIK_BASE},
+            ), timeout=25).read())
+            verify = _snaptik_verify(tk["id"], tk["p"])
+            res = json.loads(op.open(urllib.request.Request(
+                SNAPTIK_BASE + "/api/extract?url=" + urllib.parse.quote(url, safe=""),
+                headers={"X-Requested-With": "XMLHttpRequest", "X-Verify": verify,
+                         "Referer": SNAPTIK_BASE + "/en3", "Origin": SNAPTIK_BASE,
+                         "User-Agent": _SNAPTIK_UA},
+            ), timeout=30).read())
+            if not res.get("success") or not res.get("data"):
+                last = res.get("error") or "snaptik gagal"
+                continue
+            d = res["data"]
+            base = re.sub(r"[^\w\- ]+", "", (d.get("title") or "tiktok"))[:50].strip() or "tiktok"
+            items: list[dict] = []
+            dl = d.get("downloadUrl")
+            if dl:
+                if dl.startswith("/"):
+                    dl = SNAPTIK_BASE + dl
+                items.append({"url": dl, "type": "video", "filename": f"{base}.mp4"})
+            # slideshow foto: snaptik kadang kasih list images
+            for i, img in enumerate((d.get("images") or [])[:3]):
+                u = img.get("url") if isinstance(img, dict) else img
+                if u:
+                    items.append({"url": u, "type": "photo", "filename": f"{base}_{i+1}.jpg"})
+            if items:
+                return items[:3]
+            last = "snaptik gak kasih link"
+        except Exception as e:
+            last = str(e)[:120]
+            time.sleep(1.5)
+    raise RuntimeError(last)
+
+
 # ───────────────────────── TikTok fallback (ttget) ─────────────────────────
 TTGET_API = "https://api.ttget.com/free/tiktok?url="
 
@@ -272,14 +357,20 @@ class Scrapr(Module):
 
         try:
             if plat == "TikTok":
-                try:
-                    data = await loop.run_in_executor(None, _tikwm_fetch, url)
-                    items = _tikwm_items(data)
-                except Exception:
-                    with contextlib.suppress(Exception):
-                        await status.edit("<code>Resolving TikTok (ttget)...</code>")
-                    data = await loop.run_in_executor(None, _ttget_fetch, url)
-                    items = _ttget_items(data)
+                items = None
+                for label, fn in (("snaptik", _snaptik_fetch),
+                                  ("tikwm", lambda u: _tikwm_items(_tikwm_fetch(u))),
+                                  ("ttget", lambda u: _ttget_items(_ttget_fetch(u)))):
+                    try:
+                        with contextlib.suppress(Exception):
+                            await status.edit(f"<code>Resolving TikTok ({label})...</code>")
+                        items = await loop.run_in_executor(None, fn, url)
+                        if items:
+                            break
+                    except Exception as e:
+                        self.logger.warning(f"scrapr tiktok {label} gagal: {e!r}")
+                if not items:
+                    raise RuntimeError("semua sumber TikTok gagal")
             else:
                 items = await loop.run_in_executor(None, _insta_fetch, url)
         except Exception as e:
