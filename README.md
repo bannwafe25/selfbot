@@ -56,7 +56,6 @@ cd scrapr && npm install && cd ..
 ### 5. Bikin `.env`
 
 ```bash
-cp .env.example .env
 nano .env
 ```
 
@@ -69,7 +68,7 @@ XKIRO_API_KEY=...                                # modul AI (GenAI) — alternat
 AI_MODEL=...
 ```
 
-Opsional: `LOG_GROUP`, `IMGBB_API_KEY`, `IMGUR_CLIENT_ID`, `FERDEV_API_KEY`.
+Opsional: `LOG_GROUP`, `IMGBB_API_KEY`, `IMGUR_CLIENT_ID`, `FERDEV_API_KEY`, `GEMINI_API_KEY` (kalau gak pakai XKIRO).
 
 ### 6. Cookies YouTube (buat `song`)
 
