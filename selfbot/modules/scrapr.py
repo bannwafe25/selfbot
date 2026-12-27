@@ -84,6 +84,88 @@ def _download(url: str, dest: str) -> None:
         raise RuntimeError("file kecil/kosong")
 
 
+INSTA_BASES = ["https://saveinsta.to", "https://snapinsta.to"]
+_INSTA_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+
+
+def _insta_fetch(url: str) -> dict:
+    """Fallback Instagram lewat saveinsta.to (tanpa login, jalan dari IP server).
+    Return {"title": str, "items": [{"url","type","filename"}]}."""
+    import http.cookiejar
+
+    last = "instagram gagal"
+    for base in INSTA_BASES:
+        try:
+            cj = http.cookiejar.CookieJar()
+            opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+            opener.addheaders = [("User-Agent", _INSTA_UA), ("Referer", base + "/en")]
+            page = opener.open(base + "/en", timeout=25).read().decode("utf-8", "ignore")
+            ke = re.search(r'k_exp\s*=\s*["\']([^"\']+)', page)
+            kt = re.search(r'k_token\s*=\s*["\']([^"\']+)', page)
+            if not ke or not kt:
+                continue
+
+            ajax = {"X-Requested-With": "XMLHttpRequest", "Origin": base}
+
+            def post(path, data):
+                body = urllib.parse.urlencode(data).encode()
+                req = urllib.request.Request(base + path, data=body, headers=ajax)
+                with opener.open(req, timeout=30) as r:
+                    return json.loads(r.read().decode())
+
+            tok = post("/api/userverify", {"url": url}).get("token")
+            if not tok:
+                continue
+
+            res = post("/api/ajaxSearch", {
+                "k_exp": ke.group(1), "k_token": kt.group(1),
+                "q": url, "t": "media", "lang": "en", "v": "v2",
+                "cftoken": tok, "html": "",
+            })
+            if res.get("status") != "ok":
+                last = res.get("mess") or last
+                continue
+            d = res.get("data") or ""
+            if not d:
+                last = res.get("mess") or "konten private / gak ketemu"
+                continue
+
+            blocks = re.findall(r"<li\b[^>]*>([\s\S]*?)</li>", d) or [d]
+            items: list[dict] = []
+            vids: list[str] = []
+            imgs: list[str] = []
+            title = ""
+            for blk in blocks:
+                # tiap link ada label (Thumbnail / Video / Image) di teks setelah href
+                for href, label in re.findall(
+                    r'href=["\'](https://dl\.snapcdn\.app/[^"\']+)["\'][^>]*>((?:(?!</a>).)*)</a>',
+                    blk, re.S | re.I,
+                ):
+                    link = href.replace("&amp;", "&")
+                    lab = re.sub(r"<[^>]+>", " ", label).strip().lower()
+                    if "video" in lab:
+                        vids.append(link)
+                    elif "thumbnail" in lab:
+                        continue
+                    elif "image" in lab or "photo" in lab:
+                        imgs.append(link)
+                # fallback kalau label gak kebaca: tebak dari href terakhir
+            if not vids and not imgs:
+                for href in re.findall(r'href=["\'](https://dl\.snapcdn\.app/[^"\']+)["\']', d):
+                    imgs.append(href.replace("&amp;", "&"))
+            for v in vids[:2]:
+                items.append({"url": v, "type": "video", "filename": f"ig_{len(items)+1}.mp4"})
+            if not items:
+                for i in imgs[:3]:
+                    items.append({"url": i, "type": "photo", "filename": f"ig_{len(items)+1}.jpg"})
+            if items:
+                return {"title": title or "instagram", "items": items[:3]}
+            last = "gak ada media di hasil saveinsta"
+        except Exception as e:
+            last = str(e)[:120]
+    raise RuntimeError(last)
+
+
 TIKWM_API = "https://www.tikwm.com/api/"
 
 
@@ -223,6 +305,17 @@ class Scrapr(Module):
                     await status.edit("<code>Resolving TikTok (tikwm)...</code>")
                 data = await loop.run_in_executor(None, _tikwm_fetch, url)
                 items = _tikwm_items(data)
+            except Exception as e:
+                with contextlib.suppress(Exception):
+                    await status.edit(f"<code>Gagal: {html.escape(str(e)[:160])}</code>")
+                return
+        elif plat == "Instagram":
+            # IG dari IP server minta login → fallback saveinsta
+            try:
+                with contextlib.suppress(Exception):
+                    await status.edit("<code>Resolving Instagram (saveinsta)...</code>")
+                data = await loop.run_in_executor(None, _insta_fetch, url)
+                items = data["items"]
             except Exception as e:
                 with contextlib.suppress(Exception):
                     await status.edit(f"<code>Gagal: {html.escape(str(e)[:160])}</code>")

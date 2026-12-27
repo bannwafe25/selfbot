@@ -145,7 +145,11 @@ Cek: `curl -s http://127.0.0.1:9000/` -> keluar JSON versi cobalt.
 
 Kalau mau ganti alamat cobalt, set env `COBALT_URL` di `.env` (default `http://127.0.0.1:9000/`).
 
-Platform yang butuh login (IG/Twitter/Reddit kadang) bisa ditambah cookies — taruh `cookies.json` di `~/cobalt` lalu `docker compose restart` (contoh format: `docs/examples/cookies.example.json` di repo cobalt).
+**TikTok & Instagram** otomatis pakai jalur cadangan kalau cobalt kena blok:
+- TikTok -> api publik **tikwm.com** (server IP HK diblok TikTok)
+- Instagram -> **saveinsta.to** scrape (tanpa login; post publik, carousel, reels)
+
+Jadi dua platform itu jalan walau tanpa cookies. Untuk X/Reddit atau konten IG private, taruh `cookies.json` di `~/cobalt` lalu `docker compose restart` (contoh format: `docs/examples/cookies.example.json` di repo cobalt).
 
 ## Update
 
