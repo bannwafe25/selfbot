@@ -43,61 +43,6 @@ def _download(url: str, dest: str) -> None:
         raise RuntimeError("file kecil/kosong")
 
 
-# ───────────────────────── TikTok (tikwm) ─────────────────────────
-TIKWM_API = "https://www.tikwm.com/api/"
-
-
-def _tikwm_fetch(url: str, tries: int = 6) -> dict:
-    """TikTok lewat tikwm.com (IP server diblok TikTok langsung).
-    tikwm random balikin 403 Cloudflare — retry sampai dapat JSON."""
-    body = ("url=" + urllib.parse.quote(url, safe="")).encode()
-    last = "tikwm gagal"
-    for _ in range(tries):
-        req = urllib.request.Request(
-            TIKWM_API, data=body,
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0",
-                "Referer": "https://www.tikwm.com/",
-                "Content-Type": "application/x-www-form-urlencoded",
-            },
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=25) as r:
-                d = json.loads(r.read().decode())
-            if d.get("code") == 0 and d.get("data"):
-                return d["data"]
-            last = d.get("msg") or "tikwm gagal"
-            if "parsing" in last.lower():
-                raise RuntimeError(last)
-        except Exception as e:
-            last = str(e)[:100]
-        time.sleep(1.5)
-    raise RuntimeError(last)
-
-
-def _tikwm_items(data: dict) -> list[dict]:
-    """Ubah hasil tikwm jadi list item (url/type/filename)."""
-    items: list[dict] = []
-    title = (data.get("title") or "tiktok").strip()
-    base = re.sub(r"[^\w\- ]+", "", title)[:60].strip() or "tiktok"
-    images = data.get("images") or []
-    if images:
-        for i, img in enumerate(images[:3]):
-            items.append({"url": img, "type": "photo", "filename": f"{base}_{i+1}.jpg"})
-        return items
-    video = data.get("hdplay") or data.get("play")
-    if video:
-        if video.startswith("/"):
-            video = "https://www.tikwm.com" + video
-        items.append({"url": video, "type": "video", "filename": f"{base}.mp4"})
-    music = data.get("music")
-    if music and len(items) < 3:
-        if music.startswith("/"):
-            music = "https://www.tikwm.com" + music
-        items.append({"url": music, "type": "audio", "filename": f"{base}.mp3"})
-    return items
-
-
 # ───────────────────────── TikTok (snaptik.app) ─────────────────────────
 SNAPTIK_BASE = "https://snaptik.app"
 SNAPTIK_SALT = "sn4pt1k_v3r1fy2026"
@@ -181,44 +126,6 @@ def _snaptik_fetch(url: str, tries: int = 4):
             last = str(e)[:120]
             time.sleep(1.5)
     raise RuntimeError(last)
-
-
-# ───────────────────────── TikTok fallback (ttget) ─────────────────────────
-TTGET_API = "https://api.ttget.com/free/tiktok?url="
-
-
-def _ttget_fetch(url: str) -> dict:
-    """Cadangan TikTok kalau tikwm kena Cloudflare (403). Free 5 req/hari per IP."""
-    req = urllib.request.Request(
-        TTGET_API + urllib.parse.quote(url, safe=""),
-        headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=25) as r:
-        d = json.loads(r.read().decode())
-    if not d.get("data"):
-        raise RuntimeError(d.get("message") or "ttget kosong")
-    return d["data"]
-
-
-def _ttget_items(d: dict) -> list[dict]:
-    """Hasil ttget → list item {url,type,filename}."""
-    base = re.sub(r"[^\w\- ]+", "", (d.get("text") or "tiktok"))[:50].strip() or "tiktok"
-    items: list[dict] = []
-    images = d.get("images") or []
-    if images:
-        for i, img in enumerate(images[:3]):
-            u = img.get("url") if isinstance(img, dict) else img
-            if u:
-                items.append({"url": u, "type": "photo", "filename": f"{base}_{i+1}.jpg"})
-        return items
-    video = d.get("video_link_nwm_hd") or d.get("video_link_nwm") or d.get("video_link_wm")
-    if video:
-        items.append({"url": video, "type": "video", "filename": f"{base}.mp4"})
-    mus = d.get("music") or {}
-    mu = mus.get("uri") if isinstance(mus, dict) else None
-    if mu and len(items) < 3:
-        items.append({"url": mu, "type": "audio", "filename": f"{base}.mp3"})
-    return items
 
 
 # ───────────────────────── Instagram (saveinsta) ─────────────────────────
@@ -357,20 +264,9 @@ class Scrapr(Module):
 
         try:
             if plat == "TikTok":
-                items = None
-                for label, fn in (("snaptik", _snaptik_fetch),
-                                  ("tikwm", lambda u: _tikwm_items(_tikwm_fetch(u))),
-                                  ("ttget", lambda u: _ttget_items(_ttget_fetch(u)))):
-                    try:
-                        with contextlib.suppress(Exception):
-                            await status.edit(f"<code>Resolving TikTok ({label})...</code>")
-                        items = await loop.run_in_executor(None, fn, url)
-                        if items:
-                            break
-                    except Exception as e:
-                        self.logger.warning(f"scrapr tiktok {label} gagal: {e!r}")
-                if not items:
-                    raise RuntimeError("semua sumber TikTok gagal")
+                with contextlib.suppress(Exception):
+                    await status.edit("<code>Resolving TikTok (snaptik)...</code>")
+                items = await loop.run_in_executor(None, _snaptik_fetch, url)
             else:
                 items = await loop.run_in_executor(None, _insta_fetch, url)
         except Exception as e:

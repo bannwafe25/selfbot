@@ -115,7 +115,7 @@ sudo journalctl -u tg-selfbot -f   # lihat log live
 
 Modul `dl` cuma butuh koneksi keluar — **tanpa Docker, tanpa Node, tanpa login**.
 
-- **TikTok** -> **snaptik.app** (token + challenge AES → link unduh, video no-watermark). Kalau gagal, fallback **tikwm.com** lalu **api.ttget.com** (free 5 req/hari per IP).
+- **TikTok** -> **snaptik.app** (token + challenge AES → link unduh, video no-watermark; ada retry kalau verification gagal).
 - **Instagram** -> scrape **saveinsta.to** (post publik, carousel, reel; tanpa cookie).
 
 Cek manual tanpa bot:
