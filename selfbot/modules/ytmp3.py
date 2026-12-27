@@ -64,16 +64,46 @@ def _yt_search(query: str) -> tuple[str, str, str] | None:
     return vid, (_clean(t.group(1)) if t else ""), (_clean(ch.group(1)) if ch else "")
 
 
+def _ytdlp_download(video_id: str, dest: str, video: bool = False):
+    """Download audio via yt-dlp (sinkron — panggil dari executor)."""
+    import subprocess
+
+    os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+    cookies = os.path.normpath(os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "cookies.txt"))
+    cmd = [
+        "yt-dlp", "--no-warnings", "--quiet", "--geo-bypass",
+        "--no-part", "--concurrent-fragments", "6",
+        "--socket-timeout", "10", "--throttled-rate", "100K",
+        "--retry-sleep", "1",
+        "--no-write-thumbnail", "--no-write-info-json",
+        "--no-embed-metadata", "--no-embed-chapters", "--no-embed-subs",
+        "--extractor-args", "youtube:player_js_version=actual",
+        "-o", dest,
+        "-f", "bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio",
+    ]
+    if os.path.isfile(cookies):
+        cmd += ["--cookies", cookies]
+    cmd += ["--no-playlist", "--force-ipv4",
+            f"https://www.youtube.com/watch?v={video_id}",
+            "--print", "after_move:filepath"]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    if r.returncode != 0:
+        raise RuntimeError(f"ytdlp fail: {(r.stderr or 'no file')[-200:]}")
+    printed = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
+    if printed:
+        dest = printed[-1]
+    if not os.path.exists(dest) or os.path.getsize(dest) < 10000:
+        raise RuntimeError("file kecil/kosong")
+    return dest
+
+
 async def _download_audio_async(video_id: str, dest: str) -> None:
     """Download audio via yt-dlp (jalankan di executor biar gak blokir event loop)."""
     import asyncio
 
-    from selfbot.modules.music import _ytdlp_download
-
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(None, _ytdlp_download, video_id, dest, False)
-    if not os.path.exists(dest) or os.path.getsize(dest) < 10000:
-        raise RuntimeError("file kecil/kosong")
 
 
 class YtMp3(Module):

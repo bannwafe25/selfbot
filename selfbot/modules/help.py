@@ -79,7 +79,6 @@ class Help(Module):
         "sendmod": ("", "Sistem"),
         "call": ("", "Help"),
         "sgb": ("", "Help"),
-        "music": ("", "Help"),
         "tts": ("", "Help"),
         "help": ("", "Help"),
     }
