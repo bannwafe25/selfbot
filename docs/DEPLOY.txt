@@ -21,7 +21,7 @@ STEP 3 — INSTALL DEPENDENCIES
 ----------------------------------------------------------
 uv sync
 
-* Otomatis bikin venv + pasang Kurigram 2.2.26
+* Otomatis bikin venv + pasang Kurigram 2.2.28
   dan semua package sesuai pyproject.toml.
 
 
