@@ -9,7 +9,8 @@ Telegram selfbot — modular (36 modul), MongoDB-backed, kartu rich native kurig
 - `uv` untuk dependency management
 - MongoDB (lokal / Atlas) untuk session, notes, settings, cache peer
 - systemd service `tg-selfbot`
-- ffmpeg/ffprobe (sticker, brat, tts, ytmp3) + Node.js (modul `scrapr`)
+- ffmpeg/ffprobe (sticker, brat, tts, ytmp3)
+- Docker + [cobalt](https://github.com/imputnet/cobalt) lokal (modul `scrapr`/`dl`)
 
 ## Install di server baru
 
@@ -18,9 +19,6 @@ Telegram selfbot — modular (36 modul), MongoDB-backed, kartu rich native kurig
 ```bash
 apt update
 apt install -y git ffmpeg curl
-# Node.js (butuh >= 18) buat modul scrapr
-curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
-apt install -y nodejs
 ```
 
 ### 2. Clone repo
@@ -46,12 +44,6 @@ uv sync
 ```
 
 Otomatis bikin `.venv` + pasang Python 3.14 & semua package sesuai `pyproject.toml`/`uv.lock`, termasuk `yt-dlp` (buat `song`).
-
-Modul `scrapr` butuh node_modules:
-
-```bash
-cd scrapr && npm install && cd ..
-```
 
 ### 5. Bikin `.env`
 
@@ -120,13 +112,47 @@ sudo systemctl enable --now tg-selfbot
 sudo journalctl -u tg-selfbot -f   # lihat log live
 ```
 
+### 6b. Cobalt (buat `dl` / `scrapr`)
+
+Modul `dl` download sosmed (TikTok, IG, FB, X, Reddit, dll) lewat API cobalt lokal — bukan node scraper lagi.
+
+```bash
+mkdir -p ~/cobalt && cd ~/cobalt
+```
+
+Bikin `docker-compose.yml`:
+
+```yaml
+services:
+  cobalt:
+    image: ghcr.io/imputnet/cobalt:11
+    init: true
+    read_only: true
+    restart: unless-stopped
+    container_name: cobalt
+    ports:
+      - 127.0.0.1:9000:9000/tcp
+    environment:
+      API_URL: "http://127.0.0.1:9000/"
+      API_AUTH_REQUIRED: "0"
+```
+
+```bash
+docker compose up -d
+```
+
+Cek: `curl -s http://127.0.0.1:9000/` -> keluar JSON versi cobalt.
+
+Kalau mau ganti alamat cobalt, set env `COBALT_URL` di `.env` (default `http://127.0.0.1:9000/`).
+
+Platform yang butuh login (IG/Twitter/Reddit kadang) bisa ditambah cookies — taruh `cookies.json` di `~/cobalt` lalu `docker compose restart` (contoh format: `docs/examples/cookies.example.json` di repo cobalt).
+
 ## Update
 
 ```bash
 cd ~/apps/selfbot
 git pull
 uv sync
-cd scrapr && npm install && cd ..
 sudo systemctl restart tg-selfbot
 ```
 

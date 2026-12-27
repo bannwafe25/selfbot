@@ -15,51 +15,59 @@ from selfbot.module import Module
 
 pattern = re.compile(r"^(?:scrapr|dl)(?:\s+([\s\S]+))?$", re.IGNORECASE)
 
-BRIDGE = os.path.expanduser("~/apps/selfbot/scrapr/bridge.js")
+# cobalt api lokal (docker, 127.0.0.1:9000). Override lewat env COBALT_URL kalau beda.
+COBALT_URL = os.environ.get("COBALT_URL", "http://127.0.0.1:9000/").rstrip("/") + "/"
 
-# Deteksi platform dari URL → action scrapr
-ROUTES = [
-    (r"tiktok\.com|vt\.tiktok", "tiktok.snaptik"),
-    (r"instagram\.com", "instagram.snapsave"),
-    (r"mediafire\.com", "resolver.mediafire"),
-    (r"sfile\.mobi|sfile\.com", "resolver.sfile"),
-    (r"safelinku|sfl\.gl", "resolver.safelinku"),
-    (r"rekonise\.com", "resolver.rekonise"),
-    (r"sub2unlock", "resolver.sub2unlock"),
-    (r"terabox", "terabox.sechno"),
-    (r"facebook\.com|fb\.watch", "facebook.fdown"),
-    (r"twitter\.com|x\.com", "twitter.tvd"),
-    (r"soundcloud\.com", "soundcloud.klickaud"),
-    (r"spotify\.com", "spotify.spotidown"),
-    (r"pin\.it|pinterest\.com", "pinterest.pindown"),
-    (r"reddit\.com", "reddit.rapidsave"),
-    (r"threads\.net", "threads.threadster"),
-    (r"bilibili\.com", "bilibili.direct"),
-    (r"douyin\.com", "douyin.direct"),
-    (r"pixiv\.net", "pixiv.ajax"),
-    (r"bandcamp\.com", "bandcamp.bandcampdownloader"),
-    (r"music\.apple\.com", "applemusic.aplmate"),
-    (r"xiaohongshu|rednote", "rednote.direct"),
+# Deteksi platform dari URL → label tampilan.
+PLATFORMS = [
+    (r"tiktok\.com|vt\.tiktok", "TikTok"),
+    (r"instagram\.com|instagr\.am", "Instagram"),
+    (r"facebook\.com|fb\.watch|fb\.com", "Facebook"),
+    (r"twitter\.com|x\.com|t\.co", "Twitter/X"),
+    (r"reddit\.com|redd\.it", "Reddit"),
+    (r"soundcloud\.com", "SoundCloud"),
+    (r"pinterest\.|pin\.it", "Pinterest"),
+    (r"threads\.net|threads\.com", "Threads"),
+    (r"youtube\.com|youtu\.be", "YouTube"),
+    (r"spotify\.com", "Spotify"),
+    (r"snapchat\.com", "Snapchat"),
+    (r"tumblr\.com", "Tumblr"),
+    (r"vimeo\.com", "Vimeo"),
+    (r"twitch\.tv", "Twitch"),
+    (r"bilibili\.com", "Bilibili"),
+    (r"dailymotion\.com", "Dailymotion"),
+    (r"rutube\.ru", "Rutube"),
+    (r"ok\.ru", "OK.ru"),
+    (r"loom\.com", "Loom"),
+    (r"newgrounds\.com", "Newgrounds"),
+    (r"streamable\.com", "Streamable"),
+    (r"bluesky\.|bsky\.app", "Bluesky"),
 ]
 
 
 def _detect(url: str) -> str | None:
-    for rx, action in ROUTES:
+    for rx, label in PLATFORMS:
         if re.search(rx, url, re.IGNORECASE):
-            return action
+            return label
     return None
 
 
-async def _run_bridge(action: str, url: str) -> dict:
-    proc = await asyncio.create_subprocess_exec(
-        "node", BRIDGE, action, url,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+def _cobalt_post(url: str) -> dict:
+    """POST ke cobalt api. Return dict response."""
+    body = json.dumps({
+        "url": url,
+        "videoQuality": "1080",
+        "audioFormat": "mp3",
+        "filenameStyle": "basic",
+    }).encode()
+    req = urllib.request.Request(
+        COBALT_URL,
+        data=body,
+        headers={"Accept": "application/json", "Content-Type": "application/json"},
+        method="POST",
     )
-    out, _ = await asyncio.wait_for(proc.communicate(), timeout=90)
-    data = json.loads(out.decode().strip() or "{}")
-    if not data.get("status"):
-        raise RuntimeError(data.get("error") or data.get("message") or "scrapr gagal")
-    return data["result"]
+    with urllib.request.urlopen(req, timeout=90) as r:
+        return json.loads(r.read().decode())
 
 
 def _download(url: str, dest: str) -> None:
@@ -74,28 +82,25 @@ def _download(url: str, dest: str) -> None:
         raise RuntimeError("file kecil/kosong")
 
 
-def _pick_downloads(result: dict) -> list[dict]:
-    """Pilih media terbaik dari hasil scrapr (maks 3 file)."""
-    dls = result.get("downloads") or []
-    if not dls and result.get("url"):
-        dls = [{"url": result["url"], "type": result.get("type", "file"),
-                "quality": result.get("quality", "")}]
-    # urutkan: video > audio; quality tinggi dulu
-    def rank(d):
-        q = str(d.get("quality", ""))
-        num = 0
-        m = re.search(r"(\d{3,4})p", q)
-        if m:
-            num = int(m.group(1))
-        return (d.get("type") == "video", num)
-    return sorted(dls, key=rank, reverse=True)[:3]
+_ERR = {
+    "error.api.fetch.fail": "gagal ambil konten (platform nolak / diblok)",
+    "error.api.fetch.empty": "konten kosong / butuh login",
+    "error.api.fetch.short_link": "short link gak bisa di-resolve",
+    "error.api.rate_limit": "kena rate limit cobalt",
+    "error.api.auth.key.missing": "cobalt butuh api key",
+    "error.content.post.unavailable": "post gak tersedia / dihapus",
+    "error.content.post.age": "konten age-restricted",
+    "error.content.video.unavailable": "video gak tersedia",
+    "error.content.private": "konten privat",
+    "error.content.region": "diblok di region server",
+}
 
 
 class Scrapr(Module):
     name = "Scrapr"
     cmds = "scrapr|dl {url}"
     desc = {
-        "{url}": "Link sosmed/file — auto detect platform (TikTok, IG, MediaFire, dll).",
+        "{url}": "Link sosmed/file — auto detect platform (TikTok, IG, FB, X, Reddit, dll).",
         "e.g.": "dl https://vt.tiktok.com/xxx",
     }
 
@@ -104,8 +109,6 @@ class Scrapr(Module):
         try:
             from selfbot import rp
             from pyrogram.types import InputMediaVideo, InputMediaPhoto
-
-            bot = self.client.bot
 
             info = [rp.marked(rp.bold("Download Selesai")), "\n",
                 title.strip()[:200], "\n",
@@ -119,7 +122,6 @@ class Scrapr(Module):
                 media,
                 rp.divider(),
                 rp.para(info),
-                rp.footer("@zpfuckappbot"),
             ]
             return await self.rich_send(event, blocks, prefix="scrapr")
         except Exception as e:
@@ -137,76 +139,74 @@ class Scrapr(Module):
             return
         url = m.group(0)
 
-        action = _detect(url)
-        if not action:
+        plat = _detect(url)
+        if not plat:
             await self.respond(event, "<code>Platform gak dikenali.</code>")
             return
 
-        status = await self.respond(event, f"<code>Resolving {html.escape(action)}...</code>")
+        status = await self.respond(event, f"<code>Resolving {html.escape(plat)}...</code>")
 
         try:
-            result = await _run_bridge(action, url)
+            loop = asyncio.get_event_loop()
+            resp = await loop.run_in_executor(None, _cobalt_post, url)
         except Exception as e:
             with contextlib.suppress(Exception):
-                await status.edit(f"<code>Resolve gagal: {e}</code>")
+                await status.edit(f"<code>Resolve gagal: {html.escape(str(e)[:200])}</code>")
             return
 
-        title = result.get("title") or result.get("filename") or "media"
-        dls = _pick_downloads(result)
-        if not dls:
+        st = resp.get("status")
+        if st not in ("ok", "tunnel", "redirect"):
+            code = (resp.get("error") or {}).get("code", "") if isinstance(resp.get("error"), dict) else ""
+            reason = _ERR.get(code) or code or st or "unknown"
+            with contextlib.suppress(Exception):
+                await status.edit(f"<code>Gagal: {html.escape(reason)}</code>")
+            return
+
+        items = resp.get("picker") or []
+        if not items:
+            items = [{"url": resp.get("url"), "type": "video",
+                      "filename": resp.get("filename") or "media"}]
+        items = [i for i in items if i.get("url")][:3]
+        if not items:
             with contextlib.suppress(Exception):
                 await status.edit("<code>Gak ada media yang bisa diunduh.</code>")
             return
 
+        title = (items[0].get("filename") or "media").rsplit(".", 1)[0]
         with contextlib.suppress(Exception):
             await status.edit(f"<code>Downloading: {html.escape(title[:100])}</code>")
 
-        plat = action.split(".")[0].capitalize()
         tmp_dir = tempfile.mkdtemp(prefix="scrapr_")
         sent = 0
-        for d in dls:
-            durl = d.get("url")
+        for i, item in enumerate(items):
+            durl = item.get("url")
             if not durl:
                 continue
-            dtype = str(d.get("type", "file")).lower()
-            # normalisasi: "mp4"->video, "mp3/m4a"->audio, "jpg/png"->image
-            dtype = {"mp4": "video", "mkv": "video", "webm": "video",
-                     "mp3": "audio", "m4a": "audio",
-                     "jpg": "image", "jpeg": "image", "png": "image"}.get(dtype, dtype)
-            # Deteksi ext dari URL kalau type gak jelas
-            ext = {"video": ".mp4", "audio": ".mp3", "image": ".jpg"}.get(dtype, "")
-            if not ext:
-                um = re.search(r"\.(mp4|mkv|webm|m4a|mp3|jpg|jpeg|png|gif)(\?|$)", durl, re.IGNORECASE)
-                ext = f".{um.group(1).lower()}" if um else ".bin"
-                if ext in (".mp4", ".mkv", ".webm"):
-                    dtype = "video"
-                elif ext in (".m4a", ".mp3"):
-                    dtype = "audio"
-                elif ext in (".jpg", ".jpeg", ".png", ".gif"):
-                    dtype = "image"
-            dest = os.path.join(tmp_dir, f"media{ext}")
+            dtype = str(item.get("type", "video")).lower()
+            ext = ".mp4" if dtype == "video" else (".mp3" if dtype == "audio" else ".jpg")
+            dest = os.path.join(tmp_dir, f"media{i}{ext}")
             try:
                 loop = asyncio.get_event_loop()
                 await loop.run_in_executor(None, _download, durl, dest)
-                cap = f"<b>{html.escape(title[:200])}</b>"
-                if d.get("quality"):
-                    cap += f"\n{d['quality']}"
                 size_mb = os.path.getsize(dest) / 1048576
-                mtype = "photo" if dtype == "image" else "video"
-                ok = False
-                if sent == 0:
-                    ok = await self._rich_media(
-                        event, dest, mtype, title, plat, d.get("quality") or dtype, size_mb
-                    )
-                if not ok:
-                    if dtype == "video":
-                        await self.client.app.send_video(event.chat.id, dest, caption=cap)
-                    elif dtype == "image":
+                cap = f"<b>{html.escape(title[:200])}</b>"
+                if dtype == "audio":
+                    await self.client.app.send_audio(event.chat.id, dest, caption=cap)
+                elif dtype in ("image", "photo"):
+                    ok = False
+                    if sent == 0:
+                        ok = await self._rich_media(event, dest, "photo", title, plat, dtype, size_mb)
+                    if not ok:
                         await self.client.app.send_photo(event.chat.id, dest, caption=cap)
-                    else:
-                        await self.client.app.send_document(event.chat.id, dest, caption=cap)
+                else:
+                    ok = False
+                    if sent == 0:
+                        ok = await self._rich_media(event, dest, "video", title, plat, "video", size_mb)
+                    if not ok:
+                        await self.client.app.send_video(event.chat.id, dest, caption=cap)
                 sent += 1
-            except Exception:
+            except Exception as e:
+                self.logger.warning(f"scrapr item fail: {e!r}")
                 continue
             if sent >= 3:
                 break
