@@ -127,6 +127,23 @@ node scrapr/bridge.js tiktok.snaptik "https://www.tiktok.com/@tiktok/video/71065
 
 Gak ada env yang perlu diisi buat dua platform ini.
 
+### 6c. `bypass` (shortlink)
+
+Resolver shortlink (`bypass <url>` atau reply pesan berisi link), 3 lapis:
+
+1. **move2link.co** -> API internal siendu (token JWT + dwell 13.5s per step)
+2. **native handlers + redirect-follow** (`selfbot/vendor/shortlink/bypass.py`, 1240+ domain dari daftar PeterDaveHello, pakai `curl`)
+3. **Camoufox** (`/root/fox/fox`) -> kalau dua-duanya gagal karena Cloudflare. Opsional: kalau `/root/fox` gak ada, lapis ini di-skip aja.
+
+Buat Camoufox (opsional):
+
+```bash
+# butuh python venv + camoufox; CLI-nya di /root/fox/fox (atau ~/.local/bin/fox)
+/root/fox/fox "https://tinyurl.com/xxxx" 6 --dump   # -> baris 'URL  :' = tujuan
+```
+
+Gak ada env wajib.
+
 ## Update
 
 ```bash

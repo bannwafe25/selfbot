@@ -152,3 +152,44 @@ def resolve(url: str, dwell: float = DWELL) -> str | None:
         "token": token, "csrf_token": CSRF, "imps": [],
     }, "POST")
     return out["data"].get("redirect_url")
+
+def _fox_bin() -> str | None:
+    import os
+    for cand in ("/root/fox/fox", os.path.expanduser("~/.local/bin/fox")):
+        if os.path.exists(cand):
+            return cand
+    return None
+
+
+def resolve_fox(url: str, timeout: int = 90) -> str | None:
+    """Resolve shortlink via Camoufox (anti-detect browser) kalau curl/urllib kena CF.
+
+    Jalanin CLI /root/fox/fox (--dump) lalu ambil URL final dari baris 'URL  :'.
+    Nama tetap move2link module tapi ini generik buat shortlink apa pun.
+    """
+    import os
+    import subprocess
+
+    fox = _fox_bin()
+    if not fox:
+        return None
+    env = dict(os.environ)
+    env.setdefault("TMPDIR", "/root/fox/tmp")
+    env.setdefault("XDG_CACHE_HOME", "/root/.cache")
+    try:
+        r = subprocess.run([fox, url, "6", "--dump"], capture_output=True,
+                           text=True, timeout=timeout, env=env)
+    except Exception:
+        return None
+    final = None
+    for line in (r.stdout or "").splitlines():
+        if line.startswith("URL"):
+            final = line.split(":", 1)[1].strip()
+            break
+    if not final:
+        return None
+    if final.rstrip("/") == url.rstrip("/"):
+        return None
+    if any(k in final for k in ("google.com", "cloudflare.com", "just a moment")):
+        return None
+    return final

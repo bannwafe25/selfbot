@@ -41,6 +41,17 @@ class Shortlink(Module):
 
         handler_fn, htype = get_handler(url)
         result = await loop.run_in_executor(None, bypass, url)
+        if result:
+            return result, htype, getattr(handler_fn, "__name__", None)
+
+        # terakhir: browser Camoufox (tembus Cloudflare yang bikin curl gagal)
+        try:
+            got = await loop.run_in_executor(None, move2link.resolve_fox, url)
+            if got:
+                return got, "fox", "camoufox"
+        except Exception as e:
+            self.logger.warning(f"shortlink fox: {e!r}")
+
         return result, htype, getattr(handler_fn, "__name__", None)
 
     async def _send_card(self, event: Message, url: str, result: str,
