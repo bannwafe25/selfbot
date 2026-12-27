@@ -10,7 +10,6 @@ Telegram selfbot — modular (36 modul), MongoDB-backed, kartu rich native kurig
 - MongoDB (lokal / Atlas) untuk session, notes, settings, cache peer
 - systemd service `tg-selfbot`
 - ffmpeg/ffprobe (sticker, brat, tts, ytmp3)
-- Docker + [cobalt](https://github.com/imputnet/cobalt) lokal (modul `scrapr`/`dl`)
 
 ## Install di server baru
 
@@ -112,44 +111,20 @@ sudo systemctl enable --now tg-selfbot
 sudo journalctl -u tg-selfbot -f   # lihat log live
 ```
 
-### 6b. Cobalt (buat `dl` / `scrapr`)
+### 6b. `dl` / `scrapr` (TikTok & Instagram)
 
-Modul `dl` download sosmed (TikTok, IG, FB, X, Reddit, dll) lewat API cobalt lokal — bukan node scraper lagi.
+Modul `dl` cuma butuh koneksi keluar — **tanpa Docker, tanpa Node, tanpa login**.
 
-```bash
-mkdir -p ~/cobalt && cd ~/cobalt
-```
+- **TikTok** -> API publik **tikwm.com** (video HD + audio mp3 + slideshow foto). Kalau tikwm kena Cloudflare 403, otomatis fallback ke **api.ttget.com** (free 5 request/hari per IP).
+- **Instagram** -> scrape **saveinsta.to** (post publik, carousel, reel; tanpa cookie).
 
-Bikin `docker-compose.yml`:
-
-```yaml
-services:
-  cobalt:
-    image: ghcr.io/imputnet/cobalt:11
-    init: true
-    read_only: true
-    restart: unless-stopped
-    container_name: cobalt
-    ports:
-      - 127.0.0.1:9000:9000/tcp
-    environment:
-      API_URL: "http://127.0.0.1:9000/"
-      API_AUTH_REQUIRED: "0"
-```
+Cek manual tanpa bot:
 
 ```bash
-docker compose up -d
+curl -s "https://api.ttget.com/free/tiktok?url=https://www.tiktok.com/@tiktok/video/7106594312292453675" | head -c 200
 ```
 
-Cek: `curl -s http://127.0.0.1:9000/` -> keluar JSON versi cobalt.
-
-Kalau mau ganti alamat cobalt, set env `COBALT_URL` di `.env` (default `http://127.0.0.1:9000/`).
-
-**TikTok & Instagram** otomatis pakai jalur cadangan kalau cobalt kena blok:
-- TikTok -> api publik **tikwm.com** (server IP HK diblok TikTok)
-- Instagram -> **saveinsta.to** scrape (tanpa login; post publik, carousel, reels)
-
-Jadi dua platform itu jalan walau tanpa cookies. Untuk X/Reddit atau konten IG private, taruh `cookies.json` di `~/cobalt` lalu `docker compose restart` (contoh format: `docs/examples/cookies.example.json` di repo cobalt).
+Gak ada env yang perlu diisi buat dua platform ini.
 
 ## Update
 
