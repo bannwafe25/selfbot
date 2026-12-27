@@ -85,7 +85,7 @@ class Help(Module):
 
     def _cat(cls, key: str) -> tuple:
         """Balikin (emoji_kategori, nama_kategori) buat modul."""
-        icon, cname = cls.CATEGORY.get(key, ("", "Lainnya"))
+        icon, cname = cls.CATEGORY.get(key, ("", "Info"))
         return (icon, cname)
 
     async def on_started(self) -> None:
