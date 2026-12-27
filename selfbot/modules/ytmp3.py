@@ -24,45 +24,34 @@ def _yt_id_from_link(text: str) -> str | None:
 
 
 def _yt_search(query: str) -> tuple[str, str, str] | None:
-    """Cari video di YouTube via py-yt, fallback scrape HTML."""
+    """Cari video di YouTube via yt-dlp (ytsearch)."""
+    import json
+    import subprocess
+
+    cmd = [
+        "yt-dlp", "--no-warnings", "--flat-playlist", "--dump-json",
+        f"ytsearch1:{query}",
+    ]
     try:
-        from py_yt import VideosSearch
-
-        results = VideosSearch(query, limit=1).result()
-        if results and results.get("result"):
-            r0 = results["result"][0]
-            vid = r0.get("id")
-            if vid:
-                return (
-                    vid,
-                    r0.get("title", ""),
-                    (r0.get("channel") or {}).get("name", ""),
-                )
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
     except Exception:
-        pass
-
-    import urllib.parse
-    import urllib.request
-
-    url = "https://www.youtube.com/results?q=" + urllib.parse.quote(query)
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        html_text = r.read().decode("utf-8", "ignore")
-    m = re.search(r'"videoRenderer":\{"videoId":"(.{11})"', html_text)
-    if not m:
         return None
-    vid = m.group(1)
-    t = re.search(r'"videoId":"%s".*?"title":\{"runs":\[\{"text":"(.*?)"\}\]' % vid, html_text)
-    ch = re.search(r'"videoId":"%s".*?"ownerText":\{"runs":\[\{"text":"(.*?)"\}\]' % vid, html_text)
-
-    def _clean(s: str) -> str:
-        s = s.encode().decode("unicode_escape", "ignore")
-        for junk in ('","navigationEndpoint', '{"', "\\u0026"):
-            if junk in s:
-                s = s.split(junk)[0]
-        return s.strip()
-
-    return vid, (_clean(t.group(1)) if t else ""), (_clean(ch.group(1)) if ch else "")
+    if r.returncode != 0:
+        return None
+    for line in (r.stdout or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        vid = d.get("id")
+        if vid:
+            title = d.get("title") or ""
+            author = d.get("channel") or d.get("uploader") or ""
+            return vid, title, author
+    return None
 
 
 def _ytdlp_download(video_id: str, dest: str, video: bool = False):
