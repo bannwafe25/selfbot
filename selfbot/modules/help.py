@@ -46,7 +46,7 @@ class Help(Module):
         "purge": ("", "Admin"),
         "delete": ("", "Admin"),
         "pmbl": ("", "Admin"),
-        "ttlguard": ("", "Admin"),
+        "ttl": ("", "Admin"),
         "notes": ("", "Chat"),
         "quotly": ("", "Chat"),
         # Media & unduhan
@@ -54,7 +54,7 @@ class Help(Module):
         "scrapr": ("", "Unduhan"),
         "shortlink": ("", "Unduhan"),
         "ytmp3": ("", "Unduhan"),
-        "restrictedsaver": ("", "Unduhan"),
+        "resaver": ("", "Unduhan"),
         "upload": ("", "Unduhan"),
         "sticker": ("", "Kreatif"),
         "brat": ("", "Kreatif"),
@@ -155,22 +155,6 @@ class Help(Module):
                 with contextlib.suppress(Exception):
                     self.logger.warning(f"help rich dispatch failed: {e!r}")
                 return
-
-        # help/cat/<nama_kategori> -> daftar modul di kategori itu
-        if len(parts) == 3 and parts[1] == "cat":
-            cat_key = parts[2].strip().lower()
-            quote = await self._get_quote()
-            try:
-                await self._answer_rich(event, quote, category=cat_key)
-                return
-            except Exception as e:
-                with contextlib.suppress(Exception):
-                    import traceback as _tb
-
-                    self.logger.warning(
-                        f"help cat rich failed: {e!r}\n{_tb.format_exc()}"
-                    )
-            return
 
         if len(event.query.split("/")) == 2 and parts[1] != "cat":
             name = event.query.split("/")[1].strip().lower()
