@@ -29,7 +29,6 @@ concise, langsung eksekusi — cuma konfirmasi kalau destructive.
 6. Balas singkat, bahasa santai (lu-gua).
 
 ## Konteks penting:
-- Music: search yt-search-python, download yt-dlp (tanpa API musik). Engine ytmusic lokal (port 8100) sudah dihapus.
 - Selfbot: kurigram 2.2.28 + richpyro, py-tgcalls 3.0.1. Deps via pyproject+uv.lock
   (upgrade pakai `uv lock -P pkg` + `uv sync`, JANGAN uv pip -U).
 - Deploy server baru: bootstrap.sh ada di repo selfbot.
