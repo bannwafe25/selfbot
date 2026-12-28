@@ -30,10 +30,13 @@ STEP 4 — BIKIN FILE .ENV
 cp .env.example .env
 nano .env
 
-Isi 3 yang penting:
-  MONGODB_URI=   -> link MongoDB Atlas kamu
+Isi 2 yang wajib:
+  MONGODB_URI=   -> link MongoDB (lokal / Atlas)
   BOT_TOKEN=     -> token bot dari @BotFather
-  GEMINI_API_KEY= -> untuk modul AI (aistudio.google.com)
+
+Opsional buat modul AI (pakai salah satu, XKIRO diprioritaskan):
+  XKIRO_API_KEY=  -> provider utama (qwen free)
+  GEMINI_API_KEY= -> fallback kalau XKIRO kosong
 
 
 STEP 5 — TES JALAN MANUAL DULU
@@ -53,9 +56,12 @@ Isi:
 [Unit]
 Description=TG Selfbot
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 WorkingDirectory=/root/apps/selfbot
+EnvironmentFile=/root/apps/selfbot/.env
+Environment=PATH=/root/apps/selfbot/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 ExecStart=/root/.local/bin/uv run selfbot
 Restart=always
 RestartSec=5

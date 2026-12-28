@@ -47,6 +47,7 @@ Otomatis bikin `.venv` + pasang Python 3.14 & semua package sesuai `pyproject.to
 ### 5. Bikin `.env`
 
 ```bash
+cp .env.example .env
 nano .env
 ```
 
