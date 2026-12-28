@@ -69,6 +69,7 @@ def _ytdlp_download(video_id: str, dest: str, video: bool = False):
         "--no-write-thumbnail", "--no-write-info-json",
         "--no-embed-metadata", "--no-embed-chapters", "--no-embed-subs",
         "--extractor-args", "youtube:player_js_version=actual",
+        "--js-runtimes", "node",
         "-o", dest,
         "-f", "bestaudio[acodec=opus]/bestaudio[ext=m4a]/bestaudio",
     ]
