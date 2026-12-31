@@ -71,7 +71,6 @@ class Help(Module):
         "sysinfo": ("", "Info"),
         "speedtest": ("", "Info"),
         "genai": ("", "Chat"),
-        "tempmail": ("", "Chat"),
         # Sistem / dev
         "debug": ("", "Sistem"),
         "restart": ("", "Sistem"),
