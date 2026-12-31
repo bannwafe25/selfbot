@@ -70,6 +70,7 @@ class Help(Module):
         "ping": ("", "Info"),
         "sysinfo": ("", "Info"),
         "speedtest": ("", "Info"),
+        "reach": ("", "Info"),
         "genai": ("", "Chat"),
         "tempmail": ("", "Chat"),
         # Sistem / dev
